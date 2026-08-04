@@ -1,5 +1,6 @@
 import streamDeck, {
   action,
+  type DidReceiveSettingsEvent,
   type KeyDownEvent,
   type KeyUpEvent,
   type SendToPluginEvent,
@@ -7,10 +8,11 @@ import streamDeck, {
 } from "@elgato/streamdeck";
 
 import { hub } from "../hubitat/hub";
+import { byLabel } from "../hubitat/store";
 import type { Device } from "../hubitat/types";
 import { deviceIconState, renderIcon } from "../render/icon";
 import { createPressTimer } from "../render/press-timer";
-import { commandsFor, nextCycleValue, toggleCommand } from "./base";
+import { commandArg, commandsFor, nextCycleValue, toggleCommand } from "./base";
 import { RenderedAction } from "./rendered-action";
 
 export type DeviceControlSettings = {
@@ -25,12 +27,14 @@ export type DeviceControlSettings = {
   customIcon?: string;
 };
 
-const LEVEL_COMMANDS = new Set(["setLevel", "setPosition", "setSaturation"]);
-
+/** Clamps to whatever range base.ts says the command accepts — the same table
+ *  the property inspector hints from, so what the panel promises and what the
+ *  hub is sent cannot disagree. */
 function clamp(command: string, value: string | number | undefined): string | number | undefined {
-  if (value === undefined || !LEVEL_COMMANDS.has(command)) return value;
+  const arg = commandArg(command);
+  if (value === undefined || arg === undefined || !("min" in arg)) return value;
   const n = Number(value);
-  return Number.isNaN(n) ? value : Math.min(Math.max(n, 0), 100);
+  return Number.isNaN(n) ? value : Math.min(Math.max(n, arg.min), arg.max);
 }
 
 function parseCycleValues(raw: string | undefined): number[] {
@@ -113,24 +117,69 @@ export class DeviceControl extends RenderedAction<DeviceControlSettings> {
     this.#timers.get(ev.action.id)?.up();
   }
 
-  /** The property inspector asks for the device list; the plugin already has it. */
+  /** The property inspector asks for the device list; the plugin already has
+   *  it. "refresh" is the same request with a re-read of the hub first. */
   override async onSendToPlugin(
     ev: SendToPluginEvent<{ event?: string }, DeviceControlSettings>,
   ): Promise<void> {
-    if (ev.payload?.event !== "getDevices") return;
+    await super.onSendToPlugin(ev);
+    const event = ev.payload?.event;
+    if (event !== "getDevices" && event !== "refresh") return;
+    await this.#sendOptions(ev.action, await ev.action.getSettings());
+  }
 
-    const settings = await ev.action.getSettings();
+  /** The command list depends on the device just picked, and Stream Deck does
+   *  not echo the panel's own setSettings back to it — only here. So the panel
+   *  cannot re-request; the plugin has to push. */
+  override onDidReceiveSettings(ev: DidReceiveSettingsEvent<DeviceControlSettings>): void {
+    super.onDidReceiveSettings(ev);
+    void this.#sendOptions(ev.action, ev.payload.settings);
+  }
+
+  async #sendOptions(
+    action: { setSettings(settings: DeviceControlSettings): Promise<void> },
+    settings: DeviceControlSettings,
+  ): Promise<void> {
     const selected = settings.deviceId ? hub.device(settings.deviceId) : undefined;
+    const commands = selected ? commandsFor(selected) : [];
+
+    // Picking a new device leaves the old commands saved, and the selects
+    // re-apply them — so the panel keeps showing commands the new device does
+    // not have. Only prune when the device is actually known: a hub blip
+    // empties the store and must not wipe a working key.
+    if (selected) {
+      const stale = (["command", "longPressCommand"] as const).filter(
+        (key) => settings[key] && !commands.includes(settings[key] as string),
+      );
+      if (stale.length) {
+        settings = { ...settings, ...Object.fromEntries(stale.map((key) => [key, undefined])) };
+        await action.setSettings(settings);
+      }
+    }
 
     await streamDeck.ui.sendToPropertyInspector({
       event: "devices",
       status: hub.status,
+      // The panel never sees its own writes, so this is also how it learns
+      // which fields the chosen press behaviour should show.
+      settings,
       devices: hub
         .devices()
         .filter((d) => commandsFor(d).length > 0)
-        .map((d) => ({ value: d.id, label: d.label }))
-        .sort((a, b) => a.label.localeCompare(b.label)),
-      commands: selected ? commandsFor(selected).map((c) => ({ value: c, label: c })) : [],
+        .map((d) => ({ value: d.id, label: d.label, group: d.room }))
+        .sort(byLabel),
+      commands: commands.map((c) => ({ value: c, label: c })),
+      // Whether each chosen command takes a value at all, and what it accepts.
+      // Without this the panel offers the same free-text box for "on" as for
+      // "setColorTemperature", and a value the hub ignores looks like a bug.
+      arg: commandArg(settings.command) ?? null,
+      longPressArg: commandArg(settings.longPressCommand) ?? null,
+      // What the typed-in list actually parses to, in press order. "25, 50 100"
+      // silently becomes a single value; echoing the result is the only way the
+      // user finds out before the key misbehaves. Sorted because that is the
+      // order nextCycleValue walks, not the order they were typed.
+      cycle: parseCycleValues(settings.cycleValues).sort((a, b) => a - b),
+      preview: this.preview(settings),
     });
   }
 

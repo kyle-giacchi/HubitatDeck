@@ -1,4 +1,5 @@
 import { hub } from "./hub";
+import { byLabel } from "./store";
 import type { ConnectionStatus, Device } from "./types";
 
 /** The three kinds of thing a Hub Control key can point at. */
@@ -53,7 +54,9 @@ type TargetRules = {
 
 const TARGETS: Record<HubTarget, TargetRules> = {
   mode: {
-    options: async () => (await hub.modes()).map((m) => ({ value: m.id, label: m.name })),
+    // The hub returns modes in creation order; sort so this dropdown reads
+    // like the other two.
+    options: async () => (await hub.modes()).map((m) => ({ value: m.id, label: m.name })).sort(byLabel),
     validate: async (value) => (await hub.modes()).some((m) => m.id === value),
     // Checking a mode id needs hub.modes(), a live request, which does not
     // belong on the render path. A mismatched mode renders "ok" and is caught
@@ -75,7 +78,7 @@ const TARGETS: Record<HubTarget, TargetRules> = {
         .devices()
         .filter(isSceneDevice)
         .map((d) => ({ value: d.id, label: d.label }))
-        .sort((a, b) => a.label.localeCompare(b.label)),
+        .sort(byLabel),
     // The device store only fills in once the first refresh() resolves; right
     // after configure() (status "connecting") every id looks unknown, which
     // would wrongly reject a value the hub might well accept. Let it through

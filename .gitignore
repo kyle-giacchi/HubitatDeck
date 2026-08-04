@@ -3,3 +3,4 @@ node_modules/
 *.sdPlugin/bin/
 reference-streamdeck-hubitat/
 .DS_Store
+*.sdPlugin/logs/

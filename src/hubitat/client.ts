@@ -30,24 +30,52 @@ function asRecord(value: unknown): Record<string, unknown> {
   return typeof value === "object" && value !== null ? (value as Record<string, unknown>) : {};
 }
 
+/** `/devices/all` quotes every value, including numbers ("level":"0"). Keep
+ *  numeric attributes numeric, the same rule the event socket uses. */
+function attributeValue(v: unknown): string | number | null {
+  if (typeof v === "number") return v;
+  if (typeof v !== "string") return null;
+  const n = Number(v);
+  return v !== "" && !Number.isNaN(n) ? n : v;
+}
+
 export function parseDevice(raw: unknown): Device {
   const r = asRecord(raw);
   const attributes: Record<string, string | number | null> = {};
 
-  for (const entry of Array.isArray(r.attributes) ? r.attributes : []) {
-    const a = asRecord(entry);
-    if (typeof a.name === "string") {
-      const v = a.currentValue;
-      attributes[a.name] = typeof v === "string" || typeof v === "number" ? v : null;
+  if (Array.isArray(r.attributes)) {
+    // /devices/{id}: [{ name, currentValue }, …]
+    for (const entry of r.attributes) {
+      const a = asRecord(entry);
+      if (typeof a.name === "string") attributes[a.name] = attributeValue(a.currentValue);
+    }
+  } else {
+    // /devices/all: { name: currentValue, … } — a different shape for the same
+    // data, and the one the device list is built from. Reading only the array
+    // form left every device attribute-less until an event happened to arrive.
+    for (const [name, value] of Object.entries(asRecord(r.attributes))) {
+      // ponytail: Hubitat flattens its own per-attribute metadata into this
+      // map. No capability defines an attribute by either name; revisit if one
+      // ever does.
+      if (name === "dataType" || name === "values") continue;
+      attributes[name] = attributeValue(value);
     }
   }
 
-  const name = typeof r.name === "string" ? r.name : "";
+  // Hubitat happily stores a label with surrounding whitespace, and a leading
+  // space sorts ahead of every letter — one such device lands at the top of
+  // an otherwise alphabetical dropdown. Trim here so nothing downstream has
+  // to; it also stops a whitespace-only label from beating the name fallback.
+  const name = typeof r.name === "string" ? r.name.trim() : "";
+  const label = typeof r.label === "string" ? r.label.trim() : "";
 
   return {
     id: String(r.id),
     name,
-    label: typeof r.label === "string" && r.label.length > 0 ? r.label : name,
+    label: label.length > 0 ? label : name,
+    // Optional in the payload: null for an unassigned device, absent entirely
+    // on older firmware.
+    room: typeof r.room === "string" ? r.room.trim() : "",
     // Hubitat mixes objects into this array; keep only the capability names.
     capabilities: (Array.isArray(r.capabilities) ? r.capabilities : []).filter(
       (c): c is string => typeof c === "string",

@@ -44,6 +44,63 @@ describe("parseDevice", () => {
     const d = parseDevice({ id: "1", name: "Driver", capabilities: [], commands: [], attributes: [] });
     expect(d.label).toBe("Driver");
   });
+
+  // A leading space sorts ahead of every letter, so an untrimmed label jumps
+  // to the top of every otherwise-alphabetical dropdown.
+  it("trims surrounding whitespace from label and name", () => {
+    const d = parseDevice({ id: "1", name: " Driver ", label: " Dining 1 ", capabilities: [], commands: [], attributes: [] });
+    expect(d.label).toBe("Dining 1");
+    expect(d.name).toBe("Driver");
+  });
+
+  // Rooms group the device dropdown, but they are optional in Hubitat and
+  // absent entirely on older firmware — an empty room must stay empty rather
+  // than becoming the string "null", which would read as a room name.
+  it("reads the room, and tolerates it being unset or missing", () => {
+    const base = { id: "1", name: "Driver", capabilities: [], commands: [], attributes: [] };
+    expect(parseDevice({ ...base, room: " Kitchen " }).room).toBe("Kitchen");
+    expect(parseDevice({ ...base, room: null }).room).toBe("");
+    expect(parseDevice(base).room).toBe("");
+  });
+
+  // /devices/all — the endpoint the whole device list is built from — returns
+  // attributes as a map, not the array /devices/{id} returns. Reading only the
+  // array form left every device with no attributes at all, so the Attribute
+  // dropdown stayed empty except for devices whose events happened to arrive.
+  it("reads the /devices/all attribute map, keeping numbers numeric", () => {
+    const d = parseDevice({
+      id: "1",
+      name: "Sengled Element Color Plus",
+      label: "Lamp",
+      capabilities: ["Switch"],
+      commands: [{ command: "on" }],
+      attributes: {
+        RGB: null,
+        dataType: "STRING",
+        values: null,
+        colorMode: "RGB",
+        level: "0",
+        colorTemperature: "2500",
+        switch: "off",
+      },
+    });
+    expect(Object.keys(d.attributes).sort()).toEqual([
+      "RGB",
+      "colorMode",
+      "colorTemperature",
+      "level",
+      "switch",
+    ]);
+    expect(d.attributes.level).toBe(0);
+    expect(d.attributes.colorTemperature).toBe(2500);
+    expect(d.attributes.switch).toBe("off");
+    expect(d.attributes.RGB).toBeNull();
+  });
+
+  it("falls back to name when label is only whitespace", () => {
+    const d = parseDevice({ id: "1", name: "Driver", label: "   ", capabilities: [], commands: [], attributes: [] });
+    expect(d.label).toBe("Driver");
+  });
 });
 
 describe("url helpers", () => {

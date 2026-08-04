@@ -28,19 +28,25 @@
     </sdpi-item>
 
     <sdpi-item label="Value" id="valueItem">
-      <sdpi-textfield setting="value" placeholder="e.g. 60"></sdpi-textfield>
+      <sdpi-textfield setting="value" id="value" placeholder="e.g. 60"></sdpi-textfield>
     </sdpi-item>
 
     <sdpi-item label="Cycle Values" id="cycleItem">
       <sdpi-textfield setting="cycleValues" placeholder="25, 50, 100"></sdpi-textfield>
     </sdpi-item>
 
+    <!-- The parsed result, so a typo that drops a value is visible here rather
+         than only as a key that skips one. -->
+    <sdpi-item label="Cycles Through" id="cycleHintItem" style="display:none">
+      <div id="cycleHint" style="font-size:9pt;line-height:1.4;color:#969696"></div>
+    </sdpi-item>
+
     <sdpi-item label="On Long Press">
       <sdpi-select setting="longPressCommand" id="longPressCommand" placeholder="Nothing"></sdpi-select>
     </sdpi-item>
 
-    <sdpi-item label="Long Press Value">
-      <sdpi-textfield setting="longPressValue" placeholder="e.g. 60"></sdpi-textfield>
+    <sdpi-item label="Long Press Value" id="longPressValueItem">
+      <sdpi-textfield setting="longPressValue" id="longPressValue" placeholder="e.g. 60"></sdpi-textfield>
     </sdpi-item>
 
     <sdpi-item label="Custom Icon">
@@ -50,32 +56,58 @@
     <script>
       const { streamDeckClient } = SDPIComponents;
 
-      function setOptions(id, options, placeholder) {
-        const el = document.getElementById(id);
-        if (!el) {
-          console.error(`setOptions: no element with id "${id}"`);
-          return;
-        }
-        el.dataSource = options.length ? options : [{ value: "", label: placeholder, disabled: true }];
+      // What the chosen commands accept, from the plugin's command table. Held
+      // between pushes because a didReceiveSettings can arrive on its own.
+      let arg = null;
+      let longPressArg = null;
+      let cycle = [];
+
+      // A range is a promise the plugin keeps: hub.send clamps to these same
+      // numbers, so the hint cannot describe something the key will not do.
+      const hint = (a) => (a === null ? "" : "min" in a ? `${a.min}–${a.max}` : a.placeholder);
+
+      // A command taking no argument gets no Value box at all — the hub
+      // silently discards one, so offering the field reads as a broken setting.
+      function showValue(itemId, fieldId, a, alsoRequires = true) {
+        document.getElementById(itemId).style.display = a && alsoRequires ? "" : "none";
+        if (a) document.getElementById(fieldId).setAttribute("placeholder", hint(a));
       }
 
-      // Show only the fields the chosen press behaviour actually uses.
-      async function applyVisibility() {
-        const settings = await streamDeckClient.getSettings();
-        const behavior = settings?.payload?.settings?.tapBehavior ?? "toggle";
+      // Show only the fields the chosen press behaviour actually uses. Takes
+      // the settings it is given: calling getSettings() from inside the
+      // didReceiveSettings handler loops, because the reply to getSettings IS
+      // a didReceiveSettings event dispatched to every subscriber.
+      function applyVisibility(settings) {
+        const behavior = settings?.tapBehavior ?? "toggle";
         document.getElementById("commandItem").style.display = behavior === "toggle" ? "none" : "";
-        document.getElementById("valueItem").style.display = behavior === "set" ? "" : "none";
         document.getElementById("cycleItem").style.display = behavior === "cycle" ? "" : "none";
+        showValue("valueItem", "value", arg, behavior === "set");
+        showValue("longPressValueItem", "longPressValue", longPressArg);
+
+        // Only worth saying once there is something typed to disagree with.
+        const typed = Boolean(settings?.cycleValues?.trim());
+        document.getElementById("cycleHintItem").style.display =
+          behavior === "cycle" && typed ? "" : "none";
+        document.getElementById("cycleHint").textContent = cycle.length
+          ? cycle.join(" → ") + " → …"
+          : "no usable numbers — separate them with commas";
       }
 
       streamDeckClient.didReceiveGlobalSettings.subscribe(() => requestData());
-      streamDeckClient.didReceiveSettings.subscribe(() => {
-        applyVisibility();
+      streamDeckClient.didReceiveSettings.subscribe(({ payload }) => {
+        applyVisibility(payload?.settings);
         requestData();
       });
 
       streamDeckClient.sendToPropertyInspector.subscribe(({ payload }) => {
         if (payload?.event !== "devices") return;
+        // Stream Deck does not echo this panel's own setSettings back to it,
+        // so the plugin's push is the only news of a changed device, command,
+        // or press behaviour that ever reaches here.
+        arg = payload.arg;
+        longPressArg = payload.longPressArg;
+        cycle = payload.cycle;
+        applyVisibility(payload.settings);
         // Why the list is empty is the Hub status line's job to explain.
         setOptions("deviceId", payload.devices, "No devices — see Hub above");
         setOptions("command", payload.commands, "Select a device first");
@@ -86,7 +118,9 @@
         streamDeckClient.send("sendToPlugin", { event: "getDevices" });
       }
 
-      applyVisibility();
+      // The reply arrives as a didReceiveSettings event, so the subscriber
+      // above does the applying; this only kicks it off.
+      streamDeckClient.getSettings();
       requestData();
     </script>
   </body>

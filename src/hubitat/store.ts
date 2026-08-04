@@ -2,6 +2,15 @@ import type { Device, DeviceId, HubEvent } from "./types";
 
 type Listener = (device: Device | undefined) => void;
 
+/** One dropdown order for every panel. `localeCompare` with no options is
+ *  lexicographic, so "Light 10" lands before "Light 2" and a stray capital can
+ *  split what the user reads as one group; this sorts the way the labels look. */
+const COLLATOR = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
+
+export function byLabel(a: { label: string }, b: { label: string }): number {
+  return COLLATOR.compare(a.label, b.label);
+}
+
 /** In-memory device state and per-device subscriber registry. No HTTP, no sockets. */
 export class DeviceStore {
   readonly #devices = new Map<DeviceId, Device>();

@@ -1,7 +1,7 @@
 import dns, { type LookupOptions } from "node:dns";
 import { afterEach, expect, it, vi } from "vitest";
-import { startFakeHub, type FakeHub } from "../fixtures/fake-hub";
-import { CLOUD_POLL_MS, Hub } from "../../src/hubitat/hub";
+import { SAMPLE_DEVICES, startFakeHub, type FakeHub } from "../fixtures/fake-hub";
+import { CLOUD_POLL_MS, Hub, MODES_TTL_MS } from "../../src/hubitat/hub";
 
 let fake: FakeHub;
 let fake2: FakeHub | undefined;
@@ -248,6 +248,38 @@ it("calling configure() twice does not leave a second socket open", async () => 
   await vi.waitFor(() => expect(fake.connectionCount).toBe(1));
 });
 
+it("re-configuring with unchanged credentials makes no hub request at all", async () => {
+  fake = await startFakeHub();
+  hub = new Hub();
+  await hub.configure({ apiUrl: fake.apiUrl, accessToken: fake.token });
+  await vi.waitFor(() => expect(hub.status).toBe("online"));
+
+  // Stream Deck re-broadcasts global settings as the user types in the panel.
+  const before = fake.requests.length;
+  for (let i = 0; i < 5; i++) {
+    await hub.configure({ apiUrl: fake.apiUrl, accessToken: fake.token });
+  }
+  expect(fake.requests.length).toBe(before);
+  expect(fake.connectionCount).toBe(1); // and the live socket was never dropped
+});
+
+it("modes() reads the hub once and serves the cache until the TTL expires", async () => {
+  fake = await startFakeHub();
+  hub = new Hub();
+  await hub.configure({ apiUrl: fake.apiUrl, accessToken: fake.token });
+  await vi.waitFor(() => expect(hub.status).toBe("online"));
+
+  const modeRequests = () => fake.requests.filter((r) => r.includes("/modes")).length;
+  expect(await hub.modes()).toHaveLength(2);
+  expect(await hub.modes()).toHaveLength(2);
+  expect(modeRequests()).toBe(1);
+
+  vi.spyOn(Date, "now").mockReturnValue(Date.now() + MODES_TTL_MS + 1);
+  expect(await hub.modes()).toHaveLength(2);
+  expect(modeRequests()).toBe(2);
+  vi.restoreAllMocks();
+});
+
 it("dispose() closes the socket connection", async () => {
   fake = await startFakeHub();
   hub = new Hub();
@@ -414,4 +446,39 @@ it("reconfiguring with a corrected token resumes from unauthorized", async () =>
   await hub.configure({ apiUrl: fake.apiUrl, accessToken: "right" });
   await vi.waitFor(() => expect(hub.status).toBe("online"));
   expect(await hub.send("1", "on")).toBe(true);
+});
+
+it("refresh() re-reads a device list that configure() would refuse to", async () => {
+  fake = await startFakeHub();
+  hub = new Hub();
+  await hub.configure({ apiUrl: fake.apiUrl, accessToken: fake.token });
+  expect(hub.devices()).toHaveLength(3);
+
+  fake.setDevices([
+    ...SAMPLE_DEVICES,
+    { id: "4", name: "Generic Switch", label: "Porch", capabilities: ["Switch"], commands: [], attributes: [] },
+  ]);
+
+  // Deliberately a no-op: re-saving unchanged credentials must not drop the
+  // socket. That is exactly why an explicit refresh has to exist.
+  await hub.configure({ apiUrl: fake.apiUrl, accessToken: fake.token });
+  expect(hub.devices()).toHaveLength(3);
+
+  await hub.refresh();
+  expect(hub.devices().map((d) => d.label)).toContain("Porch");
+});
+
+it("refresh() drops the cached mode list so a new mode appears", async () => {
+  fake = await startFakeHub();
+  hub = new Hub();
+  await hub.configure({ apiUrl: fake.apiUrl, accessToken: fake.token });
+
+  await hub.modes();
+  const before = fake.requests.filter((r) => r.startsWith("/apps/api/1/modes")).length;
+  await hub.modes(); // cached — no second request
+  expect(fake.requests.filter((r) => r.startsWith("/apps/api/1/modes"))).toHaveLength(before);
+
+  await hub.refresh();
+  await hub.modes();
+  expect(fake.requests.filter((r) => r.startsWith("/apps/api/1/modes")).length).toBe(before + 1);
 });

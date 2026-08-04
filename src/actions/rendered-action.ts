@@ -1,10 +1,13 @@
 import {
   SingletonAction,
   type DidReceiveSettingsEvent,
+  type SendToPluginEvent,
   type WillAppearEvent,
   type WillDisappearEvent,
 } from "@elgato/streamdeck";
 import type { JsonObject } from "@elgato/utils";
+
+import { hub } from "../hubitat/hub";
 
 /**
  * A key whose image reflects live state.
@@ -36,6 +39,49 @@ export abstract class RenderedAction<S extends JsonObject> extends SingletonActi
 
   override onWillDisappear(ev: WillDisappearEvent<S>): void {
     this.release(ev.action.id);
+  }
+
+  /**
+   * The panel events every action answers the same way, because they come from
+   * the shared first-run block (`ui/setup.js`) that all three panels inject.
+   *
+   * Subclasses handling their own events must call `super` first: "refresh"
+   * changes what their options push should contain.
+   */
+  override async onSendToPlugin(ev: SendToPluginEvent<{ event?: string }, S>): Promise<void> {
+    switch (ev.payload?.event) {
+      case "refresh":
+        await hub.refresh();
+        break;
+      case "clearIcon": {
+        // Has to be the plugin's write, not the panel's: a property inspector
+        // never sees its own setSettings, so a panel-side clear would leave
+        // sdpi-file still displaying the file it just discarded.
+        const settings = await ev.action.getSettings();
+        // "" rather than undefined so the component receives an explicit empty
+        // value and falls back to its placeholder. Every settings type this
+        // base class serves carries customIcon; the cast is the price of not
+        // constraining S to spell that out.
+        await ev.action.setSettings({ ...settings, customIcon: "" } as S);
+        break;
+      }
+    }
+  }
+
+  /**
+   * The exact image the key would show for these settings, for the property
+   * inspector's preview.
+   *
+   * `bind` draws once before it returns, so binding and immediately
+   * unsubscribing is a synchronous render — and one that cannot drift from what
+   * the key really shows, because it *is* the key's own render path.
+   */
+  protected preview(settings: S): string {
+    let image = "";
+    this.bind(settings, (drawn) => {
+      image = drawn;
+    })();
+    return image;
   }
 
   /** Drops the key's subscription. Safe to call for a key that has none. */

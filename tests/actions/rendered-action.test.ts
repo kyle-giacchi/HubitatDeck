@@ -92,3 +92,36 @@ it("is safe to disappear twice, or without ever having appeared", () => {
 
   expect(probe.released).toEqual(["a"]);
 });
+
+// --- The panel events every action answers identically. ---
+
+function panelAction(settings: Settings & { customIcon?: string }) {
+  return {
+    id: "ctx-1",
+    setImage: vi.fn(async () => {}),
+    getSettings: vi.fn(async () => settings),
+    setSettings: vi.fn(async () => {}),
+  };
+}
+
+it("clears a custom icon from the plugin side, preserving the rest of the settings", async () => {
+  const probe = new Probe();
+  const action = panelAction({ label: "a", customIcon: "data:image/png;base64,AAA" });
+
+  await probe.onSendToPlugin({ action, payload: { event: "clearIcon" } } as never);
+
+  // "" rather than dropped: sdpi-file needs an explicit empty value to fall
+  // back to its placeholder, and the panel never sees its own writes — so this
+  // has to be the plugin's write or the file name stays on screen.
+  expect(action.setSettings).toHaveBeenCalledWith({ label: "a", customIcon: "" });
+});
+
+it("ignores panel events it does not own", async () => {
+  const probe = new Probe();
+  const action = panelAction({ label: "a" });
+
+  await probe.onSendToPlugin({ action, payload: { event: "getDevices" } } as never);
+  await probe.onSendToPlugin({ action, payload: {} } as never);
+
+  expect(action.setSettings).not.toHaveBeenCalled();
+});

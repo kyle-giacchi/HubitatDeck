@@ -1,3 +1,4 @@
+import streamDeck from "@elgato/streamdeck";
 import { afterEach, expect, it, vi } from "vitest";
 import { attributesFor, DeviceStatus } from "../../src/actions/device-status";
 import { hub } from "../../src/hubitat/hub";
@@ -40,6 +41,7 @@ function fakeAction(id: string) {
     id,
     setImage: vi.fn(async () => {}),
     getSettings: vi.fn(async () => ({})),
+    setSettings: vi.fn(async () => {}),
   };
 }
 
@@ -201,4 +203,56 @@ it("stops redrawing after onWillDisappear (store subscription is released)", asy
   // if it were still wired up.
   await new Promise((resolve) => setTimeout(resolve, 50));
   expect(action.setImage.mock.calls.length).toBe(callsBeforeDisappear);
+});
+
+// Stream Deck delivers a panel's own setSettings to the plugin only, never
+// back to the panel. So picking a device reaches the panel again solely as
+// this push — without it the Attribute list stays empty forever.
+it("pushes the attribute list of the newly picked device to the property inspector", async () => {
+  fake = await startFakeHub();
+  fake.setDevices([SENSOR_DEVICE]);
+  await hub.configure({ apiUrl: fake.apiUrl, accessToken: fake.token });
+  await vi.waitFor(() => expect(hub.status).toBe("online"));
+
+  const sendToPI = vi.spyOn(streamDeck.ui, "sendToPropertyInspector").mockResolvedValue(undefined);
+  const status = new DeviceStatus();
+
+  status.onDidReceiveSettings({
+    action: fakeAction("ctx"),
+    payload: { settings: { deviceId: "1" } },
+  } as never);
+
+  await vi.waitFor(() => expect(sendToPI).toHaveBeenCalledTimes(1));
+  const payload = sendToPI.mock.calls[0][0] as { attributes: Array<{ value: string }> };
+  expect(payload.attributes.map((a) => a.value)).toEqual(["mode", "note", "temperature"]);
+
+  sendToPI.mockRestore();
+});
+
+it("clears an attribute the newly picked device does not have, but not on a hub blip", async () => {
+  fake = await startFakeHub();
+  fake.setDevices([SENSOR_DEVICE]);
+  await hub.configure({ apiUrl: fake.apiUrl, accessToken: fake.token });
+  await vi.waitFor(() => expect(hub.status).toBe("online"));
+
+  const sendToPI = vi.spyOn(streamDeck.ui, "sendToPropertyInspector").mockResolvedValue(undefined);
+  const status = new DeviceStatus();
+  const action = fakeAction("ctx");
+
+  status.onDidReceiveSettings({
+    action,
+    payload: { settings: { deviceId: "1", attribute: "battery" } },
+  } as never);
+  await vi.waitFor(() => expect(action.setSettings).toHaveBeenCalledWith({ deviceId: "1" }));
+
+  // A device that is not in the store yet must leave the setting alone.
+  action.setSettings.mockClear();
+  status.onDidReceiveSettings({
+    action,
+    payload: { settings: { deviceId: "999", attribute: "battery" } },
+  } as never);
+  await vi.waitFor(() => expect(sendToPI).toHaveBeenCalledTimes(2));
+  expect(action.setSettings).not.toHaveBeenCalled();
+
+  sendToPI.mockRestore();
 });

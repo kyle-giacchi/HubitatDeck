@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { DeviceStore } from "../../src/hubitat/store";
+import { byLabel, DeviceStore } from "../../src/hubitat/store";
 import type { Device } from "../../src/hubitat/types";
 
 function device(id: string, attributes: Device["attributes"] = {}): Device {
@@ -124,4 +124,16 @@ it("a listener that unsubscribes itself during notification does not stop later 
 
   expect(first).toHaveBeenCalledTimes(1);
   expect(second).toHaveBeenCalledTimes(1);
+});
+
+// One comparator behind every dropdown in every panel, so they cannot drift.
+it("byLabel sorts numerically and ignores case", () => {
+  const labels = ["Light 10", "light 2", "Light 1", "Attic", "attic fan"];
+  expect(labels.map((label) => ({ label })).sort(byLabel).map((o) => o.label)).toEqual([
+    "Attic",
+    "attic fan",
+    "Light 1",
+    "light 2",
+    "Light 10",
+  ]);
 });

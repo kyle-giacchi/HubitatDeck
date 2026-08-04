@@ -261,7 +261,10 @@ it("getTargets replies with distinct mode/hsm/scene option lists, scene filtered
   const sendToPI = vi.spyOn(streamDeck.ui, "sendToPropertyInspector").mockResolvedValue(undefined);
   const control = new HubControl();
 
-  await control.onSendToPlugin({ payload: { event: "getTargets" } } as never);
+  await control.onSendToPlugin({
+    action: { getSettings: async () => ({}) },
+    payload: { event: "getTargets" },
+  } as never);
 
   expect(sendToPI).toHaveBeenCalledTimes(1);
   const payload = sendToPI.mock.calls[0][0] as {
@@ -278,6 +281,32 @@ it("getTargets replies with distinct mode/hsm/scene option lists, scene filtered
     { value: "2", label: "Night" },
   ]);
   expect(payload.hsm).toBe(HSM_STATES);
+  expect(payload.scene).toEqual([{ value: "9", label: "Movie Night" }]);
+
+  sendToPI.mockRestore();
+});
+
+// Stream Deck delivers a panel's own setSettings to the plugin only, never
+// back to the panel. So changing "Control" reaches the panel again solely as
+// this push — without it the "Set To" list keeps showing the old target's
+// options, and its own target-switch handling never runs.
+it("pushes the option lists and the new settings when the panel changes a setting", async () => {
+  fake = await startFakeHub();
+  fake.setDevices([SCENE_DEVICE]);
+  await hub.configure({ apiUrl: fake.apiUrl, accessToken: fake.token });
+  await vi.waitFor(() => expect(hub.status).toBe("online"));
+
+  const sendToPI = vi.spyOn(streamDeck.ui, "sendToPropertyInspector").mockResolvedValue(undefined);
+  const control = new HubControl();
+
+  control.onDidReceiveSettings({
+    action: { id: "ctx", setImage: async () => {} },
+    payload: { settings: { target: "scene" } },
+  } as never);
+
+  await vi.waitFor(() => expect(sendToPI).toHaveBeenCalledTimes(1));
+  const payload = sendToPI.mock.calls[0][0] as { settings: { target: string }; scene: unknown[] };
+  expect(payload.settings).toEqual({ target: "scene" });
   expect(payload.scene).toEqual([{ value: "9", label: "Movie Night" }]);
 
   sendToPI.mockRestore();

@@ -19,7 +19,13 @@
       <sdpi-select setting="attribute" id="attribute" placeholder="Select a device first"></sdpi-select>
     </sdpi-item>
 
-    <sdpi-item label="Decimals">
+    <!-- The live reading: the fastest confirmation that this device+attribute
+         pair is the one the user meant. -->
+    <sdpi-item label="Currently" id="currentItem" style="display:none">
+      <div id="currentValue" style="font-size:9pt;line-height:1.4;color:#969696"></div>
+    </sdpi-item>
+
+    <sdpi-item label="Decimals" id="decimalsItem">
       <sdpi-range setting="decimals" min="0" max="2" step="1" default="0" showlabels></sdpi-range>
     </sdpi-item>
 
@@ -30,15 +36,6 @@
     <script>
       const { streamDeckClient } = SDPIComponents;
 
-      function setOptions(id, options, placeholder) {
-        const el = document.getElementById(id);
-        if (!el) {
-          console.error(`setOptions: no element with id "${id}"`);
-          return;
-        }
-        el.dataSource = options.length ? options : [{ value: "", label: placeholder, disabled: true }];
-      }
-
       streamDeckClient.didReceiveGlobalSettings.subscribe(() => requestData());
       streamDeckClient.didReceiveSettings.subscribe(() => requestData());
 
@@ -47,6 +44,19 @@
         // Why the list is empty is the Hub status line's job to explain.
         setOptions("deviceId", payload.devices, "No devices — see Hub above");
         setOptions("attribute", payload.attributes, "Select a device first");
+
+        // An attribute the hub has never reported reads as null, which is a
+        // real state worth showing rather than an empty row.
+        const hasAttribute = Boolean(payload.settings?.attribute);
+        document.getElementById("currentItem").style.display = hasAttribute ? "" : "none";
+        document.getElementById("currentValue").textContent =
+          payload.current === "" ? "no reading yet" : payload.current;
+
+        // Decimals only mean something for a number — the key prints "open" and
+        // "closed" verbatim. Hide it only on a reading that proves non-numeric:
+        // with nothing read yet the attribute could still turn out to be one.
+        const nonNumeric = payload.current !== "" && Number.isNaN(Number(payload.current));
+        document.getElementById("decimalsItem").style.display = nonNumeric ? "none" : "";
       });
 
       function requestData() {

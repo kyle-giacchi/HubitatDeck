@@ -5,6 +5,11 @@ import type { ConnectionStatus, Device, DeviceId, GlobalSettings } from "./types
 
 export const CLOUD_POLL_MS = 30_000;
 
+/** Mode list changes only when the user edits modes in Hubitat, but it is read
+ *  on every property-inspector settings change and again on every key press
+ *  (validate). Cache it so those do not each become a hub request. */
+export const MODES_TTL_MS = 60_000;
+
 /** Attributes a command is expected to change, applied locally so the key
  *  updates immediately instead of waiting for the socket to echo back. */
 const OPTIMISTIC: Record<string, { attribute: string; value?: string | number }> = {
@@ -29,6 +34,8 @@ export class Hub {
   // superseded call can tell it no longer owns the hub and bail instead of
   // clobbering whatever the newer call set up.
   #generation = 0;
+  #credentials: string | undefined;
+  #modes: { at: number; value: Mode[] } | undefined;
   readonly #store = new DeviceStore();
   readonly #statusListeners = new Set<(status: ConnectionStatus) => void>();
 
@@ -37,10 +44,22 @@ export class Hub {
   }
 
   async configure(settings: GlobalSettings): Promise<void> {
+    const { apiUrl, accessToken } = settings;
+
+    // Stream Deck broadcasts didReceiveGlobalSettings on every write, and the
+    // property inspector writes as the user types. Reconfiguring drops the
+    // event socket and re-reads every device, so only do it when the
+    // credentials actually changed. "unauthorized" is exempt: nothing is
+    // running in that state, so re-saving the same token is a free retry.
+    const credentials = `${apiUrl}\n${accessToken}`;
+    if (this.#client && credentials === this.#credentials && this.#status !== "unauthorized") {
+      return;
+    }
+
     this.dispose();
+    this.#credentials = credentials;
     const generation = this.#generation;
 
-    const { apiUrl, accessToken } = settings;
     if (!apiUrl || !accessToken) {
       this.#setStatus("unconfigured");
       return;
@@ -125,6 +144,15 @@ export class Hub {
     }
   }
 
+  /** Re-reads the device and mode lists on demand. configure() deliberately
+   *  does nothing when the credentials are unchanged, so a device or mode added
+   *  in Hubitat is otherwise invisible until the user re-saves their token —
+   *  this is what the property inspector's refresh button calls. */
+  async refresh(): Promise<void> {
+    this.#modes = undefined;
+    await this.#refresh(this.#generation);
+  }
+
   device(id: DeviceId): Device | undefined {
     return this.#store.get(id);
   }
@@ -185,7 +213,12 @@ export class Hub {
   }
 
   async modes(): Promise<Mode[]> {
-    return this.#client ? await this.#client.listModes().catch(() => []) : [];
+    if (!this.#client) return [];
+    if (this.#modes && Date.now() - this.#modes.at < MODES_TTL_MS) return this.#modes.value;
+    const value = await this.#client.listModes().catch(() => []);
+    // Don't cache a failure: the next caller should retry, not wait out the TTL.
+    if (value.length > 0) this.#modes = { at: Date.now(), value };
+    return value;
   }
 
   async setMode(id: string): Promise<boolean> {
@@ -216,6 +249,8 @@ export class Hub {
     clearTimeout(this.#retryTimer);
     this.#retryTimer = undefined;
     this.#client = undefined;
+    this.#credentials = undefined;
+    this.#modes = undefined;
   }
 
   #clearPoll(): void {

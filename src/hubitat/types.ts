@@ -6,6 +6,9 @@ export type Device = {
   name: string;
   /** User-assigned label, e.g. "Kitchen Light". Falls back to name. */
   label: string;
+  /** Hubitat room, e.g. "Kitchen". Empty when the device is unassigned, or on
+   *  hub firmware that predates rooms — the dropdown falls back to a flat list. */
+  room: string;
   capabilities: string[];
   commands: string[];
   attributes: Record<string, string | number | null>;

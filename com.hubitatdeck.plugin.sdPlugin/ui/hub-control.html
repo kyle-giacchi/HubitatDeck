@@ -23,6 +23,12 @@
       <sdpi-select setting="value" id="value" placeholder="Select a control first"></sdpi-select>
     </sdpi-item>
 
+    <!-- What the hub is set to right now, so "Set To" is a choice against a
+         known starting point. Scenes have none: a scene is fired, not held. -->
+    <sdpi-item label="Currently" id="currentItem" style="display:none">
+      <div id="currentValue" style="font-size:9pt;line-height:1.4;color:#969696"></div>
+    </sdpi-item>
+
     <sdpi-item label="Custom Icon">
       <sdpi-file setting="customIcon" accept="image/png,image/svg+xml"></sdpi-file>
     </sdpi-item>
@@ -37,22 +43,18 @@
       // never look like a valid selection for the new target.
       let previousTarget;
 
-      function setOptions(id, options, placeholder) {
-        const el = document.getElementById(id);
-        if (!el) {
-          console.error(`setOptions: no element with id "${id}"`);
-          return;
-        }
-        el.dataSource = options.length ? options : [{ value: "", label: placeholder, disabled: true }];
-      }
+      // The settings most recently delivered, so the "targets" message can
+      // re-apply without asking for them: calling getSettings() from inside
+      // the didReceiveSettings handler loops, because the reply to
+      // getSettings IS a didReceiveSettings event sent to every subscriber.
+      let currentSettings = {};
 
-      async function applyTarget() {
-        const response = await streamDeckClient.getSettings();
-        const settings = response?.payload?.settings ?? {};
-        const target = settings.target ?? "mode";
+      function applyTarget(settings) {
+        currentSettings = settings ?? currentSettings;
+        const target = currentSettings.target ?? "mode";
 
         if (previousTarget !== undefined && previousTarget !== target) {
-          await streamDeckClient.setSettings({ ...settings, value: "" });
+          streamDeckClient.setSettings({ ...currentSettings, value: "" });
         }
         previousTarget = target;
 
@@ -61,21 +63,29 @@
       }
 
       streamDeckClient.didReceiveGlobalSettings.subscribe(() => requestData());
-      streamDeckClient.didReceiveSettings.subscribe(() => {
-        applyTarget();
+      streamDeckClient.didReceiveSettings.subscribe(({ payload }) => {
+        applyTarget(payload?.settings ?? {});
         requestData();
       });
 
       streamDeckClient.sendToPropertyInspector.subscribe(({ payload }) => {
         if (payload?.event !== "targets") return;
         targets = { mode: payload.mode, hsm: payload.hsm, scene: payload.scene };
-        applyTarget();
+        document.getElementById("currentItem").style.display = payload.current ? "" : "none";
+        document.getElementById("currentValue").textContent = payload.current;
+        // Stream Deck does not echo this panel's own setSettings back to it,
+        // so the plugin's push is the only news of a changed target that ever
+        // reaches here.
+        applyTarget(payload.settings);
       });
 
       function requestData() {
         streamDeckClient.send("sendToPlugin", { event: "getTargets" });
       }
 
+      // The reply arrives as a didReceiveSettings event, so the subscriber
+      // above does the applying; this only kicks it off.
+      streamDeckClient.getSettings();
       requestData();
     </script>
   </body>

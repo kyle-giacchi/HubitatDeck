@@ -19,6 +19,33 @@ const CAPABILITY_COMMANDS: Array<{ capability: string; commands: string[] }> = [
 /** "toggle" is ours, not Hubitat's, so it is never in device.commands. */
 const SYNTHETIC = new Set(["toggle"]);
 
+/** What the Value field means for a command. `/devices/all` does not report
+ *  parameter types, and the command list above is curated anyway, so this table
+ *  is the source for both — the property inspector (which decides whether to
+ *  show a Value box at all and what to hint) and `clamp` (which decides what
+ *  the hub will actually accept). A command absent from this table takes no
+ *  argument, and a Value typed for one is silently discarded by the hub. */
+export type CommandArg = { min: number; max: number } | { placeholder: string };
+
+const COMMAND_ARGS: Record<string, CommandArg> = {
+  // Hubitat's percentage scale, hue and saturation included — not 0-360 / 0-1.
+  setLevel: { min: 0, max: 100 },
+  setPosition: { min: 0, max: 100 },
+  setHue: { min: 0, max: 100 },
+  setSaturation: { min: 0, max: 100 },
+  setColorTemperature: { min: 2000, max: 6500 },
+  // Setpoints are in the hub's own unit, so there is no range to clamp to:
+  // 68 is a sane room in Fahrenheit and a sauna in Celsius.
+  setHeatingSetpoint: { placeholder: "e.g. 68" },
+  setCoolingSetpoint: { placeholder: "e.g. 74" },
+  setColor: { placeholder: '{"hue":50,"saturation":100,"level":80}' },
+};
+
+/** `undefined` means the command takes no argument. */
+export function commandArg(command: string | undefined): CommandArg | undefined {
+  return command ? COMMAND_ARGS[command] : undefined;
+}
+
 export function commandsFor(device: Device): string[] {
   const available = new Set(device.commands);
   const result: string[] = [];

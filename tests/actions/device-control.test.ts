@@ -261,3 +261,30 @@ it("long press: no longPressCommand configured alerts instead of sending anythin
 
   expect(action.showAlert).toHaveBeenCalledTimes(1);
 });
+
+it("clamps every ranged command, not just the percentage ones", () => {
+  // setColorTemperature used to fall outside the clamp list entirely, so a
+  // hand-typed 50000 went to the hub verbatim. One table now drives both the
+  // panel's hint and this guard.
+  const bulb = device(["Switch", "ColorTemperature"], ["on", "off", "setColorTemperature"]);
+  const settings = { deviceId: "1", tapBehavior: "set" as const, command: "setColorTemperature" };
+  expect(resolvePress(bulb, { ...settings, value: 50000 })).toEqual({
+    command: "setColorTemperature",
+    value: 6500,
+  });
+  expect(resolvePress(bulb, { ...settings, value: 100 })).toEqual({
+    command: "setColorTemperature",
+    value: 2000,
+  });
+});
+
+it("leaves an unranged command's value alone", () => {
+  const stat = device(["ThermostatHeatingSetpoint"], ["setHeatingSetpoint"]);
+  const press = resolvePress(stat, {
+    deviceId: "1",
+    tapBehavior: "set",
+    command: "setHeatingSetpoint",
+    value: 68,
+  });
+  expect(press).toEqual({ command: "setHeatingSetpoint", value: 68 });
+});

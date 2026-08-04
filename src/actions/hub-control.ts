@@ -1,4 +1,9 @@
-import streamDeck, { action, type KeyUpEvent, type SendToPluginEvent } from "@elgato/streamdeck";
+import streamDeck, {
+  action,
+  type DidReceiveSettingsEvent,
+  type KeyUpEvent,
+  type SendToPluginEvent,
+} from "@elgato/streamdeck";
 
 import { hub } from "../hubitat/hub";
 import { activate, looksStale, options, validate, type HubTarget } from "../hubitat/target";
@@ -37,18 +42,45 @@ export class HubControl extends RenderedAction<HubControlSettings> {
     await (ok ? ev.action.showOk() : ev.action.showAlert());
   }
 
-  /** The property inspector asks for mode/HSM/scene options; the plugin already has them. */
+  /** The property inspector asks for mode/HSM/scene options; the plugin already
+   *  has them. "refresh" is the same request with a re-read of the hub first. */
   override async onSendToPlugin(
     ev: SendToPluginEvent<{ event?: string }, HubControlSettings>,
   ): Promise<void> {
-    if (ev.payload?.event !== "getTargets") return;
+    await super.onSendToPlugin(ev);
+    const event = ev.payload?.event;
+    if (event !== "getTargets" && event !== "refresh") return;
+    await this.#sendOptions(await ev.action.getSettings());
+  }
 
+  /** Which list the "Set To" select should show depends on the target just
+   *  picked, and Stream Deck does not echo the panel's own setSettings back to
+   *  it — only here. So the panel cannot re-request; the plugin has to push. */
+  override onDidReceiveSettings(ev: DidReceiveSettingsEvent<HubControlSettings>): void {
+    super.onDidReceiveSettings(ev);
+    void this.#sendOptions(ev.payload.settings);
+  }
+
+  /** What the hub is set to right now, so "Set To" is a choice against a known
+   *  starting point rather than a guess. Only asked of the target in view:
+   *  /hsm is a live request, and this runs on every settings change. Scenes
+   *  have no "current" — a scene is fired, not held. */
+  async #currentValue(target: HubTarget | undefined): Promise<string> {
+    if (target === "hsm") return await hub.hsm();
+    if (target === "scene") return "";
+    return (await hub.modes()).find((m) => m.active)?.name ?? "";
+  }
+
+  async #sendOptions(settings: HubControlSettings): Promise<void> {
     await streamDeck.ui.sendToPropertyInspector({
       event: "targets",
       status: hub.status,
+      settings,
       mode: await options("mode"),
       hsm: await options("hsm"),
       scene: await options("scene"),
+      current: await this.#currentValue(settings.target ?? "mode"),
+      preview: this.preview(settings),
     });
   }
 

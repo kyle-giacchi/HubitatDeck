@@ -1,6 +1,11 @@
-import streamDeck, { action, type SendToPluginEvent } from "@elgato/streamdeck";
+import streamDeck, {
+  action,
+  type DidReceiveSettingsEvent,
+  type SendToPluginEvent,
+} from "@elgato/streamdeck";
 
 import { hub } from "../hubitat/hub";
+import { byLabel } from "../hubitat/store";
 import type { Device } from "../hubitat/types";
 import { deviceIconState, renderIcon } from "../render/icon";
 import { RenderedAction } from "./rendered-action";
@@ -20,23 +25,57 @@ export function attributesFor(device: Device): string[] {
 export class DeviceStatus extends RenderedAction<DeviceStatusSettings> {
   // Read-only by design: no onKeyDown, no onKeyUp, no hub.send anywhere here.
 
-  /** The property inspector asks for the device list; the plugin already has it. */
+  /** The property inspector asks for the device list; the plugin already has
+   *  it. "refresh" is the same request with a re-read of the hub first. */
   override async onSendToPlugin(
     ev: SendToPluginEvent<{ event?: string }, DeviceStatusSettings>,
   ): Promise<void> {
-    if (ev.payload?.event !== "getDevices") return;
+    await super.onSendToPlugin(ev);
+    const event = ev.payload?.event;
+    if (event !== "getDevices" && event !== "refresh") return;
+    await this.#sendOptions(ev.action, await ev.action.getSettings());
+  }
 
-    const settings = await ev.action.getSettings();
+  /** The attribute list depends on the device just picked, and Stream Deck does
+   *  not echo the panel's own setSettings back to it — only here. So the panel
+   *  cannot re-request; the plugin has to push. */
+  override onDidReceiveSettings(ev: DidReceiveSettingsEvent<DeviceStatusSettings>): void {
+    super.onDidReceiveSettings(ev);
+    void this.#sendOptions(ev.action, ev.payload.settings);
+  }
+
+  async #sendOptions(
+    action: { setSettings(settings: DeviceStatusSettings): Promise<void> },
+    settings: DeviceStatusSettings,
+  ): Promise<void> {
     const selected = settings.deviceId ? hub.device(settings.deviceId) : undefined;
+    const attributes = selected ? attributesFor(selected) : [];
+
+    // Picking a new device leaves the old attribute saved, and the select
+    // re-applies it — so the panel keeps showing an attribute the new device
+    // does not have. Only prune when the device is actually known: a hub blip
+    // empties the store and must not wipe a working key.
+    if (selected && settings.attribute && !attributes.includes(settings.attribute)) {
+      settings = { ...settings, attribute: undefined };
+      await action.setSettings(settings);
+    }
+
+    // The reading behind the chosen attribute, so the panel can confirm the
+    // device+attribute pair without the user going to look at the key.
+    const current =
+      selected && settings.attribute ? (selected.attributes[settings.attribute] ?? null) : null;
 
     await streamDeck.ui.sendToPropertyInspector({
       event: "devices",
       status: hub.status,
+      settings,
       devices: hub
         .devices()
-        .map((d) => ({ value: d.id, label: d.label }))
-        .sort((a, b) => a.label.localeCompare(b.label)),
-      attributes: selected ? attributesFor(selected).map((a) => ({ value: a, label: a })) : [],
+        .map((d) => ({ value: d.id, label: d.label, group: d.room }))
+        .sort(byLabel),
+      attributes: attributes.map((a) => ({ value: a, label: a })),
+      current: current === null ? "" : String(current),
+      preview: this.preview(settings),
     });
   }
 

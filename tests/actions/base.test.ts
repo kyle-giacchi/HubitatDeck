@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { commandsFor, nextCycleValue, toggleCommand } from "../../src/actions/base";
+import { commandArg, commandsFor, nextCycleValue, toggleCommand } from "../../src/actions/base";
 import type { Device } from "../../src/hubitat/types";
 
 function device(capabilities: string[], commands: string[], attributes: Device["attributes"] = {}): Device {
@@ -73,4 +73,39 @@ it("handles device that is neither Switch nor Lock", () => {
 
 it("handles Switch device with missing switch attribute", () => {
   expect(toggleCommand(device(["Switch"], ["on", "off"], {}))).toBe("on");
+});
+
+// --- commandArg: what the Value field means, and what clamp() enforces. ---
+
+it("reports no argument for the commands that take none", () => {
+  for (const command of ["on", "off", "toggle", "lock", "unlock", "open", "close"]) {
+    expect(commandArg(command)).toBeUndefined();
+  }
+  expect(commandArg(undefined)).toBeUndefined();
+  expect(commandArg("refresh")).toBeUndefined();
+});
+
+it("reports Hubitat's percentage scale for hue and saturation, not 0-360 / 0-1", () => {
+  expect(commandArg("setHue")).toEqual({ min: 0, max: 100 });
+  expect(commandArg("setSaturation")).toEqual({ min: 0, max: 100 });
+  expect(commandArg("setColorTemperature")).toEqual({ min: 2000, max: 6500 });
+});
+
+it("leaves unit-dependent setpoints unranged, since 68 is a room or a sauna", () => {
+  const arg = commandArg("setHeatingSetpoint");
+  expect(arg && "min" in arg).toBe(false);
+});
+
+it("offers an argument for every command the property inspector can list", () => {
+  // A command in the dropdown with no table entry silently loses its Value box.
+  const everything = commandsFor(
+    device(
+      ["Switch", "SwitchLevel", "ColorControl", "ColorTemperature", "WindowShade"],
+      ["on", "off", "setLevel", "setHue", "setSaturation", "setColor", "setColorTemperature", "open", "close", "setPosition"],
+    ),
+  );
+  const valued = everything.filter((c) => commandArg(c) !== undefined);
+  expect(valued.sort()).toEqual(
+    ["setColor", "setColorTemperature", "setHue", "setLevel", "setPosition", "setSaturation"].sort(),
+  );
 });
