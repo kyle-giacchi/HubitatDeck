@@ -31,6 +31,44 @@
       <sdpi-range setting="decimals" min="0" max="2" step="1" default="0" showlabels></sdpi-range>
     </sdpi-item>
 
+    <sdpi-item label="Icon">
+      <sdpi-select setting="iconStyle" id="iconStyle" default="">
+        <option value="">Automatic</option>
+        <option value="none">None</option>
+        <option value="bulb">Bulb</option>
+        <option value="plug">Plug</option>
+        <option value="lock">Lock</option>
+        <option value="contact">Door / window</option>
+        <option value="motion">Motion</option>
+        <option value="water">Leak</option>
+        <option value="presence">Presence</option>
+        <option value="thermostat">Thermostat</option>
+        <option value="fan">Fan</option>
+        <option value="shade">Shade</option>
+        <option value="battery">Battery</option>
+        <option value="sensor">Sensor</option>
+      </sdpi-select>
+    </sdpi-item>
+
+    <sdpi-item label="Ring">
+      <sdpi-select setting="accentStyle" id="accentStyle" default="">
+        <option value="">Automatic</option>
+        <option value="none">None</option>
+        <option value="custom">Fixed colour</option>
+      </sdpi-select>
+    </sdpi-item>
+
+    <sdpi-item label="Ring Colour" id="accentColorItem" style="display:none">
+      <sdpi-color setting="accentColor" default="#3ddc84"></sdpi-color>
+    </sdpi-item>
+
+    <sdpi-item label="Gauge">
+      <sdpi-select setting="gaugeStyle" id="gaugeStyle" default="">
+        <option value="">Automatic</option>
+        <option value="off">Off</option>
+      </sdpi-select>
+    </sdpi-item>
+
     <sdpi-item label="Custom Icon">
       <sdpi-file setting="customIcon" accept="image/png,image/svg+xml"></sdpi-file>
     </sdpi-item>
@@ -59,6 +97,11 @@
         // with nothing read yet the attribute could still turn out to be one.
         const nonNumeric = payload.current !== "" && Number.isNaN(Number(payload.current));
         document.getElementById("decimalsItem").style.display = nonNumeric ? "none" : "";
+
+        // Only meaningful once "Fixed colour" is chosen; a colour well the key
+        // ignores reads as a broken setting.
+        document.getElementById("accentColorItem").style.display =
+          payload.settings?.accentStyle === "custom" ? "" : "none";
       });
 
       function requestData() {

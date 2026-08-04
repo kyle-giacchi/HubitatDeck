@@ -95,11 +95,25 @@ a **Scene** (a Hubitat "Scene Activator" virtual switch) with one press.
 
 ## Key states
 
-A working key is dark, with a coloured ring around the edge: green for on, red
-for off, and a colour bulb's own colour when it reports one. A read-only sensor
-gets no ring — it has nothing to be on or off about. Dimmers draw a level arc
-and print the level; a chosen sensor reading is printed with its unit (`72°`,
-`44%`) where the attribute is a familiar one.
+Without a custom icon a key draws a built-in glyph chosen from the device's
+capabilities — a bulb for anything dimmable or colour-capable, a lock, a plug,
+a door, a leak sensor, and so on. A custom icon always replaces it.
+
+The ring around a key carries state. A switch rings green or red, a lock rings
+by whether it is unlocked, and a colour bulb rings in its own colour. A sensor
+rings from its reading: a battery under 20% is red and under 50% amber, an open
+door is amber, motion is amber while it is detected, a wet leak sensor is blue.
+A reading with nothing notable to say draws no ring at all.
+
+Percentages draw an arc as well as a number — battery, humidity, and a dimmer's
+level. Illuminance uses a logarithmic arc, because a linear one sits at zero for
+every indoor reading. Temperature gets its degree sign and nothing else: the hub
+does not reliably report Celsius from Fahrenheit, so any colour ramp or arc
+would be wrong half the time.
+
+All of it can be overruled per key, under **Appearance**: **Icon** picks a
+specific glyph or none, **Ring** fixes a colour or turns the ring off, and
+**Gauge** turns the arc off. Every one defaults to Automatic.
 
 Keys are labelled with the Stream Deck's own title field (right-click the key
 → *Title*), which is drawn along the bottom of the image, so nothing the plugin
