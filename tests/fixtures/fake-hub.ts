@@ -8,7 +8,14 @@ export const SAMPLE_DEVICES = [
     label: "Kitchen Light",
     // Hubitat really does mix objects into this array.
     capabilities: ["Switch", "SwitchLevel", { attributes: [{ name: "level" }] }],
-    commands: [{ command: "on" }, { command: "off" }, { command: "setLevel" }],
+    commands: [
+      { command: "on" },
+      { command: "off" },
+      { command: "setLevel" },
+      { command: "startLevelChange" },
+      { command: "refresh" },
+      { command: "configure" },
+    ],
     attributes: [
       { name: "switch", currentValue: "off" },
       { name: "level", currentValue: 40 },
@@ -31,6 +38,22 @@ export const SAMPLE_DEVICES = [
     attributes: [
       { name: "temperature", currentValue: 71.5 },
       { name: "battery", currentValue: 88 },
+    ],
+  },
+  {
+    id: "4",
+    name: "Generic Thermostat",
+    label: "Hall Thermostat",
+    capabilities: ["Thermostat"],
+    commands: [{ command: "setThermostatMode" }, { command: "setHeatingSetpoint" }],
+    attributes: [
+      {
+        name: "thermostatMode",
+        currentValue: "heat",
+        dataType: "ENUM",
+        values: ["heat", "cool", "auto", "off"],
+      },
+      { name: "heatingSetpoint", currentValue: 68 },
     ],
   },
 ];
@@ -90,6 +113,34 @@ export async function startFakeHub(
       ]);
     }
     if (path === "/hsm") return json({ hsm: "disarmed" });
+
+    // Registered ahead of the command catch-all: "/devices/1/commands" is
+    // shaped exactly like "send the command named `commands`", and the
+    // metadata reading is the one Hubitat gives it too.
+    const commandsMatch = /^\/devices\/([^/]+)\/commands$/.exec(path);
+    if (commandsMatch) {
+      const device = devices.find((d) => String((d as { id: unknown }).id) === commandsMatch[1]);
+      const commands = (device as { commands?: { command: string }[] } | undefined)?.commands ?? [];
+      return json(
+        commands.map(({ command }) =>
+          command === "setLevel"
+            ? { command, type: ["NUMBER, Level*", "NUMBER, Duration"] }
+            : command === "setThermostatMode"
+              ? { command, type: ["ENUM, Mode*"] }
+              : command === "setHeatingSetpoint"
+                ? { command, type: ["NUMBER, Temperature*"] }
+                : { command },
+        ),
+      );
+    }
+
+    const deviceMatch = /^\/devices\/([^/]+)$/.exec(path);
+    if (deviceMatch) {
+      const device = devices.find((d) => String((d as { id: unknown }).id) === deviceMatch[1]);
+      if (!device) return res.writeHead(404).end("Not found");
+      return json(device);
+    }
+
     // Commands and mode/hsm setters all return 200 with a small body.
     return json({ ok: true });
   });

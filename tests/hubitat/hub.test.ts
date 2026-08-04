@@ -83,7 +83,7 @@ it("loads devices and goes online", async () => {
   hub = new Hub();
   await hub.configure({ apiUrl: fake.apiUrl, accessToken: fake.token });
 
-  expect(hub.devices()).toHaveLength(3);
+  expect(hub.devices()).toHaveLength(SAMPLE_DEVICES.length);
   expect(hub.device("1")?.label).toBe("Kitchen Light");
   await vi.waitFor(() => expect(hub.status).toBe("online"));
 });
@@ -326,7 +326,7 @@ it("a superseded configure() cannot resurrect after a later one wins (generation
   await vi.waitFor(() => expect(hub.status).toBe("online"));
 
   // B's devices win; A's late-arriving response must not have overwritten them.
-  expect(hub.devices()).toHaveLength(3);
+  expect(hub.devices()).toHaveLength(SAMPLE_DEVICES.length);
   expect(hub.device("9")).toBeUndefined();
 
   // Only B's socket is live and tracked; A's must not be an orphaned, untracked survivor.
@@ -356,7 +356,7 @@ it("retries the initial load until the hub answers, with no second configure()",
   fake = await startFakeHub({ port, token }); // the hub finishes booting
   await tick(2_000); // first backoff step (events.ts backoffDelay(0))
   await vi.waitFor(() => expect(hub.status).toBe("online"));
-  expect(hub.devices()).toHaveLength(3);
+  expect(hub.devices()).toHaveLength(SAMPLE_DEVICES.length);
 
   // The retry got all the way to the transport, not just the device list.
   await vi.waitFor(() => expect(fake.connectionCount).toBe(1));
@@ -452,17 +452,17 @@ it("refresh() re-reads a device list that configure() would refuse to", async ()
   fake = await startFakeHub();
   hub = new Hub();
   await hub.configure({ apiUrl: fake.apiUrl, accessToken: fake.token });
-  expect(hub.devices()).toHaveLength(3);
+  expect(hub.devices()).toHaveLength(SAMPLE_DEVICES.length);
 
   fake.setDevices([
     ...SAMPLE_DEVICES,
-    { id: "4", name: "Generic Switch", label: "Porch", capabilities: ["Switch"], commands: [], attributes: [] },
+    { id: "5", name: "Generic Switch", label: "Porch", capabilities: ["Switch"], commands: [], attributes: [] },
   ]);
 
   // Deliberately a no-op: re-saving unchanged credentials must not drop the
   // socket. That is exactly why an explicit refresh has to exist.
   await hub.configure({ apiUrl: fake.apiUrl, accessToken: fake.token });
-  expect(hub.devices()).toHaveLength(3);
+  expect(hub.devices()).toHaveLength(SAMPLE_DEVICES.length);
 
   await hub.refresh();
   expect(hub.devices().map((d) => d.label)).toContain("Porch");

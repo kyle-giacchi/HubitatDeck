@@ -168,6 +168,18 @@ export class HubitatClient {
     return (Array.isArray(body) ? body : []).map(parseDevice);
   }
 
+  /** The per-device metadata the bulk list cannot carry. Two requests, issued
+   *  together, only ever for the device open in the property inspector — never
+   *  for the whole device list. */
+  async deviceDetails(id: DeviceId): Promise<DeviceDetails> {
+    const encoded = encodeURIComponent(id);
+    const [commands, device] = await Promise.all([
+      this.#get(`/devices/${encoded}/commands`),
+      this.#get(`/devices/${encoded}`),
+    ]);
+    return { commands: parseCommands(commands), enums: parseEnums(device) };
+  }
+
   async sendCommand(id: DeviceId, command: string, value?: string | number): Promise<void> {
     const suffix = value === undefined || value === "" ? "" : `/${encodeURIComponent(String(value))}`;
     await this.#get(`/devices/${encodeURIComponent(id)}/${encodeURIComponent(command)}${suffix}`);

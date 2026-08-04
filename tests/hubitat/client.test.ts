@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { startFakeHub, type FakeHub } from "../fixtures/fake-hub";
+import { SAMPLE_DEVICES, startFakeHub, type FakeHub } from "../fixtures/fake-hub";
 import {
   HubitatAuthError,
   HubitatClient,
@@ -141,7 +141,7 @@ describe("HubitatClient", () => {
     const client = new HubitatClient(hub.apiUrl, hub.token);
     const devices = await client.listDevices();
 
-    expect(devices).toHaveLength(3);
+    expect(devices).toHaveLength(SAMPLE_DEVICES.length);
     expect(devices[0].label).toBe("Kitchen Light");
     expect(devices[0].capabilities).toEqual(["Switch", "SwitchLevel"]);
     expect(devices[0].attributes.level).toBe(40);
@@ -292,5 +292,32 @@ describe("parseEnums", () => {
     expect(
       parseEnums({ attributes: { switch: "off", dataType: "ENUM", values: ["on", "off"] } }),
     ).toEqual({});
+  });
+});
+
+describe("HubitatClient.deviceDetails", () => {
+  it("fetches command arg specs and enum values for one device", async () => {
+    hub = await startFakeHub();
+    const client = new HubitatClient(hub.apiUrl, hub.token);
+
+    const dimmer = await client.deviceDetails("1");
+    expect(dimmer.commands).toContainEqual({
+      command: "setLevel",
+      args: [
+        { name: "Level", type: "NUMBER", required: true },
+        { name: "Duration", type: "NUMBER", required: false },
+      ],
+    });
+    expect(dimmer.commands).toContainEqual({ command: "on", args: [] });
+    expect(dimmer.enums).toEqual({});
+
+    const thermostat = await client.deviceDetails("4");
+    expect(thermostat.enums).toEqual({ thermostatMode: ["heat", "cool", "auto", "off"] });
+  });
+
+  it("rejects with HubitatAuthError when the token is bad", async () => {
+    hub = await startFakeHub();
+    const client = new HubitatClient(hub.apiUrl, "wrong-token");
+    await expect(client.deviceDetails("1")).rejects.toBeInstanceOf(HubitatAuthError);
   });
 });
