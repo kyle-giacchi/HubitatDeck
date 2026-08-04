@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <script src="https://cdn.jsdelivr.net/npm/@elgato/streamdeck@1/dist/browser.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sdpi-components@3/dist/sdpi-components.js"></script>
+  </head>
+  <body>
+    <sdpi-item label="API URL">
+      <sdpi-textfield setting="apiUrl" global placeholder="http://192.168.1.2/apps/api/229"></sdpi-textfield>
+    </sdpi-item>
+    <sdpi-item label="Access Token">
+      <sdpi-password setting="accessToken" global></sdpi-password>
+    </sdpi-item>
+
+    <sdpi-item label="Device">
+      <sdpi-select setting="deviceId" id="deviceId" placeholder="Select a device"></sdpi-select>
+    </sdpi-item>
+
+    <sdpi-item label="On Press">
+      <sdpi-select setting="tapBehavior" default="toggle">
+        <option value="toggle">Toggle</option>
+        <option value="set">Send a command</option>
+        <option value="cycle">Cycle through values</option>
+      </sdpi-select>
+    </sdpi-item>
+
+    <sdpi-item label="Command" id="commandItem">
+      <sdpi-select setting="command" id="command" placeholder="Select a command"></sdpi-select>
+    </sdpi-item>
+
+    <sdpi-item label="Value" id="valueItem">
+      <sdpi-textfield setting="value" placeholder="e.g. 60"></sdpi-textfield>
+    </sdpi-item>
+
+    <sdpi-item label="Cycle Values" id="cycleItem">
+      <sdpi-textfield setting="cycleValues" placeholder="25, 50, 100"></sdpi-textfield>
+    </sdpi-item>
+
+    <sdpi-item label="On Long Press">
+      <sdpi-select setting="longPressCommand" placeholder="Nothing"></sdpi-select>
+    </sdpi-item>
+
+    <sdpi-item label="Custom Icon">
+      <sdpi-file setting="customIcon" accept="image/png,image/svg+xml"></sdpi-file>
+    </sdpi-item>
+
+    <script>
+      const { streamDeckClient } = SDPIComponents;
+
+      function setOptions(id, options, placeholder) {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.dataSource = options.length ? options : [{ value: "", label: placeholder, disabled: true }];
+      }
+
+      // Show only the fields the chosen press behaviour actually uses.
+      async function applyVisibility() {
+        const settings = await streamDeckClient.getSettings();
+        const behavior = settings?.payload?.settings?.tapBehavior ?? "toggle";
+        document.getElementById("commandItem").style.display = behavior === "toggle" ? "none" : "";
+        document.getElementById("valueItem").style.display = behavior === "set" ? "" : "none";
+        document.getElementById("cycleItem").style.display = behavior === "cycle" ? "" : "none";
+      }
+
+      streamDeckClient.didReceiveGlobalSettings.subscribe(() => requestDevices());
+      streamDeckClient.didReceiveSettings.subscribe(() => {
+        applyVisibility();
+        requestDevices();
+      });
+
+      streamDeckClient.sendToPropertyInspector.subscribe(({ payload }) => {
+        if (payload?.event !== "devices") return;
+        const hint =
+          payload.status === "unauthorized"
+            ? "Access token rejected"
+            : payload.status === "offline"
+              ? "Hub unreachable"
+              : "Enter API URL and token";
+        setOptions("deviceId", payload.devices, hint);
+        setOptions("command", payload.commands, "Select a device first");
+        setOptions("longPressCommand", payload.commands, "Select a device first");
+      });
+
+      function requestDevices() {
+        streamDeckClient.send("sendToPlugin", { event: "getDevices" });
+      }
+
+      applyVisibility();
+      requestDevices();
+    </script>
+  </body>
+</html>
