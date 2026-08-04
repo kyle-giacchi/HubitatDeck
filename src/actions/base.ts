@@ -1,8 +1,9 @@
-import type { Device } from "../hubitat/types";
+import type { CommandArgSpec, Device, DeviceDetails } from "../hubitat/types";
 
-/** Commands we render UI for, grouped by the capability that unlocks them.
- *  Anything a device reports but that is not listed here (configure, refresh,
- *  ping, and driver-specific extras) is deliberately not offered. */
+/** The commands worth putting in front of a user first, grouped by the
+ *  capability that makes them relevant. This table no longer decides what is
+ *  *offered* — the hub's own command list does that — it decides what lands in
+ *  the "Common" group and in what order. */
 const CAPABILITY_COMMANDS: Array<{ capability: string; commands: string[] }> = [
   { capability: "Switch", commands: ["on", "off", "toggle"] },
   { capability: "Lock", commands: ["lock", "unlock", "toggle"] },
@@ -16,16 +17,25 @@ const CAPABILITY_COMMANDS: Array<{ capability: string; commands: string[] }> = [
   { capability: "Valve", commands: ["open", "close"] },
 ];
 
-/** "toggle" is ours, not Hubitat's, so it is never in device.commands. */
-const SYNTHETIC = new Set(["toggle"]);
+/** Plumbing every driver inherits. Offered, but out of the way: a `refresh`
+ *  key for a sleepy Z-Wave sensor is a legitimate thing to build. */
+const ADVANCED = ["configure", "refresh", "ping", "initialize", "poll"];
 
-/** What the Value field means for a command. `/devices/all` does not report
- *  parameter types, and the command list above is curated anyway, so this table
- *  is the source for both — the property inspector (which decides whether to
- *  show a Value box at all and what to hint) and `clamp` (which decides what
- *  the hub will actually accept). A command absent from this table takes no
- *  argument, and a Value typed for one is silently discarded by the hub. */
-export type CommandArg = { min: number; max: number } | { placeholder: string };
+export type CommandGroup = "Common" | "More" | "Advanced Options";
+const GROUP_ORDER: CommandGroup[] = ["Common", "More", "Advanced Options"];
+
+export type CommandOption = { value: string; label: string; group: CommandGroup };
+
+/** What the Value field means for a command.
+ *
+ *  `{min,max}` is ours and only ours: `/devices/{id}/commands` reports argument
+ *  names and types but never a range, so these are the numbers `clamp` enforces
+ *  and the panel promises. `{values}` and `{placeholder}` can come from either
+ *  source. */
+export type CommandArg =
+  | { min: number; max: number }
+  | { placeholder: string }
+  | { values: string[] };
 
 const COMMAND_ARGS: Record<string, CommandArg> = {
   // Hubitat's percentage scale, hue and saturation included — not 0-360 / 0-1.
@@ -41,23 +51,79 @@ const COMMAND_ARGS: Record<string, CommandArg> = {
   setColor: { placeholder: '{"hue":50,"saturation":100,"level":80}' },
 };
 
-/** `undefined` means the command takes no argument. */
-export function commandArg(command: string | undefined): CommandArg | undefined {
-  return command ? COMMAND_ARGS[command] : undefined;
+/** `undefined` means the command takes no argument.
+ *
+ *  Curated knowledge wins: only COMMAND_ARGS carries ranges. Without `details`
+ *  — the hub is down, or the fetch has not landed — this degrades to exactly
+ *  the curated-table-only behaviour it had before hub discovery existed.
+ *
+ *  ponytail: first declared argument only. setLevel(level, duration) and
+ *  setColorTemperature(temp, level, duration) lose their trailing optional
+ *  args; supporting them needs array-valued `value`/`longPressValue` settings
+ *  and a variable number of panel inputs. Build it if anyone asks. */
+export function commandArg(
+  command: string | undefined,
+  details?: DeviceDetails,
+): CommandArg | undefined {
+  if (!command) return undefined;
+
+  const curated = COMMAND_ARGS[command];
+  if (curated) return curated;
+
+  const spec: CommandArgSpec | undefined = details?.commands.find((c) => c.command === command)
+    ?.args[0];
+  if (!spec) return undefined;
+
+  if (spec.type === "ENUM") {
+    const values = details?.enums[attributeForCommand(command)];
+    if (values && values.length > 0) return { values };
+  }
+  return { placeholder: spec.name || spec.type.toLowerCase() };
 }
 
+/** Every command the hub reports for this device, plus the synthetic toggle
+ *  where it means something. Also the trust boundary `resolvePress` checks
+ *  against — deliberately as wide as the hub itself, no wider. */
 export function commandsFor(device: Device): string[] {
-  const available = new Set(device.commands);
-  const result: string[] = [];
+  const reported = [...new Set(device.commands)];
+  return toggleCommand(device) ? ["toggle", ...reported] : reported;
+}
 
+/** The commands CAPABILITY_COMMANDS promotes for this device, in declaration
+ *  order. May name commands the device does not actually report; callers only
+ *  ask about commands it does. */
+function commonCommands(device: Device): string[] {
+  const common = new Set<string>();
   for (const { capability, commands } of CAPABILITY_COMMANDS) {
     if (!device.capabilities.includes(capability)) continue;
-    for (const command of commands) {
-      if (result.includes(command)) continue;
-      if (SYNTHETIC.has(command) || available.has(command)) result.push(command);
-    }
+    for (const command of commands) common.add(command);
   }
-  return result;
+  return [...common];
+}
+
+export function commandOptions(device: Device): CommandOption[] {
+  const common = commonCommands(device);
+  const groupOf = (command: string): CommandGroup =>
+    common.includes(command) ? "Common" : ADVANCED.includes(command) ? "Advanced Options" : "More";
+
+  return commandsFor(device)
+    .map((command) => ({ value: command, label: command, group: groupOf(command) }))
+    .sort((a, b) => {
+      if (a.group !== b.group) return GROUP_ORDER.indexOf(a.group) - GROUP_ORDER.indexOf(b.group);
+      // Common keeps the curated order; the rest have no meaningful one.
+      return a.group === "Common"
+        ? common.indexOf(a.value) - common.indexOf(b.value)
+        : a.value.localeCompare(b.value);
+    });
+}
+
+/** Hubitat's setters name their readback attribute after the command itself:
+ *  setLevel -> level, setPosition -> position, setThermostatMode ->
+ *  thermostatMode. Used both to cycle the right attribute and to find the enum
+ *  values behind an ENUM argument. */
+export function attributeForCommand(command: string): string {
+  if (!command.startsWith("set") || command.length <= 3) return command;
+  return command[3].toLowerCase() + command.slice(4);
 }
 
 export function toggleCommand(device: Device): string | undefined {

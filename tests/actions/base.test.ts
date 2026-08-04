@@ -1,14 +1,25 @@
 import { expect, it } from "vitest";
-import { commandArg, commandsFor, nextCycleValue, toggleCommand } from "../../src/actions/base";
-import type { Device } from "../../src/hubitat/types";
+import {
+  commandArg,
+  commandOptions,
+  commandsFor,
+  nextCycleValue,
+  toggleCommand,
+} from "../../src/actions/base";
+import type { Device, DeviceDetails } from "../../src/hubitat/types";
 
 function device(capabilities: string[], commands: string[], attributes: Device["attributes"] = {}): Device {
   return { id: "1", name: "D", label: "L", capabilities, commands, attributes };
 }
 
-it("offers only commands the device both reports and we understand", () => {
+it("offers every command the device reports, plus the synthetic toggle", () => {
   const dimmer = device(["Switch", "SwitchLevel"], ["on", "off", "setLevel", "refresh", "configure"]);
-  expect(commandsFor(dimmer)).toEqual(["on", "off", "toggle", "setLevel"]);
+  expect(commandsFor(dimmer)).toEqual(["toggle", "on", "off", "setLevel", "refresh", "configure"]);
+});
+
+it("does not offer toggle to a device that is neither switch nor lock", () => {
+  const sensor = device(["TemperatureMeasurement"], ["refresh"]);
+  expect(commandsFor(sensor)).toEqual(["refresh"]);
 });
 
 it("offers colour commands only for colour devices", () => {
@@ -20,7 +31,7 @@ it("offers colour commands only for colour devices", () => {
 });
 
 it("offers lock commands for locks", () => {
-  expect(commandsFor(device(["Lock"], ["lock", "unlock"]))).toEqual(["lock", "unlock", "toggle"]);
+  expect(commandsFor(device(["Lock"], ["lock", "unlock"]))).toEqual(["toggle", "lock", "unlock"]);
 });
 
 it("returns no commands for a read-only sensor", () => {
@@ -108,4 +119,89 @@ it("offers an argument for every command the property inspector can list", () =>
   expect(valued.sort()).toEqual(
     ["setColor", "setColorTemperature", "setHue", "setLevel", "setPosition", "setSaturation"].sort(),
   );
+});
+
+// --- Grouping: nothing is hidden, it is only sorted by how likely it is wanted. ---
+
+it("groups commands as Common, More, then Advanced Options", () => {
+  const dimmer = device(
+    ["Switch", "SwitchLevel"],
+    ["on", "off", "setLevel", "startLevelChange", "refresh", "configure"],
+  );
+  expect(commandOptions(dimmer)).toEqual([
+    // Common keeps CAPABILITY_COMMANDS' order (Switch declares on, off, toggle),
+    // not the order commandsFor happens to emit them in.
+    { value: "on", label: "on", group: "Common" },
+    { value: "off", label: "off", group: "Common" },
+    { value: "toggle", label: "toggle", group: "Common" },
+    { value: "setLevel", label: "setLevel", group: "Common" },
+    { value: "startLevelChange", label: "startLevelChange", group: "More" },
+    { value: "configure", label: "configure", group: "Advanced Options" },
+    { value: "refresh", label: "refresh", group: "Advanced Options" },
+  ]);
+});
+
+it("puts a command outside the device's capabilities in More, not Common", () => {
+  // setLevel is Common only for a SwitchLevel device.
+  const plain = device(["Switch"], ["on", "off", "setLevel"]);
+  const setLevel = commandOptions(plain).find((o) => o.value === "setLevel");
+  expect(setLevel?.group).toBe("More");
+});
+
+it("sorts More and Advanced Options alphabetically", () => {
+  const odd = device(["Switch"], ["on", "off", "zeta", "alpha", "poll", "configure"]);
+  const groups = (name: string) =>
+    commandOptions(odd)
+      .filter((o) => o.group === name)
+      .map((o) => o.value);
+  expect(groups("More")).toEqual(["alpha", "zeta"]);
+  expect(groups("Advanced Options")).toEqual(["configure", "poll"]);
+});
+
+// --- commandArg with hub-discovered details. ---
+
+const THERMOSTAT_DETAILS: DeviceDetails = {
+  commands: [
+    { command: "setThermostatMode", args: [{ name: "Mode", type: "ENUM", required: true }] },
+    { command: "setFanSpeed", args: [{ name: "Speed", type: "ENUM", required: true }] },
+    { command: "speak", args: [{ name: "Text", type: "STRING", required: true }] },
+    { command: "refresh", args: [] },
+  ],
+  enums: { thermostatMode: ["heat", "cool", "off"] },
+};
+
+it("prefers our curated range over anything the hub declares", () => {
+  const details: DeviceDetails = {
+    commands: [{ command: "setLevel", args: [{ name: "Level", type: "NUMBER", required: true }] }],
+    enums: {},
+  };
+  expect(commandArg("setLevel", details)).toEqual({ min: 0, max: 100 });
+});
+
+it("turns a hub-declared ENUM into a value list when an attribute mirrors it", () => {
+  expect(commandArg("setThermostatMode", THERMOSTAT_DETAILS)).toEqual({
+    values: ["heat", "cool", "off"],
+  });
+});
+
+it("falls back to a text box for an ENUM no attribute mirrors", () => {
+  expect(commandArg("setFanSpeed", THERMOSTAT_DETAILS)).toEqual({ placeholder: "Speed" });
+});
+
+it("offers a text box for a declared string argument", () => {
+  expect(commandArg("speak", THERMOSTAT_DETAILS)).toEqual({ placeholder: "Text" });
+});
+
+it("offers no value box for a command that declares no arguments", () => {
+  expect(commandArg("refresh", THERMOSTAT_DETAILS)).toBeUndefined();
+});
+
+it("offers no value box for a command the details do not mention", () => {
+  expect(commandArg("toggle", THERMOSTAT_DETAILS)).toBeUndefined();
+});
+
+it("behaves exactly as before when there are no details", () => {
+  expect(commandArg("setLevel")).toEqual({ min: 0, max: 100 });
+  expect(commandArg("setThermostatMode")).toBeUndefined();
+  expect(commandArg(undefined)).toBeUndefined();
 });

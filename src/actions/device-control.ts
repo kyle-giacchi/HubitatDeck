@@ -12,7 +12,14 @@ import { byLabel } from "../hubitat/store";
 import type { Device } from "../hubitat/types";
 import { deviceIconState, renderIcon } from "../render/icon";
 import { createPressTimer } from "../render/press-timer";
-import { commandArg, commandsFor, nextCycleValue, toggleCommand } from "./base";
+import {
+  attributeForCommand,
+  commandArg,
+  commandOptions,
+  commandsFor,
+  nextCycleValue,
+  toggleCommand,
+} from "./base";
 import { RenderedAction } from "./rendered-action";
 
 export type DeviceControlSettings = {
@@ -44,15 +51,6 @@ function parseCycleValues(raw: string | undefined): number[] {
     .filter((part) => part !== "") // Number("") is 0, not NaN — an empty entry must not become a phantom "0".
     .map(Number)
     .filter((n) => !Number.isNaN(n));
-}
-
-/** Hubitat's numeric setters name their readback attribute after the command
- *  itself: setLevel -> level, setPosition -> position, setColorTemperature ->
- *  colorTemperature. Cycling must read the attribute the configured command
- *  actually controls, not always "level". */
-function attributeForCommand(command: string): string {
-  if (!command.startsWith("set") || command.length <= 3) return command;
-  return command[3].toLowerCase() + command.slice(4);
 }
 
 /** All press logic, kept pure so it is testable without Stream Deck. */
