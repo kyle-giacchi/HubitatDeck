@@ -3,7 +3,7 @@ import { EventSocket } from "./events";
 import { DeviceStore } from "./store";
 import type { ConnectionStatus, Device, DeviceId, GlobalSettings } from "./types";
 
-const CLOUD_POLL_MS = 30_000;
+export const CLOUD_POLL_MS = 30_000;
 
 /** Attributes a command is expected to change, applied locally so the key
  *  updates immediately instead of waiting for the socket to echo back. */
@@ -77,6 +77,9 @@ export class Hub {
     try {
       const devices = await this.#client.listDevices();
       if (generation !== this.#generation) return false; // superseded while awaiting
+      // An older overlapping #refresh() can resolve after a newer one already
+      // saw a 401 and set unauthorized; don't let its stale 200 clear that.
+      if (this.#status === "unauthorized") return false;
       this.#store.replaceAll(devices);
       this.#setStatus("online");
       return true;
@@ -123,10 +126,11 @@ export class Hub {
     if (!this.#client || this.#status === "unauthorized" || this.#status === "unconfigured") {
       return false;
     }
+    const generation = this.#generation;
     try {
       await this.#client.sendCommand(id, command, value);
     } catch (error) {
-      if (error instanceof HubitatAuthError) {
+      if (generation === this.#generation && error instanceof HubitatAuthError) {
         this.#clearPoll();
         this.#setStatus("unauthorized");
       }
@@ -135,6 +139,7 @@ export class Hub {
       // and it will report offline itself if the hub is really unreachable.
       return false;
     }
+    if (generation !== this.#generation) return false; // dispose()/configure() ran while the command was in flight
 
     const optimistic = OPTIMISTIC[command];
     if (optimistic) {

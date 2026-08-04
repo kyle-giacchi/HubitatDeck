@@ -1,7 +1,7 @@
 import dns, { type LookupOptions } from "node:dns";
 import { afterEach, expect, it, vi } from "vitest";
 import { startFakeHub, type FakeHub } from "../fixtures/fake-hub";
-import { Hub } from "../../src/hubitat/hub";
+import { CLOUD_POLL_MS, Hub } from "../../src/hubitat/hub";
 
 let fake: FakeHub;
 let fake2: FakeHub | undefined;
@@ -42,21 +42,32 @@ function cloudUrlFor(target: FakeHub): string {
   return `http://cloud.hubitat.com:${port}${pathname}`;
 }
 
-// Mirrors the private CLOUD_POLL_MS in hub.ts; not exported, so duplicated here.
-const CLOUD_POLL_MS = 30_000;
+// Captured before any test installs fake timers, so this always refers to the
+// genuine setTimeout even while vi.useFakeTimers() is active elsewhere.
+const realSetTimeout = setTimeout;
 
 /**
- * Advances the fake clock by `ms` and then flushes a couple of empty (0ms)
- * advances. The interval callback fires real fetch() calls against the fake
- * hub's real socket; the response arrives via the real event loop's poll
- * phase, which lags one microtask-flush behind advanceTimersByTimeAsync's own
- * return. Verified empirically: without the extra flushes, an observed
- * request count is consistently one tick stale.
+ * Advances the fake clock by `ms`, then gives the real event loop a short,
+ * bounded window of real wall-clock time. The interval callback fires a real
+ * fetch() against the fake hub's real socket; the response arrives via the
+ * real event loop's poll phase, which advanceTimersByTimeAsync alone does not
+ * wait for. This window is fixed and small (20ms) and is NOT "wait long
+ * enough for the interval" (that part is the synthetic `ms` advance) - it is
+ * only "give an already-in-flight localhost request a moment to land".
+ *
+ * Callers must not treat this as sufficient proof on its own: every use below
+ * pairs the very next tick with a `vi.waitFor` assertion, so a request that
+ * is still short one more real turn of the event loop makes the test fail
+ * loudly (waitFor keeps polling and re-advancing fake time) instead of
+ * silently reading a stale count. Negative ("stayed the same") assertions
+ * only rely on this same tick()+waitFor combination *after* it has already
+ * been proven, earlier in the same test, to reliably observe a real tick -
+ * so an under-flushed negative check cannot be mistaken for "no request was
+ * made".
  */
 async function tick(ms: number): Promise<void> {
   await vi.advanceTimersByTimeAsync(ms);
-  await vi.advanceTimersByTimeAsync(0);
-  await vi.advanceTimersByTimeAsync(0);
+  await new Promise<void>((resolve) => realSetTimeout(resolve, 20));
 }
 
 it("is unconfigured until both settings are present", async () => {
@@ -125,15 +136,17 @@ it("polls a cloud endpoint every 30s instead of opening a socket", async () => {
 
     const afterLoad = fake.requests.length;
     await tick(CLOUD_POLL_MS);
-    expect(fake.requests.length).toBe(afterLoad + 1); // exactly one refresh per tick
+    await vi.waitFor(() => expect(fake.requests.length).toBe(afterLoad + 1)); // exactly one refresh per tick
     expect(fake.connectionCount).toBe(0);
 
     await tick(CLOUD_POLL_MS);
-    expect(fake.requests.length).toBe(afterLoad + 2); // and it keeps ticking
+    // Second confirmed tick: proves ticking is alive and that tick()+waitFor
+    // reliably observes it, before we rely on the same combo for a negative.
+    await vi.waitFor(() => expect(fake.requests.length).toBe(afterLoad + 2));
 
     hub.dispose();
     const afterDispose = fake.requests.length;
-    await tick(CLOUD_POLL_MS * 2);
+    await tick(CLOUD_POLL_MS * 2); // two more interval-widths' worth of virtual time
     expect(fake.requests.length).toBe(afterDispose); // dispose() leaves no interval pending
   } finally {
     restoreDns();
@@ -149,9 +162,16 @@ it("an auth failure during a cloud poll tick stops the poll instead of retrying 
     await hub.configure({ apiUrl: cloudUrlFor(fake), accessToken: fake.token });
     expect(hub.status).toBe("online");
 
+    const afterLoad = fake.requests.length;
+    await tick(CLOUD_POLL_MS);
+    // Confirmed tick before the failure: proves ticking is alive and that
+    // tick()+waitFor reliably observes it, before trusting the same combo
+    // for the negative assertion below.
+    await vi.waitFor(() => expect(fake.requests.length).toBe(afterLoad + 1));
+
     fake.setToken("rotated"); // the user's token was revoked/rotated on the hub
     await tick(CLOUD_POLL_MS);
-    expect(hub.status).toBe("unauthorized");
+    await vi.waitFor(() => expect(hub.status).toBe("unauthorized"));
 
     const afterAuthFailure = fake.requests.length;
     await tick(CLOUD_POLL_MS * 3);
@@ -169,6 +189,12 @@ it("reconfiguring away from a cloud endpoint stops its poll", async () => {
     hub = new Hub();
     await hub.configure({ apiUrl: cloudUrlFor(fake), accessToken: fake.token });
     expect(hub.status).toBe("online");
+
+    const afterLoad = fake.requests.length;
+    await tick(CLOUD_POLL_MS);
+    // Confirmed tick before reconfiguring away: proves tick()+waitFor
+    // reliably observes a live poll, before trusting the same combo below.
+    await vi.waitFor(() => expect(fake.requests.length).toBe(afterLoad + 1));
 
     await hub.configure({}); // user clears settings
     expect(hub.status).toBe("unconfigured");
@@ -194,6 +220,22 @@ it("returns false from send when the hub is unreachable", async () => {
 
   expect(await hub.send("1", "on")).toBe(false);
   errorLog.mockRestore();
+});
+
+it("a transient send() failure does not force the hub offline while the socket stays healthy", async () => {
+  // Regression test for Important-1 (fix round 1): closing the whole fake hub
+  // (as the test above does) also drops the socket, which drives status to
+  // offline on its own - that proves nothing about send()'s own catch block.
+  // Here the socket stays connected and only the command request fails.
+  fake = await startFakeHub();
+  hub = new Hub();
+  await hub.configure({ apiUrl: fake.apiUrl, accessToken: fake.token });
+  await vi.waitFor(() => expect(hub.status).toBe("online"));
+
+  fake.setErrorStatus(500); // hub returns a server error for commands; socket is untouched
+  expect(await hub.send("1", "on")).toBe(false);
+  expect(hub.status).toBe("online"); // send()'s failure alone must not change status
+  expect(fake.connectionCount).toBe(1); // socket never dropped
 });
 
 it("calling configure() twice does not leave a second socket open", async () => {
@@ -226,12 +268,11 @@ it("switching from a local endpoint to a cloud one closes the old socket and sta
     await vi.waitFor(() => expect(fake.connectionCount).toBe(1));
 
     await hub.configure({ apiUrl: cloudUrlFor(fake), accessToken: fake.token });
-    await tick(0); // socket.close() finishes its handshake over a real round trip
-    expect(fake.connectionCount).toBe(0); // old socket closed, not just orphaned
+    await vi.waitFor(() => expect(fake.connectionCount).toBe(0)); // old socket closed, not just orphaned
 
     const before = fake.requests.length;
     await tick(CLOUD_POLL_MS);
-    expect(fake.requests.length).toBe(before + 1); // and the poll is actually running
+    await vi.waitFor(() => expect(fake.requests.length).toBe(before + 1)); // and the poll is actually running
   } finally {
     restoreDns();
   }

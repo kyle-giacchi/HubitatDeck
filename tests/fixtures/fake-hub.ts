@@ -47,6 +47,8 @@ export type FakeHub = {
   setDevices(devices: unknown[]): void;
   /** Changes the token every subsequent request must present, e.g. to simulate rotation/revocation. */
   setToken(token: string): void;
+  /** Makes every subsequent request fail with this status (socket connections are unaffected). Pass undefined to go back to normal. */
+  setErrorStatus(status: number | undefined): void;
   close(): Promise<void>;
 };
 
@@ -54,6 +56,7 @@ export async function startFakeHub(
   opts: { token?: string; errorStatus?: number } = {},
 ): Promise<FakeHub> {
   let token = opts.token ?? "test-token";
+  let errorStatus = opts.errorStatus;
   let devices: unknown[] = structuredClone(SAMPLE_DEVICES);
   const requests: string[] = [];
   const sockets = new Set<WebSocket>();
@@ -67,8 +70,8 @@ export async function startFakeHub(
       return;
     }
 
-    if (opts.errorStatus !== undefined) {
-      res.writeHead(opts.errorStatus).end("Server error");
+    if (errorStatus !== undefined) {
+      res.writeHead(errorStatus).end("Server error");
       return;
     }
 
@@ -114,6 +117,9 @@ export async function startFakeHub(
     },
     setToken: (t) => {
       token = t;
+    },
+    setErrorStatus: (status) => {
+      errorStatus = status;
     },
     close: async () => {
       for (const ws of sockets) ws.terminate();
