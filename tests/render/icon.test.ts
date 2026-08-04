@@ -115,8 +115,64 @@ it("derives switch, level, colour, and lock state", () => {
 
 it("formats a chosen attribute with the requested precision", () => {
   const sensor = device({ temperature: 71.53 }, ["TemperatureMeasurement"]);
-  expect(deviceIconState(sensor, "online", { attribute: "temperature", decimals: 1 }).text).toBe("71.5");
-  expect(deviceIconState(sensor, "online", { attribute: "temperature" }).text).toBe("72");
+  expect(deviceIconState(sensor, "online", { attribute: "temperature", decimals: 1 }).text).toBe("71.5°");
+  expect(deviceIconState(sensor, "online", { attribute: "temperature" }).text).toBe("72°");
+});
+
+it("appends a unit to a known numeric attribute and to nothing else", () => {
+  const d = device({ humidity: 44, battery: 88, pressure: 1013, contact: "open" }, ["Battery"]);
+  expect(deviceIconState(d, "online", { attribute: "humidity" }).text).toBe("44%");
+  expect(deviceIconState(d, "online", { attribute: "battery" }).text).toBe("88%");
+  // No unit known for this one, and a non-numeric reading never takes one.
+  expect(deviceIconState(d, "online", { attribute: "pressure" }).text).toBe("1013");
+  expect(deviceIconState(d, "online", { attribute: "contact" }).text).toBe("open");
+});
+
+it("labels a dimmer's arc with its level, but not while it is off", () => {
+  const dimmable = ["Switch", "SwitchLevel"];
+  // Device Control picks no attribute, so without this a dimmer drew a bare arc.
+  expect(deviceIconState(device({ switch: "on", level: 60 }, dimmable), "online").text).toBe("60%");
+  // Off keys keep reporting their last level; printing it reads as a live value.
+  expect(deviceIconState(device({ switch: "off", level: 60 }, dimmable), "online").text).toBeUndefined();
+  // An explicitly chosen attribute still wins — that is Device Status' job.
+  expect(
+    deviceIconState(device({ switch: "on", level: 60, temperature: 70 }, dimmable), "online", {
+      attribute: "temperature",
+    }).text,
+  ).toBe("70°");
+});
+
+function fontSize(svg: string): number {
+  const match = svg.match(/<text[^>]*font-size="(\d+)"[^>]*>(?!SETUP|AUTH)/);
+  if (!match) throw new Error("no text element found");
+  return Number(match[1]);
+}
+
+it("shrinks long text to fit the key instead of running off it", () => {
+  // ~0.6em per glyph at 144px wide: anything past ~7 characters overflowed at
+  // the old fixed 34px, and "Unlocked" is one of our own strings.
+  expect(fontSize(decode(renderIcon({ kind: "ok", text: "72°" })))).toBe(34);
+  const long = fontSize(decode(renderIcon({ kind: "ok", text: "Unlocked" })));
+  expect(long).toBeLessThan(34);
+  expect(long * "Unlocked".length * 0.6).toBeLessThanOrEqual(144);
+});
+
+it("moves the badge clear of the bottom title strip", () => {
+  // manifest.json aligns every action's title to the bottom, so a badge drawn
+  // there stacks under whatever the user typed.
+  const y = Number(decode(renderIcon({ kind: "unconfigured" })).match(/<text[^>]*y="(\d+)"/)![1]);
+  expect(y).toBeLessThan(72);
+});
+
+it("keeps a custom icon and a reading from overlapping", () => {
+  const withText = decode(renderIcon({ kind: "ok", on: true, text: "72°", customIcon: "data:x" }));
+  const image = withText.match(/<image[^>]*>/)![0];
+  const imageBottom = Number(image.match(/y="(\d+)"/)![1]) + Number(image.match(/height="(\d+)"/)![1]);
+  const textTop = Number(withText.match(/<text[^>]*y="(\d+)"/)![1]) - fontSize(withText);
+  expect(imageBottom).toBeLessThanOrEqual(textTop);
+
+  // Without text the icon still gets the full centre.
+  expect(decode(renderIcon({ kind: "ok", on: true, customIcon: "data:x" }))).toContain('width="80"');
 });
 
 function backgroundFill(svg: string): string {
@@ -171,21 +227,32 @@ it("keys the cache on every field of IconState, not a hand-picked subset", () =>
   expect(renderIcon({ kind: "ok", customIcon: "data:x" })).not.toBe(renderIcon({ kind: "ok", customIcon: "data:y" }));
 });
 
-it("paints a read-only sensor a neutral background, not the off red", () => {
+/** The state ring: the inset stroked rect, as opposed to the filled face. */
+function ringStroke(svg: string): string | undefined {
+  return svg.match(/<rect[^>]*stroke="([^"]*)"/)?.[1];
+}
+
+it("signals device state with the ring and leaves a sensor's unringed", () => {
   const sensor = device({ temperature: 71.5, battery: 88 }, ["TemperatureMeasurement", "Battery"]);
   const state = deviceIconState(sensor, "online", { attribute: "temperature", decimals: 1 });
   expect(state.on).toBeUndefined(); // a sensor has no switch or lock: no on/off concept
 
-  const sensorFill = backgroundFill(decode(renderIcon(state)));
-  // Not the "device is off" red, and not the auth-failure red it sits next to:
-  // a healthy reading must not read as a fault.
-  expect(sensorFill).not.toBe(backgroundFill(decode(renderIcon({ kind: "ok", on: false }))));
-  expect(sensorFill).not.toBe(backgroundFill(decode(renderIcon({ kind: "unauthorized" }))));
-  expect(sensorFill).toBe("#3a3a3a");
+  // A healthy reading must not read as a fault, so a sensor gets no state ring
+  // at all — and never the auth-failure red it sits next to on the deck.
+  expect(ringStroke(decode(renderIcon(state)))).toBeUndefined();
+  expect(backgroundFill(decode(renderIcon(state)))).not.toBe(
+    backgroundFill(decode(renderIcon({ kind: "unauthorized" }))),
+  );
 
-  // A genuine on/off device is unaffected.
-  expect(backgroundFill(decode(renderIcon({ kind: "ok", on: true })))).toBe("#3ddc84");
-  expect(backgroundFill(decode(renderIcon({ kind: "ok", on: false })))).toBe("#d64545");
+  // A genuine on/off device rings, on a face dark enough to read text against.
+  expect(ringStroke(decode(renderIcon({ kind: "ok", on: true })))).toBe("#3ddc84");
+  expect(ringStroke(decode(renderIcon({ kind: "ok", on: false })))).toBe("#d64545");
+  expect(backgroundFill(decode(renderIcon({ kind: "ok", on: true })))).toBe("#1c1c1c");
+
+  // A colour bulb's own colour wins the ring, so the key reads as that colour.
+  expect(ringStroke(decode(renderIcon({ kind: "ok", on: true, color: "hsl(180, 100%, 50%)" })))).toBe(
+    "hsl(180, 100%, 50%)",
+  );
 });
 
 it("bounds the render cache and still returns the same string on a hit", () => {
@@ -206,5 +273,5 @@ it("clamps negative decimals instead of throwing", () => {
     capabilities: ["TemperatureMeasurement"], commands: [],
     attributes: { temperature: 71.6 },
   };
-  expect(deviceIconState(sensor, "online", { attribute: "temperature", decimals: -1 }).text).toBe("72");
+  expect(deviceIconState(sensor, "online", { attribute: "temperature", decimals: -1 }).text).toBe("72°");
 });

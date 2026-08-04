@@ -81,12 +81,12 @@ async function bound(settings: Record<string, unknown>): Promise<string> {
 
 it("rounds a numeric attribute to 0 decimals when decimals is 0", async () => {
   const svg = await bound({ deviceId: "1", attribute: "temperature", decimals: 0 });
-  expect(text(svg)).toBe("72"); // 71.55 rounds up at 0 decimals
+  expect(text(svg)).toBe("72°"); // 71.55 rounds up at 0 decimals, degrees appended
 });
 
 it("defaults to 0 decimals when decimals is undefined", async () => {
   const svg = await bound({ deviceId: "1", attribute: "temperature" });
-  expect(text(svg)).toBe("72");
+  expect(text(svg)).toBe("72°");
 });
 
 it("rounds a numeric attribute up at a non-zero decimals setting", async () => {
@@ -103,7 +103,7 @@ it("rounds a numeric attribute up at a non-zero decimals setting", async () => {
   } as never);
 
   const svg = decode(action.setImage.mock.calls.at(-1)?.[0] as string);
-  expect(text(svg)).toBe("71.6"); // 71.571 rounds up at 1 decimal
+  expect(text(svg)).toBe("71.6°"); // 71.571 rounds up at 1 decimal
 });
 
 it("shows a non-numeric attribute value verbatim, decimals ignored", async () => {

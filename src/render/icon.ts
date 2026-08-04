@@ -2,12 +2,18 @@ import type { ConnectionStatus, Device } from "../hubitat/types";
 
 const SIZE = 144;
 const CENTRE = SIZE / 2;
-const ARC_RADIUS = 60;
+/** 52, not 60: at 60 the arc's outer edge lands on the state ring's inner edge
+ *  and the two read as one thick smudge. */
+const ARC_RADIUS = 52;
 const ARC_CIRCUMFERENCE = 2 * Math.PI * ARC_RADIUS;
 
 const COLORS = {
   on: "#3ddc84",
   off: "#d64545",
+  /** The "ok" key face. State lives in the ring, not the fill: a deck-wide wall
+   *  of saturated green is unreadable, and a solid fill fights a custom icon and
+   *  swallows white text once a dim bulb's own colour goes near-black. */
+  face: "#1c1c1c",
   idle: "#3a3a3a",
   offline: "#242424",
   warn: "#c9302c",
@@ -56,14 +62,9 @@ export function kelvinToCss(kelvin: number): string {
 }
 
 function background(state: IconState): string {
-  if (state.color) return escapeXml(state.color);
   switch (state.kind) {
     case "ok":
-      // A read-only sensor reports neither switch nor lock, so it has no on/off
-      // concept at all. Painting it the "off" red made a healthy reading look
-      // like a fault - and near-identical to the auth warning.
-      if (state.on === undefined) return COLORS.idle;
-      return state.on ? COLORS.on : COLORS.off;
+      return COLORS.face;
     case "offline":
       return COLORS.offline;
     case "unauthorized":
@@ -75,10 +76,24 @@ function background(state: IconState): string {
   }
 }
 
+/** The state colour, as an inset ring rather than the whole key face. A bulb's
+ *  own colour still wins, so a colour key reads as that colour. `undefined`
+ *  means draw no ring: a read-only sensor has neither switch nor lock, so it
+ *  has nothing to signal, and a grey ring on a dark face is just noise. */
+function accent(state: IconState): string | undefined {
+  if (state.kind !== "ok") return undefined;
+  if (state.color) return escapeXml(state.color);
+  if (state.on === undefined) return undefined;
+  return state.on ? COLORS.on : COLORS.off;
+}
+
+/** Top of the key, not the bottom: `manifest.json` sets `TitleAlignment: bottom`
+ *  on all three actions, so the bottom strip belongs to whatever title the user
+ *  types. A badge drawn there stacks underneath it. */
 function badge(kind: IconState["kind"]): string {
   const label = { unconfigured: "SETUP", unauthorized: "AUTH", missing: "?", offline: "", ok: "" }[kind];
   if (!label) return "";
-  return `<text x="${CENTRE}" y="${SIZE - 18}" font-family="sans-serif" font-size="20" font-weight="600" fill="${COLORS.text}" text-anchor="middle">${escapeXml(label)}</text>`;
+  return `<text x="${CENTRE}" y="30" font-family="sans-serif" font-size="20" font-weight="600" fill="${COLORS.text}" text-anchor="middle">${escapeXml(label)}</text>`;
 }
 
 /** An unchanged key state must not re-render or re-transmit. Keyed by
@@ -118,9 +133,19 @@ function draw(state: IconState): string {
     `<rect width="${SIZE}" height="${SIZE}" rx="18" fill="${background(state)}"/>`,
   ];
 
-  if (state.customIcon) {
+  const ring = accent(state);
+  if (ring) {
     parts.push(
-      `<image x="32" y="32" width="80" height="80" preserveAspectRatio="xMidYMid meet" href="${escapeXml(state.customIcon)}"/>`,
+      `<rect x="4" y="4" width="${SIZE - 8}" height="${SIZE - 8}" rx="14" fill="none" stroke="${ring}" stroke-width="8"/>`,
+    );
+  }
+
+  if (state.customIcon) {
+    // Both centred, an icon and a reading printed straight over each other.
+    // With text to make room for, the icon shrinks and moves up.
+    const box = state.text ? { xy: 42, size: 60 } : { xy: 32, size: 80 };
+    parts.push(
+      `<image x="${box.xy}" y="${state.text ? 14 : box.xy}" width="${box.size}" height="${box.size}" preserveAspectRatio="xMidYMid meet" href="${escapeXml(state.customIcon)}"/>`,
     );
   }
 
@@ -134,8 +159,12 @@ function draw(state: IconState): string {
   }
 
   if (state.text) {
+    // A fixed 34px ran off the key at anything past ~7 characters, which
+    // "Unlocked" and any reading with a unit both are. sans-serif averages
+    // ~0.6em per glyph, so ~120px of usable width fits 200/length.
+    const fontSize = Math.min(34, Math.round(200 / state.text.length));
     parts.push(
-      `<text x="${CENTRE}" y="${CENTRE + 12}" font-family="sans-serif" font-size="34" font-weight="600" fill="${COLORS.text}" text-anchor="middle">${escapeXml(state.text)}</text>`,
+      `<text x="${CENTRE}" y="${state.customIcon ? 112 : CENTRE + 12}" font-family="sans-serif" font-size="${fontSize}" font-weight="600" fill="${COLORS.text}" text-anchor="middle">${escapeXml(state.text)}</text>`,
     );
   }
 
@@ -150,6 +179,21 @@ function draw(state: IconState): string {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${SIZE}" height="${SIZE}" viewBox="0 0 ${SIZE} ${SIZE}">${parts.join("")}</svg>`;
   return `data:image/svg+xml;base64,${Buffer.from(svg, "utf8").toString("base64")}`;
 }
+
+/** A bare "72" on a key does not say degrees, percent, or lux. The Maker API
+ *  does report a `unit` per attribute, but only in the array shape from
+ *  `/devices/{id}` — the device list is built from the map shape, which drops
+ *  it — so the common names are tabled here instead. Applied to numbers only. */
+const UNITS: Record<string, string> = {
+  temperature: "°",
+  humidity: "%",
+  battery: "%",
+  level: "%",
+  illuminance: "lx",
+  power: "W",
+  energy: "kWh",
+  voltage: "V",
+};
 
 function num(value: string | number | null | undefined): number | undefined {
   const n = Number(value);
@@ -191,7 +235,7 @@ export function deviceIconState(
     state.text =
       asNumber !== undefined
         ? // toFixed throws RangeError below 0, and settings can be hand-edited.
-          asNumber.toFixed(Math.max(0, opts.decimals ?? 0))
+          asNumber.toFixed(Math.max(0, opts.decimals ?? 0)) + (UNITS[opts.attribute] ?? "")
         : String(raw ?? "--");
   }
 
@@ -207,6 +251,10 @@ export function deviceIconState(
   const level = num(attributes.level);
   if (level !== undefined && device.capabilities.includes("SwitchLevel")) {
     state.level = level;
+    // Device Control sets no attribute, so a dimmer drew a bare arc with no
+    // number against it. Not while off: the hub keeps reporting the last level,
+    // and "60%" on a dark key reads as a lie rather than as a memory.
+    if (state.text === undefined && state.on !== false) state.text = `${Math.round(level)}%`;
   }
 
   const hue = num(attributes.hue);

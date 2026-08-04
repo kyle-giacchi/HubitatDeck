@@ -95,6 +95,16 @@ a **Scene** (a Hubitat "Scene Activator" virtual switch) with one press.
 
 ## Key states
 
+A working key is dark, with a coloured ring around the edge: green for on, red
+for off, and a colour bulb's own colour when it reports one. A read-only sensor
+gets no ring — it has nothing to be on or off about. Dimmers draw a level arc
+and print the level; a chosen sensor reading is printed with its unit (`72°`,
+`44%`) where the attribute is a familiar one.
+
+Keys are labelled with the Stream Deck's own title field (right-click the key
+→ *Title*), which is drawn along the bottom of the image, so nothing the plugin
+draws goes there.
+
 Every action shows one of four states when something is wrong, so a glance
 tells you what to fix:
 
