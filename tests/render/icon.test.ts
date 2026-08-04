@@ -9,6 +9,8 @@ import {
   statusIconState,
 } from "../../src/render/icon";
 import type { Device } from "../../src/hubitat/types";
+import { ACCENT } from "../../src/render/style";
+import { GLYPHS } from "../../src/render/glyph";
 
 function decode(dataUri: string): string {
   expect(dataUri.startsWith("data:image/svg+xml;base64,")).toBe(true);
@@ -125,7 +127,8 @@ it("appends a unit to a known numeric attribute and to nothing else", () => {
   expect(deviceIconState(d, "online", { attribute: "battery" }).text).toBe("88%");
   // No unit known for this one, and a non-numeric reading never takes one.
   expect(deviceIconState(d, "online", { attribute: "pressure" }).text).toBe("1013");
-  expect(deviceIconState(d, "online", { attribute: "contact" }).text).toBe("open");
+  // A binary state gets our label, not the hub's lower-case wire value.
+  expect(deviceIconState(d, "online", { attribute: "contact" }).text).toBe("Open");
 });
 
 it("labels a dimmer's arc with its level, but not while it is off", () => {
@@ -265,6 +268,62 @@ it("bounds the render cache and still returns the same string on a hit", () => {
   const first = renderIcon({ kind: "ok", text: "hot" });
   expect(renderIcon({ kind: "ok", text: "hot" })).toBe(first); // a hit still serves the same render
   expect(renderCacheSize()).toBe(RENDER_CACHE_MAX); // and the cap holds across both
+});
+
+it("gives a sensor a glyph, a label, a ring, and an arc from its own attribute", () => {
+  const door = device({ contact: "open" }, ["ContactSensor"]);
+  const open = deviceIconState(door, "online", { attribute: "contact" });
+  expect(open.text).toBe("Open");
+  expect(open.color).toBe(ACCENT.warn);
+  expect(open.glyph).toBe(GLYPHS.contact);
+  // Nothing bounded to draw an arc from.
+  expect(open.level).toBeUndefined();
+
+  const cell = device({ battery: 12 }, ["Battery"]);
+  const low = deviceIconState(cell, "online", { attribute: "battery" });
+  expect(low.text).toBe("12%");
+  expect(low.color).toBe(ACCENT.alert);
+  expect(low.level).toBe(12);
+  expect(low.glyph).toBe(GLYPHS.battery);
+});
+
+it("ranks a bulb's own colour above an attribute accent, and both above on/off", () => {
+  // A colour bulb still reads as its colour, which is the point of the key.
+  const bulb = device({ switch: "on", level: 100, hue: 50, saturation: 100, battery: 5 }, [
+    "ColorControl",
+    "Battery",
+  ]);
+  expect(deviceIconState(bulb, "online", { attribute: "battery" }).color).toBe("hsl(180, 100%, 50%)");
+
+  // No bulb colour, so the attribute wins over the switch's plain green.
+  const plug = device({ switch: "on", battery: 5 }, ["Switch", "Battery"]);
+  expect(deviceIconState(plug, "online", { attribute: "battery" }).color).toBe(ACCENT.alert);
+
+  // No attribute accent, so on/off is the fallback — via `on`, as before.
+  const plain = device({ switch: "on", pressure: 1013 }, ["Switch"]);
+  const state = deviceIconState(plain, "online", { attribute: "pressure" });
+  expect(state.color).toBeUndefined();
+  expect(state.on).toBe(true);
+});
+
+it("leaves an attribute the table has never heard of exactly as it was", () => {
+  const d = device({ pressure: 1013 }, ["PressureMeasurement"]);
+  const state = deviceIconState(d, "online", { attribute: "pressure" });
+  expect(state.text).toBe("1013");
+  expect(state.color).toBeUndefined();
+  expect(state.level).toBeUndefined();
+  // It still gets the generic glyph: an unlabelled key is what this fixes.
+  expect(state.glyph).toBe(GLYPHS.sensor);
+});
+
+it("keeps the dimmer arc rules the table migration could have quietly dropped", () => {
+  const dimmable = ["Switch", "SwitchLevel"];
+  // The arc is gated on the capability, not merely on a `level` attribute
+  // existing — a plug that reports level is not a dimmer.
+  expect(deviceIconState(device({ switch: "on", level: 60 }, dimmable), "online").level).toBe(60);
+  expect(deviceIconState(device({ switch: "on", level: 60 }, ["Switch"]), "online").level).toBeUndefined();
+  // Off keys keep reporting their last level; printing it reads as a live value.
+  expect(deviceIconState(device({ switch: "off", level: 60 }, dimmable), "online").text).toBeUndefined();
 });
 
 it("draws a built-in glyph, and lets the user's own icon beat it", () => {

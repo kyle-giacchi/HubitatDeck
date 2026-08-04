@@ -1,5 +1,6 @@
 import type { ConnectionStatus, Device } from "../hubitat/types";
-import { ACCENT } from "./style";
+import { accentFor, ACCENT, gaugeFor, labelFor, unitFor } from "./style";
+import { glyphFor } from "./glyph";
 
 const SIZE = 144;
 const CENTRE = SIZE / 2;
@@ -189,21 +190,6 @@ function draw(state: IconState): string {
   return `data:image/svg+xml;base64,${Buffer.from(svg, "utf8").toString("base64")}`;
 }
 
-/** A bare "72" on a key does not say degrees, percent, or lux. The Maker API
- *  does report a `unit` per attribute, but only in the array shape from
- *  `/devices/{id}` — the device list is built from the map shape, which drops
- *  it — so the common names are tabled here instead. Applied to numbers only. */
-const UNITS: Record<string, string> = {
-  temperature: "°",
-  humidity: "%",
-  battery: "%",
-  level: "%",
-  illuminance: "lx",
-  power: "W",
-  energy: "kWh",
-  voltage: "V",
-};
-
 function num(value: string | number | null | undefined): number | undefined {
   const n = Number(value);
   return value === null || value === undefined || Number.isNaN(n) ? undefined : n;
@@ -237,15 +223,19 @@ export function deviceIconState(
   const state: IconState = { kind: "ok", customIcon };
   const attributes = device.attributes;
 
+  state.glyph = glyphFor(device);
+
   // An explicitly requested attribute wins: that is Device Status' whole job.
   if (opts.attribute) {
     const raw = attributes[opts.attribute];
+    const label = labelFor(opts.attribute, raw);
     const asNumber = num(raw);
     state.text =
-      asNumber !== undefined
+      label ??
+      (asNumber !== undefined
         ? // toFixed throws RangeError below 0, and settings can be hand-edited.
-          asNumber.toFixed(Math.max(0, opts.decimals ?? 0)) + (UNITS[opts.attribute] ?? "")
-        : String(raw ?? "--");
+          asNumber.toFixed(Math.max(0, opts.decimals ?? 0)) + unitFor(opts.attribute)
+        : String(raw ?? "--"));
   }
 
   if (typeof attributes.switch === "string") {
@@ -254,7 +244,7 @@ export function deviceIconState(
 
   if (typeof attributes.lock === "string") {
     state.on = attributes.lock === "unlocked";
-    if (!opts.attribute) state.text = attributes.lock === "locked" ? "Locked" : "Unlocked";
+    if (!opts.attribute) state.text = labelFor("lock", attributes.lock) ?? String(attributes.lock);
   }
 
   const level = num(attributes.level);
@@ -266,6 +256,12 @@ export function deviceIconState(
     if (state.text === undefined && state.on !== false) state.text = `${Math.round(level)}%`;
   }
 
+  // A chosen attribute with bounds gets the same arc, when a dimmer has not
+  // already claimed it.
+  if (state.level === undefined && opts.attribute) {
+    state.level = gaugeFor(opts.attribute, num(attributes[opts.attribute]));
+  }
+
   const hue = num(attributes.hue);
   const saturation = num(attributes.saturation);
   if (state.on && hue !== undefined && saturation !== undefined) {
@@ -275,6 +271,13 @@ export function deviceIconState(
   const kelvin = num(attributes.colorTemperature);
   if (state.on && state.color === undefined && kelvin !== undefined) {
     state.color = kelvinToCss(kelvin);
+  }
+
+  // Last, and only into an empty slot. `accent()` reads state.color ahead of
+  // on/off, so writing here gets the ranking — bulb colour, then attribute,
+  // then switch or lock — without a fourth branch over there.
+  if (state.color === undefined && opts.attribute) {
+    state.color = accentFor(opts.attribute, attributes[opts.attribute]);
   }
 
   return state;
