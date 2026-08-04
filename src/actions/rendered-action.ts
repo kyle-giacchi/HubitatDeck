@@ -2,6 +2,7 @@ import {
   SingletonAction,
   type DidReceiveSettingsEvent,
   type SendToPluginEvent,
+  type TitleParametersDidChangeEvent,
   type WillAppearEvent,
   type WillDisappearEvent,
 } from "@elgato/streamdeck";
@@ -25,14 +26,23 @@ export abstract class RenderedAction<S extends JsonObject> extends SingletonActi
    *  metering plug's `power` updates and every cloud poll would otherwise
    *  re-send the whole base64 image — the user's own icon included. */
   readonly #lastImage = new Map<string, string>();
+  /** The user's own title per key. Stream Deck draws it over the bottom of the
+   *  image, so a key that captions itself has to stand down when one is set. */
+  readonly #titles = new Map<string, string>();
 
   /**
    * Draw the key now, and again on every change that affects it.
    *
+   * @param title The user's title, or "" — the strip it occupies is the same
+   * one a caption would use.
    * @returns The unsubscribe. Return a no-op when there is nothing to watch,
    * e.g. an unconfigured key that draws once and never changes.
    */
-  protected abstract bind(settings: S, setImage: (image: string) => void): () => void;
+  protected abstract bind(
+    settings: S,
+    setImage: (image: string) => void,
+    title?: string,
+  ): () => void;
 
   override onWillAppear(ev: WillAppearEvent<S>): void {
     this.#rebind(ev.action.id, ev.payload.settings, (image) => void ev.action.setImage(image));
@@ -42,8 +52,18 @@ export abstract class RenderedAction<S extends JsonObject> extends SingletonActi
     this.#rebind(ev.action.id, ev.payload.settings, (image) => void ev.action.setImage(image));
   }
 
+  /** Fires on appear as well as on edit, so this is also how the title is first
+   *  learned — the willAppear payload does not carry it. */
+  override onTitleParametersDidChange(ev: TitleParametersDidChangeEvent<S>): void {
+    const title = ev.payload.title ?? "";
+    if (this.#titles.get(ev.action.id) === title) return;
+    this.#titles.set(ev.action.id, title);
+    this.#rebind(ev.action.id, ev.payload.settings, (image) => void ev.action.setImage(image));
+  }
+
   override onWillDisappear(ev: WillDisappearEvent<S>): void {
     this.release(ev.action.id);
+    this.#titles.delete(ev.action.id);
   }
 
   /**
@@ -105,6 +125,6 @@ export abstract class RenderedAction<S extends JsonObject> extends SingletonActi
       this.#lastImage.set(id, image);
       setImage(image);
     };
-    this.#subscriptions.set(id, this.bind(settings, dedupe));
+    this.#subscriptions.set(id, this.bind(settings, dedupe, this.#titles.get(id) ?? ""));
   }
 }

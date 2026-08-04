@@ -7,12 +7,18 @@ type Settings = { label?: string };
 class Probe extends RenderedAction<Settings> {
   readonly bound: string[] = [];
   readonly released: string[] = [];
+  readonly titles: string[] = [];
   /** Stands in for the store notifying a live key. */
   redraw: (image: string) => void = () => {};
 
-  protected override bind(settings: Settings, setImage: (image: string) => void): () => void {
+  protected override bind(
+    settings: Settings,
+    setImage: (image: string) => void,
+    title = "",
+  ): () => void {
     const label = settings.label ?? "none";
     this.bound.push(label);
+    this.titles.push(title);
     this.redraw = setImage;
     setImage(`image:${label}`);
     return () => this.released.push(label);
@@ -152,4 +158,31 @@ it("ignores panel events it does not own", async () => {
   await probe.onSendToPlugin({ action, payload: {} } as never);
 
   expect(action.setSettings).not.toHaveBeenCalled();
+});
+
+it("hands the key's title to bind, and rebinds only when it actually changes", () => {
+  const probe = new Probe();
+  const action = fakeAction("ctx-1");
+
+  appear(probe, action, { label: "a" });
+  expect(probe.titles).toEqual([""]);
+
+  probe.onTitleParametersDidChange({
+    action,
+    payload: { settings: { label: "a" }, title: "Porch" },
+  } as never);
+  expect(probe.titles).toEqual(["", "Porch"]);
+
+  // Stream Deck re-sends the same title on every appear; that must not churn
+  // the subscription.
+  probe.onTitleParametersDidChange({
+    action,
+    payload: { settings: { label: "a" }, title: "Porch" },
+  } as never);
+  expect(probe.titles).toEqual(["", "Porch"]);
+
+  // A key that goes away and comes back starts with no title again.
+  probe.onWillDisappear({ action, payload: { settings: { label: "a" } } } as never);
+  appear(probe, action, { label: "a" });
+  expect(probe.titles).toEqual(["", "Porch", ""]);
 });

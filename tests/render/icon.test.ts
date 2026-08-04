@@ -452,3 +452,25 @@ it("clamps negative decimals instead of throwing", () => {
   };
   expect(deviceIconState(sensor, "online", { attribute: "temperature", decimals: -1 }).text).toBe("72°");
 });
+
+it("captions the key with the device's name only when asked", () => {
+  const dev = {
+    id: "1",
+    name: "n",
+    label: "Porch Light",
+    capabilities: ["Switch"],
+    commands: [],
+    attributes: { switch: "on" },
+  };
+
+  expect(deviceIconState(dev, "connected", { attribute: "switch" }).name).toBeUndefined();
+  expect(deviceIconState(dev, "connected", { attribute: "switch", showName: true }).name).toBe(
+    "Porch Light",
+  );
+
+  const svg = Buffer.from(
+    renderIcon({ kind: "ok", name: "Porch Light" }).split(",")[1],
+    "base64",
+  ).toString("utf8");
+  expect(svg).toContain(">Porch Light<");
+});

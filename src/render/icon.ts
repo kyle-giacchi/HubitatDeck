@@ -33,6 +33,9 @@ export type IconState = {
   color?: string;
   /** Centre text, e.g. a sensor reading. */
   text?: string;
+  /** Caption along the bottom, e.g. the device's name. Only ever set when the
+   *  key has no title of its own — Stream Deck draws that in the same strip. */
+  name?: string;
   /** Base64 data URI of a user-supplied icon. */
   customIcon?: string;
   /** SVG path data for a built-in glyph, on a 24x24 box. Drawn only when no
@@ -178,6 +181,16 @@ function draw(state: IconState): string {
     );
   }
 
+  if (state.name) {
+    // Same ~0.6em-per-glyph estimate as the reading, against the full key width,
+    // and floored: past ~20 characters a name is unreadable at any size, so it
+    // gets clipped by the fixed 11px rather than shrunk into a grey smear.
+    const fontSize = Math.max(11, Math.min(18, Math.round(226 / state.name.length)));
+    parts.push(
+      `<text x="${CENTRE}" y="138" font-family="sans-serif" font-size="${fontSize}" fill="${COLORS.text}" text-anchor="middle">${escapeXml(state.name)}</text>`,
+    );
+  }
+
   if (state.kind === "offline") {
     parts.push(
       `<line x1="24" y1="24" x2="120" y2="120" stroke="${COLORS.dim}" stroke-width="6" stroke-linecap="round"/>`,
@@ -223,6 +236,9 @@ export function deviceIconState(
     accentColor?: string;
     /** "" auto, or "off". */
     gaugeStyle?: string;
+    /** Caption the key with the device's own name. Off when the key has a
+     *  title: that occupies the same strip. */
+    showName?: boolean;
   } = {},
 ): IconState {
   const customIcon = opts.customIcon;
@@ -232,6 +248,7 @@ export function deviceIconState(
   if (!device) return { kind: "missing", customIcon };
 
   const state: IconState = { kind: "ok", customIcon };
+  if (opts.showName) state.name = device.label;
   const attributes = device.attributes;
 
   // An unrecognised name falls back to the automatic choice rather than to a

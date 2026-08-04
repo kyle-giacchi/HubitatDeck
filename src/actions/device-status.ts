@@ -86,6 +86,7 @@ export class DeviceStatus extends RenderedAction<DeviceStatusSettings> {
   protected override bind(
     settings: DeviceStatusSettings,
     setImage: (image: string) => void,
+    title = "",
   ): () => void {
     if (!settings.deviceId || !settings.attribute) {
       setImage(renderIcon(deviceIconState(undefined, "unconfigured", { customIcon: settings.customIcon })));
@@ -100,6 +101,8 @@ export class DeviceStatus extends RenderedAction<DeviceStatusSettings> {
       accentStyle: settings.accentStyle,
       accentColor: settings.accentColor,
       gaugeStyle: settings.gaugeStyle,
+      // The user's title wins the bottom strip when they've typed one.
+      showName: title.trim() === "",
     };
     const draw = (device: Device | undefined, status = hub.status) =>
       setImage(renderIcon(deviceIconState(device, status, options)));
