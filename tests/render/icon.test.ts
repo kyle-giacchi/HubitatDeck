@@ -307,7 +307,7 @@ it("gives a sensor a glyph, a label, a ring, and an arc from its own attribute",
   const cell = device({ battery: 12 }, ["Battery"]);
   const low = deviceIconState(cell, "online", { attribute: "battery" });
   expect(low.text).toBe("12%");
-  expect(low.color).toBe(ACCENT.error);
+  expect(low.color).toBe(ACCENT.warn);
   expect(low.level).toBe(12);
   expect(low.glyph).toBe(GLYPHS.battery);
 });
@@ -322,7 +322,7 @@ it("ranks a bulb's own colour above an attribute accent, and both above on/off",
 
   // No bulb colour, so the attribute wins over the switch's plain green.
   const plug = device({ switch: "on", battery: 5 }, ["Switch", "Battery"]);
-  expect(deviceIconState(plug, "online", { attribute: "battery" }).color).toBe(ACCENT.error);
+  expect(deviceIconState(plug, "online", { attribute: "battery" }).color).toBe(ACCENT.warn);
 
   // No attribute accent, so on/off is the fallback — via `on`, as before.
   const plain = device({ switch: "on", pressure: 1013 }, ["Switch"]);
@@ -381,13 +381,13 @@ it("lets the user overrule each automatic choice independently", () => {
   const d = device({ switch: "on", battery: 12 }, ["Switch", "Battery"]);
   const auto = deviceIconState(d, "online", { attribute: "battery" });
   expect(auto.glyph).toBe(GLYPHS.plugOn);
-  expect(auto.color).toBe(ACCENT.error);
+  expect(auto.color).toBe(ACCENT.warn);
   expect(auto.level).toBe(12);
 
   // Each override moves one thing and leaves the other two alone.
   const noIcon = deviceIconState(d, "online", { attribute: "battery", iconStyle: "none" });
   expect(noIcon.glyph).toBeUndefined();
-  expect(noIcon.color).toBe(ACCENT.error);
+  expect(noIcon.color).toBe(ACCENT.warn);
   expect(noIcon.level).toBe(12);
 
   const named = deviceIconState(d, "online", { attribute: "battery", iconStyle: "bulb" });
@@ -423,7 +423,7 @@ it("silences or fixes the ring on request", () => {
 
   // "custom" with nothing picked yet must not blank the ring mid-edit.
   expect(deviceIconState(d, "online", { attribute: "battery", accentStyle: "custom" }).color).toBe(
-    ACCENT.error,
+    ACCENT.warn,
   );
 });
 

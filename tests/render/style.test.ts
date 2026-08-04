@@ -34,9 +34,8 @@ it("colours a battery by how alarming it is", () => {
   expect(accentFor("battery", 90)).toBe(ACCENT.on);
   expect(accentFor("battery", 50)).toBe(ACCENT.on);
   expect(accentFor("battery", 49)).toBe(ACCENT.warn);
-  expect(accentFor("battery", 20)).toBe(ACCENT.warn);
-  expect(accentFor("battery", 19)).toBe(ACCENT.error);
-  // Declared but never reported. Number(null) is 0, which would ring red.
+  expect(accentFor("battery", 1)).toBe(ACCENT.warn);
+  // Declared but never reported. Number(null) is 0, which would ring amber.
   expect(accentFor("battery", null)).toBeUndefined();
   expect(accentFor("battery", undefined)).toBeUndefined();
 });
@@ -52,22 +51,15 @@ it("colours a binary sensor by its state, alerting only on the notable one", () 
   expect(accentFor("presence", "not present")).toBe(ACCENT.off);
 });
 
-it("spends red only on faults: every other resting state is green or grey", () => {
+it("never spends red on a device reading: red belongs to connection faults alone", () => {
   // The whole point of the palette. A device the user simply switched off must
-  // never look like a device that is broken.
-  for (const [attribute, value] of [
-    ["switch", "off"],
-    ["lock", "locked"],
-    ["windowShade", "closed"],
-    ["presence", "not present"],
-    ["thermostatOperatingState", "heating"],
-    ["contact", "open"],
-    ["motion", "active"],
-  ] as const) {
-    expect(accentFor(attribute, value), `${attribute}=${value}`).not.toBe(ACCENT.error);
+  // never look like a device that is broken — and neither must a tired battery.
+  // Only icon.ts draws ACCENT.error, and only for offline/unauthorized/missing.
+  for (const [attribute, style] of Object.entries(ATTRIBUTE_STYLES)) {
+    for (const value of [...Object.keys(style.labels ?? {}), 0, 1, 19, 50, 100]) {
+      expect(style.accent?.(value), `${attribute}=${value}`).not.toBe(ACCENT.error);
+    }
   }
-  // ...and the faults that do earn it.
-  expect(accentFor("battery", 5)).toBe(ACCENT.error);
 });
 
 it("gauges the bounded percentages and leaves unbounded readings alone", () => {

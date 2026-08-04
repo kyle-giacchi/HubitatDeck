@@ -50,8 +50,9 @@ export const ATTRIBUTE_STYLES: Record<string, AttributeStyle> = {
   battery: {
     unit: "%",
     gauge: PERCENT,
-    // The one reading where the colour is the whole point.
-    accent: (v) => (Number(v) < 20 ? ACCENT.error : Number(v) < 50 ? ACCENT.warn : ACCENT.on),
+    // Amber, not red: a low battery is a chore, not a fault. The key prints the
+    // number, so 5% and 45% do not need two different colours to be told apart.
+    accent: (v) => (Number(v) < 50 ? ACCENT.warn : ACCENT.on),
   },
   level: { unit: "%", gauge: PERCENT },
   position: { unit: "%", gauge: PERCENT },
