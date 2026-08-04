@@ -7,10 +7,13 @@ type Settings = { label?: string };
 class Probe extends RenderedAction<Settings> {
   readonly bound: string[] = [];
   readonly released: string[] = [];
+  /** Stands in for the store notifying a live key. */
+  redraw: (image: string) => void = () => {};
 
   protected override bind(settings: Settings, setImage: (image: string) => void): () => void {
     const label = settings.label ?? "none";
     this.bound.push(label);
+    this.redraw = setImage;
     setImage(`image:${label}`);
     return () => this.released.push(label);
   }
@@ -78,6 +81,31 @@ it("keeps one subscription per key, not one per action instance", () => {
 
   // Releasing one key must not touch the other.
   expect(probe.released).toEqual(["a"]);
+});
+
+it("does not re-send an image identical to the one the key already shows", () => {
+  const probe = new Probe();
+  const action = fakeAction("ctx-1");
+
+  appear(probe, action, { label: "a" });
+  probe.redraw("image:a"); // a `power` event on a key that doesn't draw power
+  probe.redraw("image:a");
+  probe.redraw("image:b");
+
+  expect(action.setImage.mock.calls).toEqual([["image:a"], ["image:b"]]);
+});
+
+it("re-sends the first image after a page flip, even if unchanged", () => {
+  const probe = new Probe();
+  const action = fakeAction("ctx-1");
+
+  appear(probe, action, { label: "a" });
+  probe.onWillDisappear({ action } as never);
+  appear(probe, action, { label: "a" });
+
+  // Stream Deck does not keep the image across a disappear; skipping this
+  // redraw would leave the key blank.
+  expect(action.setImage.mock.calls).toEqual([["image:a"], ["image:a"]]);
 });
 
 it("is safe to disappear twice, or without ever having appeared", () => {

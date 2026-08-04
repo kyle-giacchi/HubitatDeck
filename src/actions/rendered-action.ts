@@ -20,6 +20,11 @@ import { hub } from "../hubitat/hub";
  */
 export abstract class RenderedAction<S extends JsonObject> extends SingletonAction<S> {
   readonly #subscriptions = new Map<string, () => void>();
+  /** Last image sent per key, so an event that doesn't change what's drawn
+   *  doesn't re-transmit it. The store notifies on *any* attribute, so a
+   *  metering plug's `power` updates and every cloud poll would otherwise
+   *  re-send the whole base64 image — the user's own icon included. */
+  readonly #lastImage = new Map<string, string>();
 
   /**
    * Draw the key now, and again on every change that affects it.
@@ -88,10 +93,18 @@ export abstract class RenderedAction<S extends JsonObject> extends SingletonActi
   protected release(id: string): void {
     this.#subscriptions.get(id)?.();
     this.#subscriptions.delete(id);
+    // Dropped with the subscription, not kept: a key coming back from a page
+    // flip needs its first draw sent even if it matches what it last showed.
+    this.#lastImage.delete(id);
   }
 
   #rebind(id: string, settings: S, setImage: (image: string) => void): void {
     this.release(id);
-    this.#subscriptions.set(id, this.bind(settings, setImage));
+    const dedupe = (image: string) => {
+      if (this.#lastImage.get(id) === image) return;
+      this.#lastImage.set(id, image);
+      setImage(image);
+    };
+    this.#subscriptions.set(id, this.bind(settings, dedupe));
   }
 }
