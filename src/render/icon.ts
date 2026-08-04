@@ -236,6 +236,8 @@ export function deviceIconState(
     accentColor?: string;
     /** "" auto, or "off". */
     gaugeStyle?: string;
+    /** "" auto (numbers only), "on" always, "off" never. */
+    textStyle?: string;
     /** Caption the key with the device's own name. Off when the key has a
      *  title: that occupies the same strip. */
     showName?: boolean;
@@ -257,10 +259,15 @@ export function deviceIconState(
   state.glyph =
     opts.iconStyle === "none" ? undefined : (glyphByName(opts.iconStyle) ?? glyphFor(device));
 
+  // Whether the reading is a word the glyph and ring already say ("Motion",
+  // "Clear", "Open") rather than a number no icon can express ("71°").
+  let stateWord = false;
+
   // An explicitly requested attribute wins: that is Device Status' whole job.
   if (opts.attribute) {
     const raw = attributes[opts.attribute];
     const label = labelFor(opts.attribute, raw);
+    stateWord = label !== undefined;
     const asNumber = num(raw);
     state.text =
       label ??
@@ -330,6 +337,13 @@ export function deviceIconState(
   // Overrides last, so each one overrules a finished automatic answer rather
   // than racing it. Anything unrecognised falls through as "auto".
   if (opts.gaugeStyle === "off") state.level = undefined;
+
+  // "MOTION" across a key the motion glyph is already on says it twice, and the
+  // 34px word crowds out the icon that reads faster. Only when there *is* a
+  // glyph to carry the state — a key with neither would just be blank.
+  if (opts.textStyle === "off" || (opts.textStyle !== "on" && stateWord && state.glyph)) {
+    state.text = undefined;
+  }
 
   if (opts.accentStyle === "none") {
     // `on` too, not just the colour: accent() falls back to on/off, so clearing

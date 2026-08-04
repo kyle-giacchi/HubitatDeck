@@ -127,6 +127,7 @@ it("reads a shade from position and windowShade, not from switch or level", () =
   expect(shade({ windowShade: "closed", position: 0 }).on).toBe(false);
   expect(deviceIconState(device({ windowShade: "opening" }, ["WindowShade"]), "online", {
     attribute: "windowShade",
+    textStyle: "on",
   })).toMatchObject({ text: "Opening", color: ACCENT.warn });
 
   // No position reported: the word is all there is, and it must not be raw.
@@ -152,7 +153,7 @@ it("appends a unit to a known numeric attribute and to nothing else", () => {
   // No unit known for this one, and a non-numeric reading never takes one.
   expect(deviceIconState(d, "online", { attribute: "pressure" }).text).toBe("1013");
   // A binary state gets our label, not the hub's lower-case wire value.
-  expect(deviceIconState(d, "online", { attribute: "contact" }).text).toBe("Open");
+  expect(deviceIconState(d, "online", { attribute: "contact", textStyle: "on" }).text).toBe("Open");
 });
 
 it("labels a dimmer's arc with its level, but not while it is off", () => {
@@ -296,7 +297,7 @@ it("bounds the render cache and still returns the same string on a hit", () => {
 
 it("gives a sensor a glyph, a label, a ring, and an arc from its own attribute", () => {
   const door = device({ contact: "open" }, ["ContactSensor"]);
-  const open = deviceIconState(door, "online", { attribute: "contact" });
+  const open = deviceIconState(door, "online", { attribute: "contact", textStyle: "on" });
   expect(open.text).toBe("Open");
   expect(open.color).toBe(ACCENT.warn);
   expect(open.glyph).toBe(GLYPHS.contact);
@@ -473,4 +474,26 @@ it("captions the key with the device's name only when asked", () => {
     "base64",
   ).toString("utf8");
   expect(svg).toContain(">Porch Light<");
+});
+
+it("drops a state word the glyph and ring already say, but never a number", () => {
+  const motion = device({ motion: "active" }, ["MotionSensor"]);
+  const auto = deviceIconState(motion, "online", { attribute: "motion" });
+  expect(auto.text).toBeUndefined();
+  // The state still shows — as the icon and the ring, which is the point.
+  expect(auto.glyph).toBe(GLYPHS.motion);
+  expect(auto.color).toBe(ACCENT.warn);
+
+  // A number is not a word any icon can say.
+  const cell = device({ battery: 12 }, ["Battery"]);
+  expect(deviceIconState(cell, "online", { attribute: "battery" }).text).toBe("12%");
+
+  // Both overridable either way.
+  expect(deviceIconState(motion, "online", { attribute: "motion", textStyle: "on" }).text).toBe("Motion");
+  expect(deviceIconState(cell, "online", { attribute: "battery", textStyle: "off" }).text).toBeUndefined();
+
+  // With no glyph to carry it, the word stays rather than leaving a blank key.
+  expect(
+    deviceIconState(motion, "online", { attribute: "motion", iconStyle: "none" }).text,
+  ).toBe("Motion");
 });
