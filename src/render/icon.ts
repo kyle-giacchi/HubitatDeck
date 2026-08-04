@@ -1,4 +1,5 @@
 import type { ConnectionStatus, Device } from "../hubitat/types";
+import { ACCENT } from "./style";
 
 const SIZE = 144;
 const CENTRE = SIZE / 2;
@@ -8,8 +9,8 @@ const ARC_RADIUS = 52;
 const ARC_CIRCUMFERENCE = 2 * Math.PI * ARC_RADIUS;
 
 const COLORS = {
-  on: "#3ddc84",
-  off: "#d64545",
+  on: ACCENT.on,
+  off: ACCENT.off,
   /** The "ok" key face. State lives in the ring, not the fill: a deck-wide wall
    *  of saturated green is unreadable, and a solid fill fights a custom icon and
    *  swallows white text once a dim bulb's own colour goes near-black. */
@@ -33,6 +34,9 @@ export type IconState = {
   text?: string;
   /** Base64 data URI of a user-supplied icon. */
   customIcon?: string;
+  /** SVG path data for a built-in glyph, on a 24x24 box. Drawn only when no
+   *  customIcon is set: the user's own icon is a choice, this is a guess. */
+  glyph?: string;
 };
 
 function escapeXml(value: string): string {
@@ -140,12 +144,17 @@ function draw(state: IconState): string {
     );
   }
 
-  if (state.customIcon) {
+  if (state.customIcon || state.glyph) {
     // Both centred, an icon and a reading printed straight over each other.
     // With text to make room for, the icon shrinks and moves up.
     const box = state.text ? { xy: 42, size: 60 } : { xy: 32, size: 80 };
+    const y = state.text ? 14 : box.xy;
     parts.push(
-      `<image x="${box.xy}" y="${state.text ? 14 : box.xy}" width="${box.size}" height="${box.size}" preserveAspectRatio="xMidYMid meet" href="${escapeXml(state.customIcon)}"/>`,
+      state.customIcon
+        ? `<image x="${box.xy}" y="${y}" width="${box.size}" height="${box.size}" preserveAspectRatio="xMidYMid meet" href="${escapeXml(state.customIcon)}"/>`
+        : // Path data only ever comes from our own table (glyphByName rejects
+          // anything else), so this is the one drawn value that is not escaped.
+          `<g transform="translate(${box.xy} ${y}) scale(${box.size / 24})" fill="${COLORS.text}"><path d="${state.glyph}"/></g>`,
     );
   }
 

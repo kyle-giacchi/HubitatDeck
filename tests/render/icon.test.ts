@@ -267,6 +267,32 @@ it("bounds the render cache and still returns the same string on a hit", () => {
   expect(renderCacheSize()).toBe(RENDER_CACHE_MAX); // and the cap holds across both
 });
 
+it("draws a built-in glyph, and lets the user's own icon beat it", () => {
+  const glyph = "M4 4h16v16H4z";
+  const drawn = decode(renderIcon({ kind: "ok", on: true, glyph }));
+  expect(drawn).toContain(glyph);
+  expect(drawn).toContain("<path");
+
+  // A custom icon is an explicit choice; the glyph is a guess. The guess loses.
+  const both = decode(renderIcon({ kind: "ok", on: true, glyph, customIcon: "data:x" }));
+  expect(both).toContain("<image");
+  expect(both).not.toContain(glyph);
+});
+
+it("gives a glyph the same slot a custom icon gets, text or no text", () => {
+  const glyph = "M4 4h16v16H4z";
+  // Scaled from the 24-unit box into the 80px slot when it has the key to
+  // itself, and into the 60px slot when a reading needs room beneath it.
+  expect(decode(renderIcon({ kind: "ok", glyph }))).toContain(`scale(${80 / 24})`);
+  expect(decode(renderIcon({ kind: "ok", glyph, text: "72°" }))).toContain(`scale(${60 / 24})`);
+});
+
+it("keys the render cache on the glyph too", () => {
+  expect(renderIcon({ kind: "ok", glyph: "M0 0h1v1H0z" })).not.toBe(
+    renderIcon({ kind: "ok", glyph: "M0 0h2v2H0z" }),
+  );
+});
+
 it("clamps negative decimals instead of throwing", () => {
   const sensor: Device = {
     id: "1", name: "D", label: "L",
