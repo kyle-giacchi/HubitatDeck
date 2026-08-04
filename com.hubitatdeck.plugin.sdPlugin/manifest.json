@@ -12,7 +12,7 @@
   "CodePath": "bin/plugin.js",
   "Nodejs": { "Version": "24", "Debug": "enabled" },
   "SDKVersion": 2,
-  "Software": { "MinimumVersion": "6.5" },
+  "Software": { "MinimumVersion": "7.1" },
   "OS": [
     { "Platform": "windows", "MinimumVersion": "10" },
     { "Platform": "mac", "MinimumVersion": "12" }
