@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <script src="https://cdn.jsdelivr.net/npm/@elgato/streamdeck@1/dist/browser.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sdpi-components@3/dist/sdpi-components.js"></script>
+  </head>
+  <body>
+    <sdpi-item label="API URL">
+      <sdpi-textfield setting="apiUrl" global placeholder="http://192.168.1.2/apps/api/229"></sdpi-textfield>
+    </sdpi-item>
+    <sdpi-item label="Access Token">
+      <sdpi-password setting="accessToken" global></sdpi-password>
+    </sdpi-item>
+
+    <sdpi-item label="Device">
+      <sdpi-select setting="deviceId" id="deviceId" placeholder="Select a device"></sdpi-select>
+    </sdpi-item>
+
+    <sdpi-item label="Attribute">
+      <sdpi-select setting="attribute" id="attribute" placeholder="Select a device first"></sdpi-select>
+    </sdpi-item>
+
+    <sdpi-item label="Decimals">
+      <sdpi-range setting="decimals" min="0" max="2" step="1" default="0" showlabels></sdpi-range>
+    </sdpi-item>
+
+    <sdpi-item label="Custom Icon">
+      <sdpi-file setting="customIcon" accept="image/png,image/svg+xml"></sdpi-file>
+    </sdpi-item>
+
+    <script>
+      const { streamDeckClient } = SDPIComponents;
+
+      function setOptions(id, options, placeholder) {
+        const el = document.getElementById(id);
+        if (!el) {
+          console.error(`setOptions: no element with id "${id}"`);
+          return;
+        }
+        el.dataSource = options.length ? options : [{ value: "", label: placeholder, disabled: true }];
+      }
+
+      streamDeckClient.didReceiveGlobalSettings.subscribe(() => requestDevices());
+      streamDeckClient.didReceiveSettings.subscribe(() => requestDevices());
+
+      streamDeckClient.sendToPropertyInspector.subscribe(({ payload }) => {
+        if (payload?.event !== "devices") return;
+        const hint =
+          payload.status === "unauthorized"
+            ? "Access token rejected"
+            : payload.status === "offline"
+              ? "Hub unreachable"
+              : "Enter API URL and token";
+        setOptions("deviceId", payload.devices, hint);
+        setOptions("attribute", payload.attributes, "Select a device first");
+      });
+
+      function requestDevices() {
+        streamDeckClient.send("sendToPlugin", { event: "getDevices" });
+      }
+
+      requestDevices();
+    </script>
+  </body>
+</html>
