@@ -11,16 +11,24 @@ accepts), and `attributes` (its current readings). Hubitat mixes objects into
 the capability and command arrays; `parseDevice` normalises that away.
 
 **Capability** — Hubitat's word for a device trait: `Switch`, `SwitchLevel`,
-`Lock`, `ColorControl`. Which commands a key can offer is derived from these,
-not from the raw command list (see `commandsFor`).
+`Lock`, `ColorControl`. A key offers every command the hub reports for a
+device; capabilities decide only which of those are promoted to the **Common**
+group (see ADR-0002).
+
+**Command Details** — the argument names, types, and enum values for a
+device's commands. Separate from the command *names*, and fetched separately
+and lazily, only for the device open in a property inspector. Often absent;
+everything must still work when it is.
+
+**Toggle** — a synthetic command, not one Hubitat has. It means on↔off for a
+**Switch** and lock↔unlock for a **Lock**, and is resolved to a real command
+before it reaches the hub.
 
 **Hub Target** — the three kinds of *hub-wide* thing a key can point at, as
 opposed to a single device: a **mode**, an **HSM state**, or a **scene**. They
 are grouped because they share one problem — their values all look alike
 (short strings and integers), so a value left over from one target would
-silently act on another. `src/hubitat/target.ts` owns all four rules per
-target (list, validate, staleness, activate) in one table so a target cannot
-be half-added.
+silently act on another (see ADR-0003).
 
 **Scene** — Hubitat has no scene API. A scene activator is just a switch whose
 *driver name* mentions "Scene", turned on to fire. That heuristic lives in
