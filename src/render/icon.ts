@@ -1,0 +1,185 @@
+import type { ConnectionStatus, Device } from "../hubitat/types";
+
+const SIZE = 144;
+const CENTRE = SIZE / 2;
+const ARC_RADIUS = 60;
+const ARC_CIRCUMFERENCE = 2 * Math.PI * ARC_RADIUS;
+
+const COLORS = {
+  on: "#3ddc84",
+  off: "#d64545",
+  idle: "#3a3a3a",
+  offline: "#242424",
+  warn: "#c9302c",
+  text: "#ffffff",
+  dim: "#8a8a8a",
+} as const;
+
+export type IconState = {
+  kind: "unconfigured" | "unauthorized" | "offline" | "missing" | "ok";
+  on?: boolean;
+  /** 0-100. Draws a progress arc when present. */
+  level?: number;
+  /** CSS colour for the key background, overriding on/off. */
+  color?: string;
+  /** Centre text, e.g. a sensor reading. */
+  text?: string;
+  /** Base64 data URI of a user-supplied icon. */
+  customIcon?: string;
+};
+
+function escapeXml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&apos;");
+}
+
+/** Hubitat reports hue and saturation on a 0-100 scale, not 0-360 / 0-1. */
+export function hsvToCss(hue: number, saturation: number, level: number): string {
+  const degrees = Math.round((hue / 100) * 360);
+  const lightness = Math.round((level / 100) * 50);
+  return `hsl(${degrees}, ${Math.round(saturation)}%, ${lightness}%)`;
+}
+
+/** Approximate blackbody colour, clamped to the range bulbs actually support. */
+export function kelvinToCss(kelvin: number): string {
+  const k = Math.min(Math.max(kelvin, 2000), 6500);
+  const t = (k - 2000) / 4500;
+  const r = Math.round(255 - 40 * t);
+  const g = Math.round(180 + 55 * t);
+  const b = Math.round(110 + 145 * t);
+  return `#${[r, g, b].map((c) => c.toString(16).padStart(2, "0")).join("")}`;
+}
+
+function background(state: IconState): string {
+  if (state.color) return state.color;
+  switch (state.kind) {
+    case "ok":
+      return state.on ? COLORS.on : COLORS.off;
+    case "offline":
+      return COLORS.offline;
+    case "unauthorized":
+      return COLORS.warn;
+    default:
+      return COLORS.idle;
+  }
+}
+
+function badge(kind: IconState["kind"]): string {
+  const label = { unconfigured: "SETUP", unauthorized: "AUTH", missing: "?", offline: "", ok: "" }[kind];
+  if (!label) return "";
+  return `<text x="${CENTRE}" y="${SIZE - 18}" font-family="sans-serif" font-size="20" font-weight="600" fill="${COLORS.text}" text-anchor="middle">${escapeXml(label)}</text>`;
+}
+
+/** An unchanged key state must not re-render or re-transmit. Bounded because
+ *  the key space is small: a handful of states per configured key. Keyed by
+ *  JSON.stringify, which walks every own-enumerable field of IconState, so a
+ *  field added to the type without a matching test is still included. */
+const cache = new Map<string, string>();
+
+export function renderIcon(state: IconState): string {
+  const key = JSON.stringify(state);
+  const hit = cache.get(key);
+  if (hit !== undefined) return hit;
+
+  const rendered = draw(state);
+  cache.set(key, rendered);
+  return rendered;
+}
+
+function draw(state: IconState): string {
+  const parts: string[] = [
+    `<rect width="${SIZE}" height="${SIZE}" rx="18" fill="${background(state)}"/>`,
+  ];
+
+  if (state.customIcon) {
+    parts.push(
+      `<image x="32" y="32" width="80" height="80" preserveAspectRatio="xMidYMid meet" href="${escapeXml(state.customIcon)}"/>`,
+    );
+  }
+
+  if (typeof state.level === "number") {
+    const fraction = Math.min(Math.max(state.level, 0), 100) / 100;
+    const filled = ARC_CIRCUMFERENCE * fraction;
+    parts.push(
+      `<circle cx="${CENTRE}" cy="${CENTRE}" r="${ARC_RADIUS}" fill="none" stroke="rgba(0,0,0,0.35)" stroke-width="8"/>`,
+      `<circle cx="${CENTRE}" cy="${CENTRE}" r="${ARC_RADIUS}" fill="none" stroke="${COLORS.text}" stroke-width="8" stroke-linecap="round" stroke-dasharray="${filled.toFixed(2)} ${ARC_CIRCUMFERENCE.toFixed(2)}" transform="rotate(-90 ${CENTRE} ${CENTRE})"/>`,
+    );
+  }
+
+  if (state.text) {
+    parts.push(
+      `<text x="${CENTRE}" y="${CENTRE + 12}" font-family="sans-serif" font-size="34" font-weight="600" fill="${COLORS.text}" text-anchor="middle">${escapeXml(state.text)}</text>`,
+    );
+  }
+
+  if (state.kind === "offline") {
+    parts.push(
+      `<line x1="24" y1="24" x2="120" y2="120" stroke="${COLORS.dim}" stroke-width="6" stroke-linecap="round"/>`,
+    );
+  }
+
+  parts.push(badge(state.kind));
+
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${SIZE}" height="${SIZE}" viewBox="0 0 ${SIZE} ${SIZE}">${parts.join("")}</svg>`;
+  return `data:image/svg+xml;base64,${Buffer.from(svg, "utf8").toString("base64")}`;
+}
+
+function num(value: string | number | null | undefined): number | undefined {
+  const n = Number(value);
+  return value === null || value === undefined || Number.isNaN(n) ? undefined : n;
+}
+
+export function deviceIconState(
+  device: Device | undefined,
+  status: ConnectionStatus,
+  opts: { attribute?: string; decimals?: number; customIcon?: string } = {},
+): IconState {
+  const customIcon = opts.customIcon;
+
+  if (status === "unconfigured") return { kind: "unconfigured", customIcon };
+  if (status === "unauthorized") return { kind: "unauthorized", customIcon };
+  if (status === "offline") return { kind: "offline", customIcon };
+  if (!device) return { kind: "missing", customIcon };
+
+  const state: IconState = { kind: "ok", customIcon };
+  const attributes = device.attributes;
+
+  // An explicitly requested attribute wins: that is Device Status' whole job.
+  if (opts.attribute) {
+    const raw = attributes[opts.attribute];
+    const asNumber = num(raw);
+    state.text =
+      asNumber !== undefined ? asNumber.toFixed(opts.decimals ?? 0) : String(raw ?? "--");
+  }
+
+  if (typeof attributes.switch === "string") {
+    state.on = attributes.switch === "on";
+  }
+
+  if (typeof attributes.lock === "string") {
+    state.on = attributes.lock === "unlocked";
+    if (!opts.attribute) state.text = attributes.lock === "locked" ? "Locked" : "Unlocked";
+  }
+
+  const level = num(attributes.level);
+  if (level !== undefined && device.capabilities.includes("SwitchLevel")) {
+    state.level = level;
+  }
+
+  const hue = num(attributes.hue);
+  const saturation = num(attributes.saturation);
+  if (state.on && hue !== undefined && saturation !== undefined) {
+    state.color = hsvToCss(hue, saturation, level ?? 100);
+  }
+
+  const kelvin = num(attributes.colorTemperature);
+  if (state.on && state.color === undefined && kelvin !== undefined) {
+    state.color = kelvinToCss(kelvin);
+  }
+
+  return state;
+}
