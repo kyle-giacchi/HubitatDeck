@@ -1,0 +1,68 @@
+import type { Device } from "../hubitat/types";
+
+/**
+ * Built-in key glyphs, as SVG path data on a 24x24 box.
+ *
+ * Not files: `icon.ts` builds its SVG as a string with no DOM and no asset
+ * loading, and a path here costs nothing at runtime and nothing to ship.
+ */
+export const GLYPHS = {
+  bulb: "M12 3a6 6 0 0 1 3 11.2V17H9v-2.8A6 6 0 0 1 12 3zM9 19h6v2H9z",
+  plug: "M9 2v6H7v3a5 5 0 0 0 4 4.9V22h2v-6.1A5 5 0 0 0 17 11V8h-2V2h-2v6h-2V2z",
+  lock: "M6 10h12v11H6zM9 10V7a3 3 0 0 1 6 0v3h-2V7a1 1 0 0 0-2 0v3z",
+  contact: "M6 3h12v18H6zm9 8a1 1 0 1 0 0 2 1 1 0 0 0 0-2z",
+  motion:
+    "M12 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM8 14.2l1.4 1.4a4 4 0 0 1 5.6 0L16.4 14.2a6 6 0 0 0-8.4 0zM5 11.3l1.4 1.4a8 8 0 0 1 11.4 0L19.2 11.3a10 10 0 0 0-14.2 0z",
+  water: "M12 3s6 6.5 6 10.5A6 6 0 0 1 6 13.5C6 9.5 12 3 12 3z",
+  presence: "M12 4a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM4 21a8 8 0 0 1 16 0z",
+  thermostat: "M14 14.8V5a2 2 0 1 0-4 0v9.8a4 4 0 1 0 4 0zM11 5a1 1 0 0 1 2 0v6h-2z",
+  fan: "M12 10.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM12 3c3 0 4 2 4 3.5S14 9 12 10.5C12 7 11 3 12 3zM21 12c0 3-2 4-3.5 4S15 14 13.5 12.5C17 12.5 21 11 21 12zM12 21c-3 0-4-2-4-3.5S10 15 12 13.5C12 17 13 21 12 21zM3 12c0-3 2-4 3.5-4S9 10 10.5 11.5C7 11.5 3 13 3 12z",
+  shade: "M3 3h18v2H3zM4 6h16v3H4zM4 10h16v3H4zM4 14h16v3H4zM11 18h2v3h-2z",
+  battery: "M4 8h14v8H4zm15 2h2v4h-2zM6 10h6v4H6z",
+  sensor:
+    "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm0 2a7 7 0 1 1 0 14 7 7 0 0 1 0-14zm0 4a3 3 0 1 1 0 6 3 3 0 0 1 0-6z",
+} as const;
+
+export type GlyphName = keyof typeof GLYPHS;
+
+/** In table order, for the property inspector's option list. */
+export const GLYPH_NAMES = Object.keys(GLYPHS) as GlyphName[];
+
+/**
+ * Capability → glyph, **first match wins**.
+ *
+ * The order is the whole correctness story. A dimmer bulb reports `Switch` as
+ * well as `SwitchLevel`, and a battery deadbolt reports `Battery` as well as
+ * `Lock`; in both cases the less specific capability must lose. Reordering this
+ * array is a behaviour change, not a tidy-up.
+ */
+const BY_CAPABILITY: Array<[string, GlyphName]> = [
+  ["Lock", "lock"],
+  ["ColorControl", "bulb"],
+  ["ColorTemperature", "bulb"],
+  ["SwitchLevel", "bulb"],
+  ["WindowShade", "shade"],
+  ["FanControl", "fan"],
+  ["Thermostat", "thermostat"],
+  ["ContactSensor", "contact"],
+  ["MotionSensor", "motion"],
+  ["WaterSensor", "water"],
+  ["PresenceSensor", "presence"],
+  ["Switch", "plug"],
+  ["Battery", "battery"],
+];
+
+/** Never `undefined`: a key with no recognised capability still gets a mark,
+ *  because a bare number is what this whole table exists to fix. */
+export function glyphFor(device: Device): string {
+  for (const [capability, name] of BY_CAPABILITY) {
+    if (device.capabilities.includes(capability)) return GLYPHS[name];
+  }
+  return GLYPHS.sensor;
+}
+
+/** An explicit override, resolved through the table so that a hand-edited
+ *  settings file can only ever name a path we wrote. */
+export function glyphByName(name: string | undefined): string | undefined {
+  return name && name in GLYPHS ? GLYPHS[name as GlyphName] : undefined;
+}
