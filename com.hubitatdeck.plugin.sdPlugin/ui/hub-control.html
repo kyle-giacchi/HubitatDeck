@@ -32,6 +32,13 @@
     <script>
       const { streamDeckClient } = SDPIComponents;
       let targets = { mode: [], hsm: [], scene: [] };
+      let currentStatus = "unconfigured";
+      // The target most recently seen by applyTarget(), so a target switch
+      // can be detected and the now-meaningless "value" cleared: a mode id,
+      // an HSM state, and a scene device id are unrelated values that just
+      // happen to share a setting key, and a stale one left behind must
+      // never look like a valid selection for the new target.
+      let previousTarget;
 
       function setOptions(id, options, placeholder) {
         const el = document.getElementById(id);
@@ -43,8 +50,15 @@
       }
 
       async function applyTarget() {
-        const settings = await streamDeckClient.getSettings();
-        const target = settings?.payload?.settings?.target ?? "mode";
+        const response = await streamDeckClient.getSettings();
+        const settings = response?.payload?.settings ?? {};
+        const target = settings.target ?? "mode";
+
+        if (previousTarget !== undefined && previousTarget !== target) {
+          await streamDeckClient.setSettings({ ...settings, value: "" });
+        }
+        previousTarget = target;
+
         const hint =
           currentStatus === "unauthorized"
             ? "Access token rejected"
@@ -56,10 +70,11 @@
         setOptions("value", targets[target] ?? [], hint);
       }
 
-      let currentStatus = "unconfigured";
-
       streamDeckClient.didReceiveGlobalSettings.subscribe(() => requestTargets());
-      streamDeckClient.didReceiveSettings.subscribe(() => applyTarget());
+      streamDeckClient.didReceiveSettings.subscribe(() => {
+        applyTarget();
+        requestTargets();
+      });
 
       streamDeckClient.sendToPropertyInspector.subscribe(({ payload }) => {
         if (payload?.event !== "targets") return;

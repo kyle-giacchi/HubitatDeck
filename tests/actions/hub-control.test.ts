@@ -1,3 +1,4 @@
+import streamDeck from "@elgato/streamdeck";
 import { afterEach, expect, it, vi } from "vitest";
 import { HSM_STATES, HubControl, isSceneDevice } from "../../src/actions/hub-control";
 import { hub } from "../../src/hubitat/hub";
@@ -115,16 +116,13 @@ it("alerts instead of sending anything when target or value is missing", async (
   expect(action.showAlert).toHaveBeenCalledTimes(2);
 });
 
-it("still forwards an unknown/removed mode id to the hub rather than silently dropping it, and alerts on rejection", async () => {
-  // The hub, not the plugin, is the source of truth for whether a mode
-  // still exists; a stale key configured against a deleted mode must still
-  // attempt the command (proving no client-side existence check masks a
-  // real hub error) and surface failure via showAlert.
+it("guards against an unknown/removed mode id: alerts without ever contacting the hub", async () => {
+  // The fake hub's fixture modes are ids "1" and "2" (see fake-hub.ts); a
+  // value that matches neither must be rejected client-side, not forwarded
+  // and left to the hub to reject.
   fake = await startFakeHub();
   await hub.configure({ apiUrl: fake.apiUrl, accessToken: fake.token });
   await vi.waitFor(() => expect(hub.status).toBe("online"));
-  // Simulate the mode having been deleted on the hub: the endpoint now 404s.
-  fake.setErrorStatus(404);
 
   const control = new HubControl();
   const action = fakeAction("ctx-stale-mode");
@@ -132,7 +130,35 @@ it("still forwards an unknown/removed mode id to the hub rather than silently dr
 
   await control.onKeyUp({ action, payload: { settings } } as never);
 
-  expect(fake.requests.some((r) => r.includes("/modes/does-not-exist"))).toBe(true);
+  // Validating membership reads /modes (harmless, same list the PI already
+  // fetched); the write endpoint for the bogus id must never be hit.
+  expect(fake.requests.some((r) => r.includes("/modes/does-not-exist"))).toBe(false);
+  expect(action.showAlert).toHaveBeenCalledTimes(1);
+  expect(action.showOk).not.toHaveBeenCalled();
+});
+
+it("CRITICAL regression: a value left over from switching target away from Mode must not actuate a device", async () => {
+  // Reproduces the exact scenario from review: key configured as Mode ->
+  // "Day" (value "2"), Control switched to Scene without picking a new "Set
+  // To" yet, then pressed. If onKeyUp trusted `value` just because it and
+  // `target` were both non-empty, this would fire hub.send("2", "on") and
+  // silently turn on whatever device id "2" happens to be (a real, unrelated
+  // device: SAMPLE_DEVICES' id "2" is the front door lock).
+  fake = await startFakeHub();
+  await hub.configure({ apiUrl: fake.apiUrl, accessToken: fake.token });
+  await vi.waitFor(() => expect(hub.status).toBe("online"));
+
+  const control = new HubControl();
+  const action = fakeAction("ctx-stale-switch");
+  // Settings as they'd be mid-edit: target already switched to "scene", but
+  // value is still "2" from when target was "mode".
+  const settings = { target: "scene" as const, value: "2" };
+  const requestsBefore = fake.requests.length;
+
+  await control.onKeyUp({ action, payload: { settings } } as never);
+
+  expect(fake.requests.length).toBe(requestsBefore); // no request reached the hub at all
+  expect(fake.requests.some((r) => r.includes("/devices/2"))).toBe(false);
   expect(action.showAlert).toHaveBeenCalledTimes(1);
   expect(action.showOk).not.toHaveBeenCalled();
 });
@@ -150,6 +176,56 @@ it("alerts when the hub rejects the access token (unauthorized)", async () => {
 
   expect(action.showAlert).toHaveBeenCalledTimes(1);
   expect(action.showOk).not.toHaveBeenCalled();
+});
+
+// --- onSendToPlugin: the PI's mode/hsm/scene payload, distinct and correct.
+// This is the only production caller of isSceneDevice and the only reader of
+// HSM_STATES, so it needs its own coverage rather than relying on onKeyUp's
+// tests (which never call either).
+
+it("getTargets replies with distinct mode/hsm/scene option lists, scene filtered to actual scene devices", async () => {
+  fake = await startFakeHub();
+  // "2" (lock) must NOT show up under scene; "9" (Scene Activator) must.
+  fake.setDevices([
+    { id: "2", name: "Generic Z-Wave Lock", label: "Front Door", capabilities: ["Lock"], commands: [{ command: "lock" }], attributes: [] },
+    SCENE_DEVICE,
+  ]);
+  await hub.configure({ apiUrl: fake.apiUrl, accessToken: fake.token });
+  await vi.waitFor(() => expect(hub.status).toBe("online"));
+
+  const sendToPI = vi.spyOn(streamDeck.ui, "sendToPropertyInspector").mockResolvedValue(undefined);
+  const control = new HubControl();
+
+  await control.onSendToPlugin({ payload: { event: "getTargets" } } as never);
+
+  expect(sendToPI).toHaveBeenCalledTimes(1);
+  const payload = sendToPI.mock.calls[0][0] as {
+    event: string;
+    status: string;
+    mode: Array<{ value: string; label: string }>;
+    hsm: typeof HSM_STATES;
+    scene: Array<{ value: string; label: string }>;
+  };
+  expect(payload.event).toBe("targets");
+  expect(payload.status).toBe("online");
+  expect(payload.mode).toEqual([
+    { value: "1", label: "Day" },
+    { value: "2", label: "Night" },
+  ]);
+  expect(payload.hsm).toBe(HSM_STATES);
+  expect(payload.scene).toEqual([{ value: "9", label: "Movie Night" }]);
+
+  sendToPI.mockRestore();
+});
+
+it("ignores a sendToPlugin message that isn't getTargets", async () => {
+  const sendToPI = vi.spyOn(streamDeck.ui, "sendToPropertyInspector").mockResolvedValue(undefined);
+  const control = new HubControl();
+
+  await control.onSendToPlugin({ payload: { event: "somethingElse" } } as never);
+
+  expect(sendToPI).not.toHaveBeenCalled();
+  sendToPI.mockRestore();
 });
 
 // --- Lifecycle: hub status subscription released on willDisappear (no leak). ---

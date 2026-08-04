@@ -32,6 +32,22 @@ export function isSceneDevice(device: Device): boolean {
   return /scene/i.test(device.name) && device.commands.includes("on");
 }
 
+/** A stale `value` left over from a different `target` (mode ids, HSM states,
+ *  and scene device ids all overlap in shape — small strings/integers) must
+ *  never reach the hub as if it still meant what it used to. The PI clears
+ *  `value` on a target switch, but that is a UI nicety, not a trust boundary:
+ *  this is the guard that actually stops a mismatched press from acting on
+ *  an unrelated device. */
+async function belongsToTarget(
+  target: NonNullable<HubControlSettings["target"]>,
+  value: string,
+): Promise<boolean> {
+  if (target === "hsm") return HSM_STATES.some((s) => s.value === value);
+  if (target === "mode") return (await hub.modes()).some((m) => m.id === value);
+  const device = hub.device(value);
+  return device !== undefined && isSceneDevice(device);
+}
+
 @action({ UUID: "com.hubitatdeck.plugin.hub-control" })
 export class HubControl extends SingletonAction<HubControlSettings> {
   /** One unsubscribe per visible key, so nothing leaks across willDisappear.
@@ -57,6 +73,10 @@ export class HubControl extends SingletonAction<HubControlSettings> {
   override async onKeyUp(ev: KeyUpEvent<HubControlSettings>): Promise<void> {
     const { target, value } = ev.payload.settings;
     if (!target || !value) {
+      await ev.action.showAlert();
+      return;
+    }
+    if (!(await belongsToTarget(target, value))) {
       await ev.action.showAlert();
       return;
     }

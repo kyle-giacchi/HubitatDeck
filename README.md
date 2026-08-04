@@ -69,6 +69,8 @@ a **Scene** (a Hubitat "Scene Activator" virtual switch) with one press.
 - **Control** — Hub Mode, Safety Monitor, or Scene.
 - **Set To** — the specific mode, HSM state, or scene to trigger, populated
   from your hub once Control is chosen.
+- **Custom Icon** — an optional image shown on the key instead of the
+  generated one.
 
 ## Key states
 
