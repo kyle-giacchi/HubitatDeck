@@ -1,0 +1,52 @@
+{
+  "$schema": "https://www.elgato.com/streamdeck/plugins/manifest.json",
+  "UUID": "com.hubitatdeck.plugin",
+  "Name": "Hubitat",
+  "Version": "1.0.0.0",
+  "Author": "hubitatdeck",
+  "Description": "Control local Hubitat Elevation devices, with live state on your keys.",
+  "Category": "Hubitat",
+  "CategoryIcon": "imgs/plugin/category",
+  "Icon": "imgs/plugin/marketplace",
+  "URL": "https://github.com/YOURNAME/hubitatdeck",
+  "CodePath": "bin/plugin.js",
+  "Nodejs": { "Version": "24", "Debug": "enabled" },
+  "SDKVersion": 2,
+  "Software": { "MinimumVersion": "6.5" },
+  "OS": [
+    { "Platform": "windows", "MinimumVersion": "10" },
+    { "Platform": "mac", "MinimumVersion": "12" }
+  ],
+  "Actions": [
+    {
+      "UUID": "com.hubitatdeck.plugin.device-control",
+      "Name": "Device Control",
+      "Tooltip": "Send a command to a Hubitat device and show its live state.",
+      "Icon": "imgs/actions/device-control",
+      "Controllers": ["Keypad"],
+      "PropertyInspectorPath": "ui/device-control.html",
+      "SupportedInMultiActions": true,
+      "States": [{ "Image": "imgs/actions/key-unknown", "TitleAlignment": "bottom", "FontSize": 12 }]
+    },
+    {
+      "UUID": "com.hubitatdeck.plugin.device-status",
+      "Name": "Device Status",
+      "Tooltip": "Display a Hubitat device attribute. Read-only.",
+      "Icon": "imgs/actions/device-status",
+      "Controllers": ["Keypad"],
+      "PropertyInspectorPath": "ui/device-status.html",
+      "SupportedInMultiActions": false,
+      "States": [{ "Image": "imgs/actions/key-unknown", "TitleAlignment": "bottom", "FontSize": 12 }]
+    },
+    {
+      "UUID": "com.hubitatdeck.plugin.hub-control",
+      "Name": "Hub Control",
+      "Tooltip": "Set hub Mode, arm or disarm Hubitat Safety Monitor, or activate a Scene.",
+      "Icon": "imgs/actions/hub-control",
+      "Controllers": ["Keypad"],
+      "PropertyInspectorPath": "ui/hub-control.html",
+      "SupportedInMultiActions": true,
+      "States": [{ "Image": "imgs/actions/key-unknown", "TitleAlignment": "bottom", "FontSize": 12 }]
+    }
+  ]
+}

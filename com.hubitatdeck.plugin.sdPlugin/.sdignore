@@ -1,0 +1,2 @@
+# Additional patterns to exclude when packaging the plugin, beyond the
+# streamdeck CLI defaults (.sdignore, .git, .env*, *.log, *.js.map).
