@@ -45,13 +45,15 @@ export type FakeHub = {
   readonly connectionCount: number;
   emit(event: object): void;
   setDevices(devices: unknown[]): void;
+  /** Changes the token every subsequent request must present, e.g. to simulate rotation/revocation. */
+  setToken(token: string): void;
   close(): Promise<void>;
 };
 
 export async function startFakeHub(
   opts: { token?: string; errorStatus?: number } = {},
 ): Promise<FakeHub> {
-  const token = opts.token ?? "test-token";
+  let token = opts.token ?? "test-token";
   let devices: unknown[] = structuredClone(SAMPLE_DEVICES);
   const requests: string[] = [];
   const sockets = new Set<WebSocket>();
@@ -109,6 +111,9 @@ export async function startFakeHub(
     },
     setDevices: (d) => {
       devices = d;
+    },
+    setToken: (t) => {
+      token = t;
     },
     close: async () => {
       for (const ws of sockets) ws.terminate();

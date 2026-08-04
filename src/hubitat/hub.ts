@@ -23,6 +23,10 @@ export class Hub {
   #socket: EventSocket | undefined;
   #poll: ReturnType<typeof setInterval> | undefined;
   #status: ConnectionStatus = "unconfigured";
+  // Bumped by dispose() so an in-flight configure()/#refresh() from a
+  // superseded call can tell it no longer owns the hub and bail instead of
+  // clobbering whatever the newer call set up.
+  #generation = 0;
   readonly #store = new DeviceStore();
   readonly #statusListeners = new Set<(status: ConnectionStatus) => void>();
 
@@ -32,6 +36,7 @@ export class Hub {
 
   async configure(settings: GlobalSettings): Promise<void> {
     this.dispose();
+    const generation = this.#generation;
 
     const { apiUrl, accessToken } = settings;
     if (!apiUrl || !accessToken) {
@@ -39,38 +44,52 @@ export class Hub {
       return;
     }
 
-    this.#client = new HubitatClient(apiUrl, accessToken);
+    const client = new HubitatClient(apiUrl, accessToken);
+    this.#client = client;
     this.#setStatus("connecting");
 
-    const loaded = await this.#refresh();
+    const loaded = await this.#refresh(generation);
+    if (generation !== this.#generation) return; // superseded while awaiting
     if (!loaded) return;
 
     if (isCloudUrl(apiUrl)) {
       // No local event socket over cloud; fall back to polling.
-      this.#poll = setInterval(() => void this.#refresh(), CLOUD_POLL_MS);
+      this.#poll = setInterval(() => void this.#refresh(generation), CLOUD_POLL_MS);
       return;
     }
 
-    this.#socket = new EventSocket({
-      host: this.#client.host,
+    const socket = new EventSocket({
+      host: client.host,
       onEvent: (event) => this.#store.applyEvent(event),
       onStatus: (status) => {
+        if (generation !== this.#generation) return; // socket outlived its configure()
         if (this.#status === "unauthorized") return;
-        this.#setStatus(status === "connecting" ? "connecting" : status);
+        this.#setStatus(status);
       },
     });
-    this.#socket.start();
+    this.#socket = socket;
+    socket.start();
   }
 
-  /** Returns false when the refresh failed. Sets status as a side effect. */
-  async #refresh(): Promise<boolean> {
-    if (!this.#client) return false;
+  /** Returns false when the refresh failed or was superseded. Sets status as a side effect. */
+  async #refresh(generation: number): Promise<boolean> {
+    if (generation !== this.#generation || !this.#client) return false;
     try {
-      this.#store.replaceAll(await this.#client.listDevices());
-      if (this.#status !== "online") this.#setStatus("online");
+      const devices = await this.#client.listDevices();
+      if (generation !== this.#generation) return false; // superseded while awaiting
+      this.#store.replaceAll(devices);
+      this.#setStatus("online");
       return true;
     } catch (error) {
-      this.#setStatus(error instanceof HubitatAuthError ? "unauthorized" : "offline");
+      if (generation !== this.#generation) return false; // superseded while awaiting
+      if (error instanceof HubitatAuthError) {
+        // Auth failure is terminal: stop the cloud poll too, or it keeps
+        // hammering the hub with a known-bad token every 30s forever.
+        this.#clearPoll();
+        this.#setStatus("unauthorized");
+      } else {
+        this.#setStatus("offline");
+      }
       return false;
     }
   }
@@ -107,7 +126,13 @@ export class Hub {
     try {
       await this.#client.sendCommand(id, command, value);
     } catch (error) {
-      this.#setStatus(error instanceof HubitatAuthError ? "unauthorized" : "offline");
+      if (error instanceof HubitatAuthError) {
+        this.#clearPoll();
+        this.#setStatus("unauthorized");
+      }
+      // A transient send failure does not mean the hub is down: the socket
+      // (or the poll loop) is the source of truth for connectivity status,
+      // and it will report offline itself if the hub is really unreachable.
       return false;
     }
 
@@ -151,11 +176,16 @@ export class Hub {
   }
 
   dispose(): void {
+    this.#generation++; // invalidate any in-flight configure()/#refresh()
     this.#socket?.stop();
     this.#socket = undefined;
+    this.#clearPoll();
+    this.#client = undefined;
+  }
+
+  #clearPoll(): void {
     clearInterval(this.#poll);
     this.#poll = undefined;
-    this.#client = undefined;
   }
 
   #setStatus(status: ConnectionStatus): void {
