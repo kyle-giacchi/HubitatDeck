@@ -7,12 +7,9 @@
     <script src="lib/sdpi-components.js"></script>
   </head>
   <body>
-    <sdpi-item label="API URL">
-      <sdpi-textfield setting="apiUrl" global placeholder="http://192.168.1.2/apps/api/229"></sdpi-textfield>
-    </sdpi-item>
-    <sdpi-item label="Access Token">
-      <sdpi-password setting="accessToken" global></sdpi-password>
-    </sdpi-item>
+    <!-- Credentials + connection status; see ui/setup.js. -->
+    <div id="hubSetup"></div>
+    <script src="setup.js"></script>
 
     <sdpi-item label="Device">
       <sdpi-select setting="deviceId" id="deviceId" placeholder="Select a device"></sdpi-select>
@@ -42,26 +39,21 @@
         el.dataSource = options.length ? options : [{ value: "", label: placeholder, disabled: true }];
       }
 
-      streamDeckClient.didReceiveGlobalSettings.subscribe(() => requestDevices());
-      streamDeckClient.didReceiveSettings.subscribe(() => requestDevices());
+      streamDeckClient.didReceiveGlobalSettings.subscribe(() => requestData());
+      streamDeckClient.didReceiveSettings.subscribe(() => requestData());
 
       streamDeckClient.sendToPropertyInspector.subscribe(({ payload }) => {
         if (payload?.event !== "devices") return;
-        const hint =
-          payload.status === "unauthorized"
-            ? "Access token rejected"
-            : payload.status === "offline"
-              ? "Hub unreachable"
-              : "Enter API URL and token";
-        setOptions("deviceId", payload.devices, hint);
+        // Why the list is empty is the Hub status line's job to explain.
+        setOptions("deviceId", payload.devices, "No devices — see Hub above");
         setOptions("attribute", payload.attributes, "Select a device first");
       });
 
-      function requestDevices() {
+      function requestData() {
         streamDeckClient.send("sendToPlugin", { event: "getDevices" });
       }
 
-      requestDevices();
+      requestData();
     </script>
   </body>
 </html>

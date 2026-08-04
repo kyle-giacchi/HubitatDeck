@@ -6,6 +6,7 @@ import {
   HubitatUnreachableError,
   hostFromApiUrl,
   isCloudUrl,
+  normalizeApiUrl,
   parseDevice,
 } from "../../src/hubitat/client";
 
@@ -54,6 +55,23 @@ describe("url helpers", () => {
   it("extracts host with port", () => {
     expect(hostFromApiUrl("http://192.168.1.2:8080/apps/api/229")).toBe("192.168.1.2:8080");
     expect(hostFromApiUrl("http://192.168.1.2/apps/api/229")).toBe("192.168.1.2");
+  });
+
+  it("reduces a pasted Maker API sample URL to its base", () => {
+    const base = "http://192.168.1.2/apps/api/229";
+    // What the Maker API page actually shows the user, verbatim.
+    expect(normalizeApiUrl(`${base}/devices?access_token=abc-123`)).toBe(base);
+    expect(normalizeApiUrl(`${base}/devices/[Device ID]/[Command]?access_token=x`)).toBe(base);
+    expect(normalizeApiUrl(`${base}/modes?access_token=x`)).toBe(base);
+    expect(normalizeApiUrl(`${base}/hsm?access_token=x`)).toBe(base);
+    // Copies that lost the scheme, gained whitespace, or kept a trailing slash.
+    expect(normalizeApiUrl("  192.168.1.2/apps/api/229/  ")).toBe(base);
+    expect(normalizeApiUrl(base)).toBe(base);
+    // Cloud URLs survive the same treatment, and detection still works on the raw paste.
+    expect(normalizeApiUrl("https://cloud.hubitat.com/api/abc/apps/12/devices?access_token=x")).toBe(
+      "https://cloud.hubitat.com/api/abc/apps/12",
+    );
+    expect(isCloudUrl("cloud.hubitat.com/api/abc/apps/12/devices?access_token=x")).toBe(true);
   });
 });
 

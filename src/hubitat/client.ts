@@ -5,9 +5,21 @@ export type Mode = { id: string; name: string; active: boolean };
 export class HubitatAuthError extends Error {}
 export class HubitatUnreachableError extends Error {}
 
+/** The Maker API page shows sample URLs, not the base URL, so what users paste
+ *  is `http://192.168.1.2/apps/api/229/devices?access_token=…` — or the same
+ *  thing with the scheme dropped by the copy. Reduce it to the base. */
+export function normalizeApiUrl(apiUrl: string): string {
+  const trimmed = apiUrl.trim();
+  const withScheme = /^https?:\/\//i.test(trimmed) ? trimmed : `http://${trimmed}`;
+  return withScheme
+    .split(/[?#]/)[0]!
+    .replace(/\/(devices|modes|hsm)(\/.*)?$/i, "")
+    .replace(/\/+$/, "");
+}
+
 /** Cloud endpoints cannot serve the local event socket. */
 export function isCloudUrl(apiUrl: string): boolean {
-  return new URL(apiUrl).hostname.endsWith("hubitat.com");
+  return new URL(normalizeApiUrl(apiUrl)).hostname.endsWith("hubitat.com");
 }
 
 export function hostFromApiUrl(apiUrl: string): string {
@@ -52,7 +64,7 @@ export class HubitatClient {
   readonly #token: string;
 
   constructor(apiUrl: string, accessToken: string) {
-    this.#base = apiUrl.replace(/\/+$/, "");
+    this.#base = normalizeApiUrl(apiUrl);
     this.#token = accessToken;
   }
 

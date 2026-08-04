@@ -23,7 +23,14 @@ not the cloud portal.
 
 Enter the API URL and access token once, in any key's property inspector —
 they are shared global settings, so every Hubitat key on your Stream Deck
-uses the same hub connection.
+uses the same hub connection. You can paste one of the sample URLs the Maker
+API page lists verbatim (`…/apps/api/9/devices?access_token=…`); the plugin
+trims it back to the base URL for you.
+
+The **Hub** line in the property inspector reports what happened: how many
+devices were found, or which of the two values needs fixing. The device and
+command dropdowns fill in on their own once it reads *Connected* — there is
+no need to close and reopen the panel.
 
 **Use the local URL, not the cloud URL.** A local URL lets the plugin open a
 live event socket to the hub, so keys update instantly. A cloud URL

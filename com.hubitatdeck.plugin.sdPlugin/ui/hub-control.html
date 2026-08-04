@@ -7,12 +7,9 @@
     <script src="lib/sdpi-components.js"></script>
   </head>
   <body>
-    <sdpi-item label="API URL">
-      <sdpi-textfield setting="apiUrl" global placeholder="http://192.168.1.2/apps/api/229"></sdpi-textfield>
-    </sdpi-item>
-    <sdpi-item label="Access Token">
-      <sdpi-password setting="accessToken" global></sdpi-password>
-    </sdpi-item>
+    <!-- Credentials + connection status; see ui/setup.js. -->
+    <div id="hubSetup"></div>
+    <script src="setup.js"></script>
 
     <sdpi-item label="Control">
       <sdpi-select setting="target" default="mode">
@@ -33,7 +30,6 @@
     <script>
       const { streamDeckClient } = SDPIComponents;
       let targets = { mode: [], hsm: [], scene: [] };
-      let currentStatus = "unconfigured";
       // The target most recently seen by applyTarget(), so a target switch
       // can be detected and the now-meaningless "value" cleared: a mode id,
       // an HSM state, and a scene device id are unrelated values that just
@@ -60,35 +56,27 @@
         }
         previousTarget = target;
 
-        const hint =
-          currentStatus === "unauthorized"
-            ? "Access token rejected"
-            : currentStatus === "offline"
-              ? "Hub unreachable"
-              : currentStatus === "unconfigured"
-                ? "Enter API URL and token"
-                : "Nothing available";
-        setOptions("value", targets[target] ?? [], hint);
+        // Why the list is empty is the Hub status line's job to explain.
+        setOptions("value", targets[target] ?? [], "Nothing available — see Hub above");
       }
 
-      streamDeckClient.didReceiveGlobalSettings.subscribe(() => requestTargets());
+      streamDeckClient.didReceiveGlobalSettings.subscribe(() => requestData());
       streamDeckClient.didReceiveSettings.subscribe(() => {
         applyTarget();
-        requestTargets();
+        requestData();
       });
 
       streamDeckClient.sendToPropertyInspector.subscribe(({ payload }) => {
         if (payload?.event !== "targets") return;
-        currentStatus = payload.status;
         targets = { mode: payload.mode, hsm: payload.hsm, scene: payload.scene };
         applyTarget();
       });
 
-      function requestTargets() {
+      function requestData() {
         streamDeckClient.send("sendToPlugin", { event: "getTargets" });
       }
 
-      requestTargets();
+      requestData();
     </script>
   </body>
 </html>
