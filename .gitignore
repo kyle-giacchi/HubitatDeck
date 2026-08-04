@@ -1,6 +1,26 @@
+# dependencies
 node_modules/
-*.streamDeckPlugin
+
+# build output
 *.sdPlugin/bin/
-reference-streamdeck-hubitat/
-.DS_Store
+*.streamDeckPlugin
+
+# runtime
 *.sdPlugin/logs/
+logs/
+
+# local reference material
+reference-streamdeck-hubitat/
+
+# agent / assistant scratch — local only
+CLAUDE.md
+AGENTS.md
+.claude/
+.superpowers/
+.scratch/
+docs/agents/
+docs/superpowers/
+
+# os
+.DS_Store
+Thumbs.db
