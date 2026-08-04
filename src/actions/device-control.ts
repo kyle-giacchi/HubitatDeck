@@ -32,6 +32,10 @@ export type DeviceControlSettings = {
   longPressCommand?: string;
   longPressValue?: string | number;
   customIcon?: string;
+  iconStyle?: string;
+  accentStyle?: string;
+  accentColor?: string;
+  gaugeStyle?: string;
 };
 
 /** Clamps to whatever range base.ts says the command accepts — the same table
@@ -222,13 +226,21 @@ export class DeviceControl extends RenderedAction<DeviceControlSettings> {
     settings: DeviceControlSettings,
     setImage: (image: string) => void,
   ): () => void {
+    const options = {
+      customIcon: settings.customIcon,
+      iconStyle: settings.iconStyle,
+      accentStyle: settings.accentStyle,
+      accentColor: settings.accentColor,
+      gaugeStyle: settings.gaugeStyle,
+    };
+
     if (!settings.deviceId) {
-      setImage(renderIcon(deviceIconState(undefined, "unconfigured", { customIcon: settings.customIcon })));
+      setImage(renderIcon(deviceIconState(undefined, "unconfigured", options)));
       return () => {};
     }
 
     const draw = (device: Device | undefined, status = hub.status) =>
-      setImage(renderIcon(deviceIconState(device, status, { customIcon: settings.customIcon })));
+      setImage(renderIcon(deviceIconState(device, status, options)));
 
     const unsubscribe = hub.subscribe(settings.deviceId, draw);
     draw(hub.device(settings.deviceId));

@@ -352,6 +352,74 @@ it("keys the render cache on the glyph too", () => {
   );
 });
 
+it("lets the user overrule each automatic choice independently", () => {
+  const d = device({ switch: "on", battery: 12 }, ["Switch", "Battery"]);
+  const auto = deviceIconState(d, "online", { attribute: "battery" });
+  expect(auto.glyph).toBe(GLYPHS.plug);
+  expect(auto.color).toBe(ACCENT.alert);
+  expect(auto.level).toBe(12);
+
+  // Each override moves one thing and leaves the other two alone.
+  const noIcon = deviceIconState(d, "online", { attribute: "battery", iconStyle: "none" });
+  expect(noIcon.glyph).toBeUndefined();
+  expect(noIcon.color).toBe(ACCENT.alert);
+  expect(noIcon.level).toBe(12);
+
+  const named = deviceIconState(d, "online", { attribute: "battery", iconStyle: "bulb" });
+  expect(named.glyph).toBe(GLYPHS.bulb);
+
+  const noGauge = deviceIconState(d, "online", { attribute: "battery", gaugeStyle: "off" });
+  expect(noGauge.level).toBeUndefined();
+  expect(noGauge.glyph).toBe(GLYPHS.plug);
+  expect(noGauge.text).toBe("12%");
+});
+
+it("silences or fixes the ring on request", () => {
+  const d = device({ switch: "on", battery: 12 }, ["Switch", "Battery"]);
+
+  // "none" has to clear `on` as well as `color`: accent() falls back to on/off,
+  // so clearing only the colour would leave the key ringed green anyway.
+  const silent = deviceIconState(d, "online", { attribute: "battery", accentStyle: "none" });
+  expect(silent.color).toBeUndefined();
+  expect(silent.on).toBeUndefined();
+  expect(ringStroke(decode(renderIcon(silent)))).toBeUndefined();
+
+  const fixed = deviceIconState(d, "online", {
+    attribute: "battery",
+    accentStyle: "custom",
+    accentColor: "#ff00ff",
+  });
+  expect(fixed.color).toBe("#ff00ff");
+  // Even over a bulb's own colour: an explicit choice beats every guess.
+  const bulb = device({ switch: "on", hue: 50, saturation: 100, level: 100 }, ["ColorControl"]);
+  expect(
+    deviceIconState(bulb, "online", { accentStyle: "custom", accentColor: "#ff00ff" }).color,
+  ).toBe("#ff00ff");
+
+  // "custom" with nothing picked yet must not blank the ring mid-edit.
+  expect(deviceIconState(d, "online", { attribute: "battery", accentStyle: "custom" }).color).toBe(
+    ACCENT.alert,
+  );
+});
+
+it("treats an empty or unrecognised override as automatic", () => {
+  const d = device({ switch: "on", battery: 12 }, ["Switch", "Battery"]);
+  const auto = deviceIconState(d, "online", { attribute: "battery" });
+  for (const opts of [
+    { iconStyle: "", accentStyle: "", gaugeStyle: "" },
+    { iconStyle: "nonsense", accentStyle: "nonsense", gaugeStyle: "nonsense" },
+  ]) {
+    expect(deviceIconState(d, "online", { attribute: "battery", ...opts })).toEqual(auto);
+  }
+});
+
+it("still overrides on a key that has no attribute, which is Device Control's case", () => {
+  const dimmer = device({ switch: "on", level: 60 }, ["Switch", "SwitchLevel"]);
+  expect(deviceIconState(dimmer, "online", { iconStyle: "none" }).glyph).toBeUndefined();
+  expect(deviceIconState(dimmer, "online", { gaugeStyle: "off" }).level).toBeUndefined();
+  expect(deviceIconState(dimmer, "online", { accentStyle: "none" }).on).toBeUndefined();
+});
+
 it("clamps negative decimals instead of throwing", () => {
   const sensor: Device = {
     id: "1", name: "D", label: "L",

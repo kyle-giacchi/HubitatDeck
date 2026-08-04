@@ -1,6 +1,6 @@
 import type { ConnectionStatus, Device } from "../hubitat/types";
 import { accentFor, ACCENT, gaugeFor, labelFor, unitFor } from "./style";
-import { glyphFor } from "./glyph";
+import { glyphByName, glyphFor } from "./glyph";
 
 const SIZE = 144;
 const CENTRE = SIZE / 2;
@@ -212,7 +212,18 @@ export function statusIconState(
 export function deviceIconState(
   device: Device | undefined,
   status: ConnectionStatus,
-  opts: { attribute?: string; decimals?: number; customIcon?: string } = {},
+  opts: {
+    attribute?: string;
+    decimals?: number;
+    customIcon?: string;
+    /** "" auto, "none", or a glyph name. */
+    iconStyle?: string;
+    /** "" auto, "none", or "custom" with accentColor. */
+    accentStyle?: string;
+    accentColor?: string;
+    /** "" auto, or "off". */
+    gaugeStyle?: string;
+  } = {},
 ): IconState {
   const customIcon = opts.customIcon;
 
@@ -223,7 +234,11 @@ export function deviceIconState(
   const state: IconState = { kind: "ok", customIcon };
   const attributes = device.attributes;
 
-  state.glyph = glyphFor(device);
+  // An unrecognised name falls back to the automatic choice rather than to a
+  // blank key: settings can be hand-edited, and a glyph we renamed later must
+  // not silently erase itself.
+  state.glyph =
+    opts.iconStyle === "none" ? undefined : (glyphByName(opts.iconStyle) ?? glyphFor(device));
 
   // An explicitly requested attribute wins: that is Device Status' whole job.
   if (opts.attribute) {
@@ -278,6 +293,19 @@ export function deviceIconState(
   // then switch or lock — without a fourth branch over there.
   if (state.color === undefined && opts.attribute) {
     state.color = accentFor(opts.attribute, attributes[opts.attribute]);
+  }
+
+  // Overrides last, so each one overrules a finished automatic answer rather
+  // than racing it. Anything unrecognised falls through as "auto".
+  if (opts.gaugeStyle === "off") state.level = undefined;
+
+  if (opts.accentStyle === "none") {
+    // `on` too, not just the colour: accent() falls back to on/off, so clearing
+    // one and not the other leaves the ring exactly where it was.
+    state.color = undefined;
+    state.on = undefined;
+  } else if (opts.accentStyle === "custom" && opts.accentColor) {
+    state.color = opts.accentColor;
   }
 
   return state;

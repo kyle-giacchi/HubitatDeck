@@ -15,6 +15,10 @@ export type DeviceStatusSettings = {
   attribute?: string;
   decimals?: number;
   customIcon?: string;
+  iconStyle?: string;
+  accentStyle?: string;
+  accentColor?: string;
+  gaugeStyle?: string;
 };
 
 export function attributesFor(device: Device): string[] {
@@ -92,6 +96,10 @@ export class DeviceStatus extends RenderedAction<DeviceStatusSettings> {
       attribute: settings.attribute,
       decimals: Number(settings.decimals) || 0,
       customIcon: settings.customIcon,
+      iconStyle: settings.iconStyle,
+      accentStyle: settings.accentStyle,
+      accentColor: settings.accentColor,
+      gaugeStyle: settings.gaugeStyle,
     };
     const draw = (device: Device | undefined, status = hub.status) =>
       setImage(renderIcon(deviceIconState(device, status, options)));
