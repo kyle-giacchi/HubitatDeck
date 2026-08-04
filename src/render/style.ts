@@ -85,6 +85,25 @@ export const ATTRIBUTE_STYLES: Record<string, AttributeStyle> = {
             ? undefined
             : ACCENT.on,
   },
+  // Three states, not two, and the glyph can only carry the shape — the ring is
+  // what makes heating red and cooling blue. Idle rings nothing: a thermostat
+  // spends most of its life there and it is not a state worth a colour.
+  thermostatOperatingState: {
+    labels: {
+      idle: "Idle",
+      heating: "Heating",
+      cooling: "Cooling",
+      "pending heat": "Heating",
+      "pending cool": "Cooling",
+      "fan only": "Fan",
+    },
+    accent: (v) =>
+      String(v).endsWith("heat") || v === "heating"
+        ? ACCENT.off
+        : String(v).endsWith("cool") || v === "cooling"
+          ? ACCENT.info
+          : undefined,
+  },
   motion: {
     labels: { active: "Motion", inactive: "Clear" },
     // Resting is the normal case and by far the common one: a deck-wide wall of

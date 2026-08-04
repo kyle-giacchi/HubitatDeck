@@ -121,7 +121,7 @@ it("reads a shade from position and windowShade, not from switch or level", () =
 
   // Position is the reading; the state word only rings.
   const part = shade({ windowShade: "partially open", position: 60 });
-  expect(part).toMatchObject({ text: "60%", level: 60, on: true, glyph: GLYPHS.shade });
+  expect(part).toMatchObject({ text: "60%", level: 60, on: true, glyph: GLYPHS.shadeMid });
 
   // Closed reads like a switch that is off, mid-travel like something in flux.
   expect(shade({ windowShade: "closed", position: 0 }).on).toBe(false);
@@ -300,7 +300,7 @@ it("gives a sensor a glyph, a label, a ring, and an arc from its own attribute",
   const open = deviceIconState(door, "online", { attribute: "contact", textStyle: "on" });
   expect(open.text).toBe("Open");
   expect(open.color).toBe(ACCENT.warn);
-  expect(open.glyph).toBe(GLYPHS.contact);
+  expect(open.glyph).toBe(GLYPHS.contactOpen);
   // Nothing bounded to draw an arc from.
   expect(open.level).toBeUndefined();
 
@@ -380,7 +380,7 @@ it("keys the render cache on the glyph too", () => {
 it("lets the user overrule each automatic choice independently", () => {
   const d = device({ switch: "on", battery: 12 }, ["Switch", "Battery"]);
   const auto = deviceIconState(d, "online", { attribute: "battery" });
-  expect(auto.glyph).toBe(GLYPHS.plug);
+  expect(auto.glyph).toBe(GLYPHS.plugOn);
   expect(auto.color).toBe(ACCENT.alert);
   expect(auto.level).toBe(12);
 
@@ -395,7 +395,7 @@ it("lets the user overrule each automatic choice independently", () => {
 
   const noGauge = deviceIconState(d, "online", { attribute: "battery", gaugeStyle: "off" });
   expect(noGauge.level).toBeUndefined();
-  expect(noGauge.glyph).toBe(GLYPHS.plug);
+  expect(noGauge.glyph).toBe(GLYPHS.plugOn);
   expect(noGauge.text).toBe("12%");
 });
 

@@ -8,9 +8,23 @@ import type { Device } from "../hubitat/types";
  */
 export const GLYPHS = {
   bulb: "M12 3a6 6 0 0 1 3 11.2V17H9v-2.8A6 6 0 0 1 12 3zM9 19h6v2H9z",
-  plug: "M9 2v6H7v3a5 5 0 0 0 4 4.9V22h2v-6.1A5 5 0 0 0 17 11V8h-2V2h-2v6h-2V2z",
+  /** Rays are the "energized" mark, shared with `plugOn`. A hollowed-out bulb
+   *  would have said the same thing, but reversing an arc's sweep to punch the
+   *  hole is the one construction here that silently draws a solid brick. */
+  bulbOn:
+    "M12 3a6 6 0 0 1 3 11.2V17H9v-2.8A6 6 0 0 1 12 3zM9 19h6v2H9zM1.2 11.2h3v1.6h-3zM19.8 11.2h3v1.6h-3zM2.4 4.2L4.2 2.4 6.2 4.4 4.4 6.2zM19.8 2.4L21.6 4.2 19.6 6.2 17.8 4.4z",
+  /** A plug hanging below its socket. The gap is the whole message: `plugOn` is
+   *  the same shape slid up until the prongs disappear into the bar. */
+  plug: "M2 2h20v3.4H2zM9 7.6h1.8v3H9zM13.2 7.6H15v3h-1.8zM6.6 10.4h10.8v5.2a2 2 0 0 1-2 2H8.6a2 2 0 0 1-2-2zM11.1 17.6h1.8v4.4h-1.8z",
+  plugOn:
+    "M2 2h20v3.4H2zM9 5.4h1.8v3H9zM13.2 5.4H15v3h-1.8zM6.6 8.2h10.8v5.2a2 2 0 0 1-2 2H8.6a2 2 0 0 1-2-2zM11.1 15.4h1.8v4.4h-1.8zM1.2 10h3.4v1.6H1.2zM19.4 10h3.4v1.6h-3.4z",
   lock: "M6 10h12v11H6zM9 10V7a3 3 0 0 1 6 0v3h-2V7a1 1 0 0 0-2 0v3z",
-  contact: "M6 3h12v18H6zm9 8a1 1 0 1 0 0 2 1 1 0 0 0 0-2z",
+  /** The same body, shackle swung off to the left and standing open. */
+  lockOpen: "M6 10h12v11H6zM6 10V7a3 3 0 0 1 6 0v1.5h-2V7a1 1 0 0 0-2 0v3z",
+  contact: "M4 3h16v18H4zM16 11a1 1 0 1 0 0 2 1 1 0 0 0 0-2z",
+  /** Frame as a hole, then the door as a panel swung into it — the panel winds
+   *  with the frame's outer edge, so it fills the hole back in where it sits. */
+  contactOpen: "M4 3h16v18H4zM6 5v14h12V5zM6 5l8 2.4v9.2L6 19z",
   // A person standing still — the resting state of a motion sensor. The obvious
   // "dot with arcs fanning out above it" is the wifi icon, not a motion icon,
   // and reads as wifi on a key.
@@ -22,20 +36,42 @@ export const GLYPHS = {
   motionActive:
     "M14.6 1.1a2.3 2.3 0 1 1 0 4.6 2.3 2.3 0 0 1 0-4.6zM12.4 5.2L15.4 6.2 13.5 13.4 10.9 12.7zM13.91 7.89L14.89 6.51 17.69 8.51 16.71 9.89zM17.94 9.62L16.46 8.78 18.06 5.98 19.54 6.82zM12.09 6.72L13.11 8.08 9.91 10.48 8.89 9.12zM8.59 10.07L10.21 9.53 11.41 13.13 9.79 13.67zM12.24 13.49L13.36 11.71 17.16 14.11 16.04 15.89zM15.65 15.3L17.55 14.7 18.95 19.1 17.05 19.7zM16.8 19.4h3.4v1.9h-3.4zM10.99 12.13L12.61 13.47 9.81 16.87 8.19 15.53zM8.21 15.67L9.79 16.73 7.39 20.33 5.81 19.27zM4.6 19.5h3.2v1.9H4.6z",
   water: "M12 3s6 6.5 6 10.5A6 6 0 0 1 6 13.5C6 9.5 12 3 12 3z",
+  /** The same drop, now with something under it. */
+  waterWet:
+    "M12 3s6 6.5 6 10.5A6 6 0 0 1 6 13.5C6 9.5 12 3 12 3zM3.5 20h17v1.4h-17zM7 22.2h10v1.4H7z",
   // Hollow house: the walls clockwise, the interior counter-clockwise so the
   // winding subtracts it. Empty is the away state — nobody home.
   presence: "M12 2.5L21 10.5V21H3V10.5zM12 5.6L5.2 11.6V18.8H18.8V11.6z",
   /** The same house with someone inside it. */
   presenceHome:
     "M12 2.5L21 10.5V21H3V10.5zM12 5.6L5.2 11.6V18.8H18.8V11.6zM12 7.7a1.9 1.9 0 1 1 0 3.8 1.9 1.9 0 0 1 0-3.8zM12 12.1c2.5 0 4.2 1.7 4.2 4.1V18H7.8v-1.8c0-2.4 1.7-4.1 4.2-4.1z",
+  /** Idle: mercury half up the stem. The second subpath winds against the body,
+   *  so it is a hole — its height is the reading, and the two active forms move
+   *  it. Colour comes from the ring, so heat and cool need an arrow to differ. */
   thermostat: "M14 14.8V5a2 2 0 1 0-4 0v9.8a4 4 0 1 0 4 0zM11 5a1 1 0 0 1 2 0v6h-2z",
+  /** Stem full, arrow up. */
+  thermostatHeat:
+    "M14 14.8V5a2 2 0 1 0-4 0v9.8a4 4 0 1 0 4 0zM20.4 4.4L22.4 7.6H21.2V12H19.6V7.6H18.4z",
+  /** Stem down to the bulb, arrow down. */
+  thermostatCool:
+    "M14 14.8V5a2 2 0 1 0-4 0v9.8a4 4 0 1 0 4 0zM11 5a1 1 0 0 1 2 0v8h-2zM20.4 12L18.4 8.8H19.6V4.4H21.2V8.8H22.4z",
   fan: "M12 10.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zM12 3c3 0 4 2 4 3.5S14 9 12 10.5C12 7 11 3 12 3zM21 12c0 3-2 4-3.5 4S15 14 13.5 12.5C17 12.5 21 11 21 12zM12 21c-3 0-4-2-4-3.5S10 15 12 13.5C12 17 13 21 12 21zM3 12c0-3 2-4 3.5-4S9 10 10.5 11.5C7 11.5 3 13 3 12z",
-  /** Slats and a tilt cord — a venetian blind. */
-  blind: "M3 3h18v2H3zM4 6h16v3H4zM4 10h16v3H4zM4 14h16v3H4zM11 18h2v3h-2z",
+  /** The same blades with two motion ticks outside them. */
+  fanOn: "M12 10.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zM12 3c3 0 4 2 4 3.5S14 9 12 10.5C12 7 11 3 12 3zM21 12c0 3-2 4-3.5 4S15 14 13.5 12.5C17 12.5 21 11 21 12zM12 21c-3 0-4-2-4-3.5S10 15 12 13.5C12 17 13 21 12 21zM3 12c0-3 2-4 3.5-4S9 10 10.5 11.5C7 11.5 3 13 3 12zM20.4 4.6a11 11 0 0 1 2.4 5.2l-1.6.3a9.4 9.4 0 0 0-2-4.4zM3.6 19.4a11 11 0 0 1-2.4-5.2l1.6-.3a9.4 9.4 0 0 0 2 4.4z",
+  /** Slats and a tilt cord — a venetian blind. Open is the stack gathered up
+   *  under the headrail; the two closed forms spread it down the window. */
+  blind: "M3 3h18v2H3zM4 5.6h16v1.2H4zM4 7.2h16v1.2H4zM4 8.8h16v1.2H4zM11 11h2v3h-2z",
+  blindMid: "M3 3h18v2H3zM4 6h16v1.6H4zM4 8.8h16v1.6H4zM4 11.6h16v1.6H4zM11 14.4h2v3h-2z",
+  blindClosed: "M3 3h18v2H3zM4 6h16v3H4zM4 10h16v3H4zM4 14h16v3H4zM11 18h2v3h-2z",
   /** A framed window with the fabric drawn part-way down, and its pull. The
    *  slat stack alone reads as a list icon; the frame is what makes it a
-   *  window. */
-  shade: "M3 3h18v18H3zM5 5v14h14V5zM5 5h14v8H5zM11.5 13h1v3.5h-1zM10.8 16h2.4v1.6h-2.4z",
+   *  window. The frame's interior is a hole; the fabric winds with the frame,
+   *  so it fills back in exactly as far as it hangs. */
+  shade: "M3 3h18v18H3zM5 5v14h14V5zM5 5h14v3H5zM11.5 8h1v3h-1zM10.8 10.5h2.4v1.6h-2.4z",
+  shadeMid: "M3 3h18v18H3zM5 5v14h14V5zM5 5h14v8H5zM11.5 13h1v3.5h-1zM10.8 16h2.4v1.6h-2.4z",
+  /** Not the full 14: the last strip of window is what keeps it a window and
+   *  not a slab, and it is where the pull has to sit. */
+  shadeClosed: "M3 3h18v18H3zM5 5v14h14V5zM5 5h14v12H5zM10.8 17h2.4v1.6h-2.4z",
   // Shell, then the window as a reversed (hole) subpath, then the charge bar
   // inside it. Drawing the window in the same direction as the shell made it
   // a solid brick: same winding unions, it does not subtract.
@@ -77,15 +113,40 @@ const BY_CAPABILITY: Array<[string, GlyphName]> = [
 ];
 
 /**
- * Glyphs with a second, active form: `[attribute, active value, glyph]`.
+ * Glyphs that change with their device's state: `[attribute, value → glyph]`.
  *
  * Keyed by the resting glyph the capability table already chose, so the swap
  * can only ever happen for a device that earned that glyph — a thermostat that
- * happens to report `presence` does not turn into a house.
+ * happens to report `presence` does not turn into a house. A value that is not
+ * in the map — including a missing attribute — leaves the resting glyph, which
+ * is why every base here is the state a device is in most of the time.
+ *
+ * A map rather than a single value because a shade has three states, not two.
  */
-const WHEN_ACTIVE: Partial<Record<GlyphName, [string, string, GlyphName]>> = {
-  motion: ["motion", "active", "motionActive"],
-  presence: ["presence", "present", "presenceHome"],
+const VARIANTS: Partial<Record<GlyphName, [string, Partial<Record<string, GlyphName>>]>> = {
+  bulb: ["switch", { on: "bulbOn" }],
+  plug: ["switch", { on: "plugOn" }],
+  lock: ["lock", { unlocked: "lockOpen" }],
+  contact: ["contact", { open: "contactOpen" }],
+  water: ["water", { wet: "waterWet" }],
+  motion: ["motion", { active: "motionActive" }],
+  presence: ["presence", { present: "presenceHome" }],
+  // ponytail: `switch`, not `speed` — a fan controller that exposes speed alone
+  // keeps the still blades. Add a second attribute here if one turns up.
+  fan: ["switch", { on: "fanOn" }],
+  thermostat: [
+    "thermostatOperatingState",
+    {
+      heating: "thermostatHeat",
+      "pending heat": "thermostatHeat",
+      cooling: "thermostatCool",
+      "pending cool": "thermostatCool",
+    },
+  ],
+  // `windowShade`, not `windowBlind`, for both: a blind driver reports the
+  // shade vocabulary too, and this way the two entries cannot drift apart.
+  shade: ["windowShade", { "partially open": "shadeMid", closed: "shadeClosed" }],
+  blind: ["windowShade", { "partially open": "blindMid", closed: "blindClosed" }],
 };
 
 /** Never `undefined`: a key with no recognised capability still gets a mark,
@@ -93,9 +154,9 @@ const WHEN_ACTIVE: Partial<Record<GlyphName, [string, string, GlyphName]>> = {
 export function glyphFor(device: Device): string {
   for (const [capability, name] of BY_CAPABILITY) {
     if (!device.capabilities.includes(capability)) continue;
-    const active = WHEN_ACTIVE[name];
-    if (active && device.attributes[active[0]] === active[1]) return GLYPHS[active[2]];
-    return GLYPHS[name];
+    const variant = VARIANTS[name];
+    const chosen = variant && variant[1][String(device.attributes[variant[0]])];
+    return GLYPHS[chosen ?? name];
   }
   return GLYPHS.sensor;
 }
