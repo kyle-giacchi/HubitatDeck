@@ -1,7 +1,7 @@
 import { HubitatAuthError, HubitatClient, isCloudUrl, type Mode } from "./client";
 import { backoffDelay, EventSocket } from "./events";
 import { DeviceStore } from "./store";
-import type { ConnectionStatus, Device, DeviceId, GlobalSettings } from "./types";
+import type { ConnectionStatus, Device, DeviceDetails, DeviceId, GlobalSettings } from "./types";
 
 export const CLOUD_POLL_MS = 30_000;
 
@@ -37,6 +37,11 @@ export class Hub {
   #credentials: string | undefined;
   #modes: { at: number; value: Mode[] } | undefined;
   readonly #store = new DeviceStore();
+  /** Per-device command/enum metadata. `null` records a failed fetch: this is
+   *  read on every property-inspector settings change, and the panel writes
+   *  settings as the user types, so an uncached failure means two requests per
+   *  keystroke to a hub that has already refused. Cleared by refresh()/dispose(). */
+  readonly #details = new Map<DeviceId, DeviceDetails | null>();
   readonly #statusListeners = new Set<(status: ConnectionStatus) => void>();
 
   get status(): ConnectionStatus {
@@ -150,6 +155,7 @@ export class Hub {
    *  this is what the property inspector's refresh button calls. */
   async refresh(): Promise<void> {
     this.#modes = undefined;
+    this.#details.clear();
     await this.#refresh(this.#generation);
   }
 
@@ -159,6 +165,25 @@ export class Hub {
 
   devices(): Device[] {
     return this.#store.all();
+  }
+
+  cachedDeviceDetails(id: DeviceId): DeviceDetails | undefined {
+    return this.#details.get(id) ?? undefined;
+  }
+
+  /** Never rejects. `undefined` means "no answer available" — the caller falls
+   *  back to what the bulk device list already told it. */
+  async deviceDetails(id: DeviceId): Promise<DeviceDetails | undefined> {
+    const cached = this.#details.get(id);
+    if (cached !== undefined) return cached ?? undefined;
+    if (!this.#client) return undefined;
+
+    const generation = this.#generation;
+    const value = await this.#client.deviceDetails(id).catch(() => null);
+    // A dispose()/configure() while the fetch was in flight means this answer
+    // belongs to a hub that is no longer ours; return it, but do not cache it.
+    if (generation === this.#generation) this.#details.set(id, value);
+    return value ?? undefined;
   }
 
   subscribe(
@@ -251,6 +276,7 @@ export class Hub {
     this.#client = undefined;
     this.#credentials = undefined;
     this.#modes = undefined;
+    this.#details.clear();
   }
 
   #clearPoll(): void {

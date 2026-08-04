@@ -482,3 +482,58 @@ it("refresh() drops the cached mode list so a new mode appears", async () => {
   await hub.modes();
   expect(fake.requests.filter((r) => r.startsWith("/apps/api/1/modes")).length).toBe(before + 1);
 });
+
+it("caches device details and does not re-fetch them", async () => {
+  fake = await startFakeHub();
+  hub = new Hub();
+  await hub.configure({ apiUrl: fake.apiUrl, accessToken: fake.token });
+
+  const first = await hub.deviceDetails("4");
+  expect(first?.enums).toEqual({ thermostatMode: ["heat", "cool", "auto", "off"] });
+
+  const before = fake.requests.length;
+  const second = await hub.deviceDetails("4");
+  expect(second).toBe(first);
+  expect(fake.requests.length).toBe(before);
+});
+
+it("exposes cached details synchronously, and nothing before the fetch", async () => {
+  fake = await startFakeHub();
+  hub = new Hub();
+  await hub.configure({ apiUrl: fake.apiUrl, accessToken: fake.token });
+
+  expect(hub.cachedDeviceDetails("4")).toBeUndefined();
+  await hub.deviceDetails("4");
+  expect(hub.cachedDeviceDetails("4")?.enums.thermostatMode).toEqual([
+    "heat",
+    "cool",
+    "auto",
+    "off",
+  ]);
+});
+
+it("caches a failure instead of re-asking a hub that is down", async () => {
+  fake = await startFakeHub();
+  hub = new Hub();
+  await hub.configure({ apiUrl: fake.apiUrl, accessToken: fake.token });
+
+  fake.setErrorStatus(500);
+  expect(await hub.deviceDetails("1")).toBeUndefined();
+
+  const before = fake.requests.length;
+  expect(await hub.deviceDetails("1")).toBeUndefined();
+  expect(fake.requests.length).toBe(before);
+});
+
+it("re-fetches device details after refresh()", async () => {
+  fake = await startFakeHub();
+  hub = new Hub();
+  await hub.configure({ apiUrl: fake.apiUrl, accessToken: fake.token });
+  await hub.deviceDetails("4");
+
+  await hub.refresh();
+
+  const before = fake.requests.length;
+  await hub.deviceDetails("4");
+  expect(fake.requests.length).toBeGreaterThan(before);
+});
