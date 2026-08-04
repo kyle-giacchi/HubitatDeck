@@ -12,20 +12,17 @@ const ARC_CIRCUMFERENCE = 2 * Math.PI * ARC_RADIUS;
 const COLORS = {
   on: ACCENT.on,
   off: ACCENT.off,
-  /** The "ok" key face. State lives in the ring, not the fill: a deck-wide wall
-   *  of saturated green is unreadable, and a solid fill fights a custom icon and
-   *  swallows white text once a dim bulb's own colour goes near-black. */
+  /** The working key face. State lives in the ring and the glyph, not the fill:
+   *  a deck-wide wall of saturated green is unreadable, and a solid fill fights
+   *  a custom icon. */
   face: "#1c1c1c",
   idle: "#3a3a3a",
-  /** Failure faces stay dark and only just apart: the red ring `accent()` draws
-   *  is what says "broken", the badge says which, and the face only has to keep
-   *  two failures from being byte-identical. */
-  offline: "#242424",
-  unauthorized: "#2a2222",
-  missing: "#2a2822",
+  /** A fault floods the whole face instead of ringing it. This is the one place
+   *  a key abandons the dark-face language, and that is the point — a hub you
+   *  cannot reach should be visible across the room, not something you find by
+   *  reading rings. The badge says which fault; the colour says only "broken". */
   error: ACCENT.error,
   text: "#ffffff",
-  dim: "#8a8a8a",
 } as const;
 
 export type IconState = {
@@ -56,10 +53,15 @@ function escapeXml(value: string): string {
     .replace(/'/g, "&apos;");
 }
 
-/** Hubitat reports hue and saturation on a 0-100 scale, not 0-360 / 0-1. */
+/** Hubitat reports hue and saturation on a 0-100 scale, not 0-360 / 0-1.
+ *
+ *  Lightness floors at 22% rather than running to 0: this colour now fills the
+ *  glyph as well as the ring, and a bulb dimmed to 2% used to compute to
+ *  near-black — an invisible icon on a dark face, i.e. a blank key. A dim bulb
+ *  still reads as dim across 22-57%, it just cannot vanish. */
 export function hsvToCss(hue: number, saturation: number, level: number): string {
   const degrees = Math.round((hue / 100) * 360);
-  const lightness = Math.round((level / 100) * 50);
+  const lightness = Math.round(22 + (level / 100) * 35);
   return `hsl(${degrees}, ${Math.round(saturation)}%, ${lightness}%)`;
 }
 
@@ -78,12 +80,11 @@ function background(state: IconState): string {
     case "ok":
       return COLORS.face;
     case "offline":
-      return COLORS.offline;
     case "unauthorized":
-      return COLORS.unauthorized;
     case "missing":
-      return COLORS.missing;
+      return COLORS.error;
     default:
+      // "unconfigured" — nothing is broken, the key is just new.
       return COLORS.idle;
   }
 }
@@ -93,11 +94,7 @@ function background(state: IconState): string {
  *  means draw no ring: a read-only sensor has neither switch nor lock, so it
  *  has nothing to signal, and a grey ring on a dark face is just noise. */
 function accent(state: IconState): string | undefined {
-  // Red is reserved for this: the hub is unreachable or refusing us, or the
-  // device is gone. Not "unconfigured" — nothing is broken, it is just new.
-  if (state.kind === "offline" || state.kind === "unauthorized" || state.kind === "missing") {
-    return COLORS.error;
-  }
+  // A fault has already flooded the face; a red ring on a red key is nothing.
   if (state.kind !== "ok") return undefined;
   if (state.color) return escapeXml(state.color);
   if (state.on === undefined) return undefined;
@@ -167,7 +164,11 @@ function draw(state: IconState): string {
         ? `<image x="${box.xy}" y="${y}" width="${box.size}" height="${box.size}" preserveAspectRatio="xMidYMid meet" href="${escapeXml(state.customIcon)}"/>`
         : // Path data only ever comes from our own table (glyphByName rejects
           // anything else), so this is the one drawn value that is not escaped.
-          `<g transform="translate(${box.xy} ${y}) scale(${box.size / 24})" fill="${COLORS.text}"><path d="${state.glyph}"/></g>`,
+          // The glyph carries the state colour too, not just the ring: the icon
+          // is what the eye lands on first, and a green bulb reads as on before
+          // you have registered there is a border at all. White when the device
+          // has no state to report (a sensor) or the face is already a fault.
+          `<g transform="translate(${box.xy} ${y}) scale(${box.size / 24})" fill="${ring ?? COLORS.text}"><path d="${state.glyph}"/></g>`,
     );
   }
 
@@ -202,7 +203,8 @@ function draw(state: IconState): string {
 
   if (state.kind === "offline") {
     parts.push(
-      `<line x1="24" y1="24" x2="120" y2="120" stroke="${COLORS.dim}" stroke-width="6" stroke-linecap="round"/>`,
+      // White, not grey: the face underneath is now red, not near-black.
+      `<line x1="24" y1="24" x2="120" y2="120" stroke="${COLORS.text}" stroke-width="6" stroke-linecap="round"/>`,
     );
   }
 

@@ -14,8 +14,10 @@ export const ACCENT = {
   /** On / active. The only green. */
   on: "#3ddc84",
   /** Off / inactive. Grey, not red: a light the user turned off is not a fault,
-   *  and a deck of red keys trains you to ignore the one that means something. */
-  off: "#6e6e6e",
+   *  and a deck of red keys trains you to ignore the one that means something.
+   *  Light enough to stay legible as a glyph fill on the dark face, not only as
+   *  a ring — an off key should read as dim, not as empty. */
+  off: "#8a8a8a",
   /** Worth noticing, not worth alarm: a door left open, motion just now. */
   warn: "#d6a145",
   /** Something is wrong: device missing, hub offline or refusing us, a battery

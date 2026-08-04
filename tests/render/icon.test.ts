@@ -63,10 +63,12 @@ it("returns the identical string for an unchanged state", () => {
 
 it("converts hubitat 0-100 hue and saturation to css", () => {
   // Hubitat hue 0-100 maps onto 0-360 degrees.
-  expect(hsvToCss(0, 100, 100)).toBe("hsl(0, 100%, 50%)");
-  expect(hsvToCss(50, 100, 100)).toBe("hsl(180, 100%, 50%)");
-  // Level scales lightness so a dim bulb reads as dim.
-  expect(hsvToCss(0, 100, 40)).toBe("hsl(0, 100%, 20%)");
+  expect(hsvToCss(0, 100, 100)).toBe("hsl(0, 100%, 57%)");
+  expect(hsvToCss(50, 100, 100)).toBe("hsl(180, 100%, 57%)");
+  // Level scales lightness so a dim bulb reads as dim, but floors at 22%: this
+  // colour fills the glyph, and near-black on a dark face is a blank key.
+  expect(hsvToCss(0, 100, 40)).toBe("hsl(0, 100%, 36%)");
+  expect(hsvToCss(0, 100, 0)).toBe("hsl(0, 100%, 22%)");
 });
 
 it("maps colour temperature to warm and cool", () => {
@@ -108,7 +110,7 @@ it("derives switch, level, colour, and lock state", () => {
     device({ switch: "on", level: 100, hue: 50, saturation: 100 }, ["ColorControl"]),
     "online",
   );
-  expect(bulb.color).toBe("hsl(180, 100%, 50%)");
+  expect(bulb.color).toBe("hsl(180, 100%, 57%)");
 
   const lock = deviceIconState(device({ lock: "locked" }, ["Lock"]), "online");
   expect(lock.on).toBe(false);
@@ -223,11 +225,20 @@ it("renders each error state visually distinct from ok and from each other", () 
       const [nameA, svgA] = entries[i];
       const [nameB, svgB] = entries[j];
       expect(svgA, `${nameA} vs ${nameB} full markup`).not.toBe(svgB);
-      // Distinct markup isn't enough on a physical key: the background swatch
-      // itself must differ, or two states read as identical at a glance.
-      expect(backgroundFill(svgA), `${nameA} vs ${nameB} background fill`).not.toBe(backgroundFill(svgB));
     }
   }
+
+  // The three faults deliberately share one red face — that is the signal, and
+  // splitting it into three near-identical reds would say nothing. What must
+  // hold is that the face separates "broken" from "working" at a glance, and
+  // that the badge or slash is what tells the three faults apart.
+  for (const fault of [unauthorized, offline, missing]) {
+    expect(backgroundFill(fault)).toBe(ACCENT.error);
+  }
+  for (const fine of [ok, unconfigured]) {
+    expect(backgroundFill(fine)).not.toBe(ACCENT.error);
+  }
+  expect(backgroundFill(ok)).not.toBe(backgroundFill(unconfigured));
 
   // Each error state also carries a distinguishing marker (badge text or offline slash).
   expect(unconfigured).toContain("SETUP");
@@ -238,8 +249,8 @@ it("renders each error state visually distinct from ok and from each other", () 
 });
 
 it("hsvToCss and kelvinToCss hold at their boundaries", () => {
-  expect(hsvToCss(100, 0, 0)).toBe("hsl(360, 0%, 0%)");
-  expect(hsvToCss(100, 100, 100)).toBe("hsl(360, 100%, 50%)");
+  expect(hsvToCss(100, 0, 0)).toBe("hsl(360, 0%, 22%)");
+  expect(hsvToCss(100, 100, 100)).toBe("hsl(360, 100%, 57%)");
   // Kelvin is clamped to the range real bulbs support.
   expect(kelvinToCss(1000)).toBe(kelvinToCss(2000));
   expect(kelvinToCss(9000)).toBe(kelvinToCss(6500));
@@ -283,6 +294,36 @@ it("signals device state with the ring and leaves a sensor's unringed", () => {
   );
 });
 
+function glyphFill(svg: string): string {
+  const match = svg.match(/<g transform="translate[^"]*" fill="([^"]*)"/);
+  if (!match) throw new Error("no glyph group found");
+  return match[1];
+}
+
+it("fills the glyph with the same colour as the ring, and white when there is none", () => {
+  const glyph = GLYPHS.bulb;
+  // The icon is what the eye lands on first; it must not disagree with the ring.
+  expect(glyphFill(decode(renderIcon({ kind: "ok", on: true, glyph })))).toBe(ACCENT.on);
+  expect(glyphFill(decode(renderIcon({ kind: "ok", on: false, glyph })))).toBe(ACCENT.off);
+  expect(glyphFill(decode(renderIcon({ kind: "ok", on: true, color: ACCENT.warn, glyph })))).toBe(ACCENT.warn);
+
+  // A sensor has no state to colour, and a fault has already flooded the face —
+  // a red glyph on a red key is invisible. Both fall back to white.
+  expect(glyphFill(decode(renderIcon({ kind: "ok", text: "71°", glyph })))).toBe("#ffffff");
+  for (const kind of ["offline", "unauthorized", "missing"] as const) {
+    expect(glyphFill(decode(renderIcon({ kind, glyph }))), kind).toBe("#ffffff");
+  }
+});
+
+it("never renders a glyph too dark to see against the face", () => {
+  // The bulb colour now fills the glyph, so the old near-black at low dim levels
+  // would have been a blank key rather than merely a dark ring.
+  for (const level of [0, 1, 5, 20, 100]) {
+    const lightness = Number(hsvToCss(50, 100, level).match(/(\d+)%\)$/)![1]);
+    expect(lightness, `level ${level}`).toBeGreaterThanOrEqual(22);
+  }
+});
+
 it("bounds the render cache and still returns the same string on a hit", () => {
   // Sensor text is free-form, so the key space is open-ended: a plugin left
   // running for weeks must not accumulate an entry per distinct reading.
@@ -318,7 +359,7 @@ it("ranks a bulb's own colour above an attribute accent, and both above on/off",
     "ColorControl",
     "Battery",
   ]);
-  expect(deviceIconState(bulb, "online", { attribute: "battery" }).color).toBe("hsl(180, 100%, 50%)");
+  expect(deviceIconState(bulb, "online", { attribute: "battery" }).color).toBe("hsl(180, 100%, 57%)");
 
   // No bulb colour, so the attribute wins over the switch's plain green.
   const plug = device({ switch: "on", battery: 5 }, ["Switch", "Battery"]);
