@@ -53,6 +53,11 @@ export class DeviceStore {
     return this.#listeners.get(id)?.size ?? 0;
   }
 
+  /** True if the device's entry still exists in the listener map at all (leak-detection hook). */
+  hasSubscribers(id: DeviceId): boolean {
+    return this.#listeners.has(id);
+  }
+
   #notify(id: DeviceId): void {
     const device = this.#devices.get(id);
     for (const listener of this.#listeners.get(id) ?? []) {

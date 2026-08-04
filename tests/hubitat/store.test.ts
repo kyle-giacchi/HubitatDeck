@@ -71,6 +71,7 @@ it("unsubscribes cleanly and leaves no empty listener sets", () => {
 
   expect(listener).not.toHaveBeenCalled();
   expect(store.listenerCount("1")).toBe(0);
+  expect(store.hasSubscribers("1")).toBe(false);
 });
 
 it("unsubscribing twice or for an unknown device does not throw", () => {
@@ -107,4 +108,20 @@ it("a throwing listener does not block other subscribers of the same device", ()
   expect(bad).toHaveBeenCalledTimes(1);
   expect(good).toHaveBeenCalledTimes(1);
   errorLog.mockRestore();
+});
+
+it("a listener that unsubscribes itself during notification does not stop later listeners", () => {
+  const store = new DeviceStore();
+  store.replaceAll([device("1", { switch: "off" })]);
+
+  let unsubscribeFirst: () => void;
+  const first = vi.fn(() => unsubscribeFirst());
+  const second = vi.fn();
+  unsubscribeFirst = store.subscribe("1", first);
+  store.subscribe("1", second);
+
+  store.applyEvent({ source: "DEVICE", name: "switch", value: "on", deviceId: "1" });
+
+  expect(first).toHaveBeenCalledTimes(1);
+  expect(second).toHaveBeenCalledTimes(1);
 });
