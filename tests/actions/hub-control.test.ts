@@ -163,6 +163,30 @@ it("CRITICAL regression: a value left over from switching target away from Mode 
   expect(action.showOk).not.toHaveBeenCalled();
 });
 
+it("lets a scene value through while the device store is still loading (status \"connecting\"), leaving the hub as the authority", async () => {
+  // Right after configure() returns, status is synchronously "connecting"
+  // and the device store is still empty (populated only once the first
+  // refresh() resolves). A scene guard that rejected every id in that
+  // window would break a correctly-configured key purely on timing — worse
+  // than the pre-guard behaviour, which sent it straight through.
+  fake = await startFakeHub();
+  fake.setDevices([SCENE_DEVICE]);
+  const configuring = hub.configure({ apiUrl: fake.apiUrl, accessToken: fake.token });
+  expect(hub.status).toBe("connecting");
+
+  const control = new HubControl();
+  const action = fakeAction("ctx-connecting-scene");
+  const settings = { target: "scene" as const, value: "9" };
+
+  await control.onKeyUp({ action, payload: { settings } } as never);
+
+  expect(fake.requests.some((r) => r.includes("/devices/9/on"))).toBe(true);
+  expect(action.showAlert).not.toHaveBeenCalled();
+
+  await configuring;
+  await vi.waitFor(() => expect(hub.status).toBe("online"));
+});
+
 it("alerts when the hub rejects the access token (unauthorized)", async () => {
   fake = await startFakeHub({ token: "real-token" });
   await hub.configure({ apiUrl: fake.apiUrl, accessToken: "wrong-token" });
@@ -176,6 +200,61 @@ it("alerts when the hub rejects the access token (unauthorized)", async () => {
 
   expect(action.showAlert).toHaveBeenCalledTimes(1);
   expect(action.showOk).not.toHaveBeenCalled();
+});
+
+// --- Icon: a stale hsm/scene value must not render as fully configured
+// ("ok", green) — pressing it is the only way to find out today for mode,
+// but hsm/scene can be caught for free since both checks are synchronous.
+
+function decode(dataUri: string): string {
+  expect(dataUri.startsWith("data:image/svg+xml;base64,")).toBe(true);
+  return Buffer.from(dataUri.split(",")[1], "base64").toString("utf8");
+}
+
+it("renders the missing badge for an hsm value that isn't one of HSM_STATES", async () => {
+  fake = await startFakeHub();
+  await hub.configure({ apiUrl: fake.apiUrl, accessToken: fake.token });
+  await vi.waitFor(() => expect(hub.status).toBe("online"));
+
+  const control = new HubControl();
+  const action = fakeAction("ctx-icon-hsm");
+  control.onWillAppear({
+    action,
+    payload: { settings: { target: "hsm", value: "not-a-real-state" } },
+  } as never);
+
+  const svg = decode(action.setImage.mock.calls.at(-1)?.[0] as string);
+  expect(svg).toContain(">?<");
+});
+
+it("renders the missing badge for a scene value that isn't a real scene device, once the store has loaded", async () => {
+  fake = await startFakeHub(); // SAMPLE_DEVICES id "2" is a lock, not a scene
+  await hub.configure({ apiUrl: fake.apiUrl, accessToken: fake.token });
+  await vi.waitFor(() => expect(hub.status).toBe("online"));
+
+  const control = new HubControl();
+  const action = fakeAction("ctx-icon-scene");
+  control.onWillAppear({ action, payload: { settings: { target: "scene", value: "2" } } } as never);
+
+  const svg = decode(action.setImage.mock.calls.at(-1)?.[0] as string);
+  expect(svg).toContain(">?<");
+});
+
+it("does not flag a scene value as missing while the device store is still loading", async () => {
+  fake = await startFakeHub();
+  fake.setDevices([SCENE_DEVICE]);
+  const configuring = hub.configure({ apiUrl: fake.apiUrl, accessToken: fake.token });
+  expect(hub.status).toBe("connecting");
+
+  const control = new HubControl();
+  const action = fakeAction("ctx-icon-connecting");
+  control.onWillAppear({ action, payload: { settings: { target: "scene", value: "9" } } } as never);
+
+  const svg = decode(action.setImage.mock.calls.at(-1)?.[0] as string);
+  expect(svg).not.toContain(">?<");
+
+  await configuring;
+  await vi.waitFor(() => expect(hub.status).toBe("online"));
 });
 
 // --- onSendToPlugin: the PI's mode/hsm/scene payload, distinct and correct.

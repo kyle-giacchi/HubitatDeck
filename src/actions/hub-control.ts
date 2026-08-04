@@ -32,6 +32,16 @@ export function isSceneDevice(device: Device): boolean {
   return /scene/i.test(device.name) && device.commands.includes("on");
 }
 
+/** Sync scene-membership check: usable both from the (necessarily sync)
+ *  `#iconState` and from `belongsToTarget`'s hub-write guard. Only meaningful
+ *  once the device store has actually loaded — callers must check
+ *  `hub.status` themselves before trusting a `false` here as "not a scene"
+ *  rather than "not loaded yet". */
+function isKnownScene(value: string): boolean {
+  const device = hub.device(value);
+  return device !== undefined && isSceneDevice(device);
+}
+
 /** A stale `value` left over from a different `target` (mode ids, HSM states,
  *  and scene device ids all overlap in shape — small strings/integers) must
  *  never reach the hub as if it still meant what it used to. The PI clears
@@ -44,8 +54,13 @@ async function belongsToTarget(
 ): Promise<boolean> {
   if (target === "hsm") return HSM_STATES.some((s) => s.value === value);
   if (target === "mode") return (await hub.modes()).some((m) => m.id === value);
-  const device = hub.device(value);
-  return device !== undefined && isSceneDevice(device);
+  // The device store only fills in once the first refresh() resolves; right
+  // after configure() (status "connecting") every id looks unknown, which
+  // would wrongly reject a value the hub might well accept. Let it through
+  // and leave the hub's own response as the source of truth in that window
+  // — this mirrors pre-guard behaviour exactly when the store isn't loaded.
+  if (hub.status === "connecting") return true;
+  return isKnownScene(value);
 }
 
 @action({ UUID: "com.hubitatdeck.plugin.hub-control" })
@@ -126,9 +141,24 @@ export class HubControl extends SingletonAction<HubControlSettings> {
     if (status === "unconfigured") return { kind: "unconfigured", customIcon: settings.customIcon };
     if (status === "unauthorized") return { kind: "unauthorized", customIcon: settings.customIcon };
     if (status === "offline") return { kind: "offline", customIcon: settings.customIcon };
-    if (!settings.target || !settings.value) {
-      return { kind: "unconfigured", customIcon: settings.customIcon };
-    }
-    return { kind: "ok", on: true, customIcon: settings.customIcon };
+
+    const { target, value, customIcon } = settings;
+    if (!target || !value) return { kind: "unconfigured", customIcon };
+
+    // Deliberately synchronous, cheap checks only — #iconState must never
+    // fetch. HSM_STATES is a static array and the device store is
+    // synchronous once loaded, so a stale hsm/scene value can be flagged
+    // immediately. A stale mode id would need hub.modes() (a live request),
+    // which does not belong here; a mismatched mode still renders "ok" and
+    // is only caught for real when the key is actually pressed.
+    const mismatched =
+      target === "hsm"
+        ? !HSM_STATES.some((s) => s.value === value)
+        : target === "scene" && status === "online"
+          ? !isKnownScene(value)
+          : false;
+
+    if (mismatched) return { kind: "missing", customIcon };
+    return { kind: "ok", on: true, customIcon };
   }
 }
