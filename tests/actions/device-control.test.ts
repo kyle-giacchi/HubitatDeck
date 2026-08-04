@@ -46,11 +46,41 @@ it("clamps a level above 100 and below 0", () => {
 
 it("returns undefined when unconfigured or the device is gone", () => {
   expect(resolvePress(undefined, { deviceId: "1", tapBehavior: "toggle" })).toBeUndefined();
-  expect(resolvePress(dimmer({}), {})).toBeUndefined();
+  // Explicit "set" mode with no command chosen still has nothing to send.
+  expect(resolvePress(dimmer({}), { tapBehavior: "set" })).toBeUndefined();
   // A sensor has nothing to toggle.
   expect(
     resolvePress(device(["TemperatureMeasurement"], []), { deviceId: "1", tapBehavior: "toggle" }),
   ).toBeUndefined();
+});
+
+it("defaults to toggle when tapBehavior is unset, matching the property inspector's default", () => {
+  // A completely unconfigured settings object must resolve the same way the
+  // PI's own default ("toggle") does, not silently fall back to "set" with
+  // no command (which would alert on every press of a fresh key).
+  expect(resolvePress(dimmer({ switch: "off" }), {})).toEqual({ command: "on" });
+});
+
+it("resolves the synthetic \"toggle\" command chosen explicitly in set mode to a real hub command", () => {
+  // commandsFor() offers "toggle" as a selectable command for any Switch/Lock
+  // device; base.ts is explicit that it is never a real Hubitat command, so
+  // it must not reach the hub literally.
+  const settings = { deviceId: "1", tapBehavior: "set" as const, command: "toggle" };
+  expect(resolvePress(dimmer({ switch: "on" }), settings)).toEqual({ command: "off" });
+  expect(resolvePress(dimmer({ switch: "off" }), settings)).toEqual({ command: "on" });
+});
+
+it("cycles based on the attribute matching the configured command, not always level", () => {
+  const shade = device(["WindowShade"], ["open", "close", "setPosition"], { level: 25, position: 50 });
+  const settings = {
+    deviceId: "1",
+    tapBehavior: "cycle" as const,
+    command: "setPosition",
+    cycleValues: "25, 50, 100",
+  };
+  // Reading "level" (25) would advance to 50; reading "position" (50, the
+  // attribute setPosition actually controls) advances to 100 instead.
+  expect(resolvePress(shade, settings)).toEqual({ command: "setPosition", value: 100 });
 });
 
 it("cycles to the first configured value when the device reports no level at all", () => {
@@ -64,7 +94,7 @@ it("cycles to the first configured value when the device reports no level at all
   expect(resolvePress(dimmer({ switch: "on" }), settings)).toEqual({ command: "setLevel", value: 25 });
 });
 
-it("returns undefined for cycle behaviour with no configured cycle values", () => {
+it("resends the current value unchanged (no-op) when cycle has no configured values", () => {
   const settings = {
     deviceId: "1",
     tapBehavior: "cycle" as const,
@@ -78,15 +108,18 @@ it("returns undefined for cycle behaviour with no configured cycle values", () =
   });
 });
 
-it("ignores unparsable entries in a malformed cycleValues string", () => {
+it("ignores unparsable and blank entries in a malformed cycleValues string", () => {
   const settings = {
     deviceId: "1",
     tapBehavior: "cycle" as const,
     command: "setLevel",
     cycleValues: "abc, , 50, xyz",
   };
-  // Only "50" parses; that becomes the sole cycle target regardless of current level.
-  expect(resolvePress(dimmer({ switch: "on", level: 10 }), settings)).toEqual({
+  // A naive parse treats the blank entry as Number("") === 0, adding a
+  // phantom "0" cycle target. With current level below 0, an unfiltered
+  // parse would pick that phantom 0 as "next" (0 > -5); properly dropping
+  // the blank entry leaves only 50, the one real configured value.
+  expect(resolvePress(dimmer({ switch: "on", level: -5 }), settings)).toEqual({
     command: "setLevel",
     value: 50,
   });
@@ -166,4 +199,65 @@ it("cancels a pending long-press timer on onWillDisappear (no leaked timer)", ()
   // timer was cancelled, not just forgotten.
   vi.advanceTimersByTime(5_000);
   expect(action.showAlert).not.toHaveBeenCalled();
+});
+
+// --- Long press wiring: same guarded resolution as tap, not a raw pass-through. ---
+// createPressTimer's threshold is fixed (500ms, not overridable from
+// onKeyDown), so these wait past it with the real clock rather than faking
+// timers — faking timers here would also have to fake the real localhost
+// fetch() round trip to the fake hub, which is not worth the complexity.
+
+it("long press: shares resolvePress's guard (commandsFor, clamp, synthetic toggle) instead of posting unchecked", async () => {
+  fake = await startFakeHub();
+  await hub.configure({ apiUrl: fake.apiUrl, accessToken: fake.token });
+  await vi.waitFor(() => expect(hub.status).toBe("online"));
+
+  const control = new DeviceControl();
+  const action = fakeAction("ctx-3");
+
+  // 1. A supported command with an out-of-range value is clamped, same as tap mode.
+  const clampSettings = {
+    deviceId: "1",
+    tapBehavior: "toggle" as const,
+    longPressCommand: "setLevel",
+    longPressValue: 250,
+  };
+  control.onKeyDown({ action, payload: { settings: clampSettings } } as never);
+  await new Promise((resolve) => setTimeout(resolve, 550));
+  control.onKeyUp({ action, payload: { settings: clampSettings } } as never);
+  await vi.waitFor(() =>
+    expect(fake!.requests.some((r) => r.includes("/devices/1/setLevel/100"))).toBe(true),
+  );
+  expect(action.showAlert).not.toHaveBeenCalled();
+
+  // 2. A command the device does not actually support is rejected, same as tap mode.
+  const rejectSettings = { deviceId: "1", tapBehavior: "toggle" as const, longPressCommand: "setColor" };
+  control.onKeyDown({ action, payload: { settings: rejectSettings } } as never);
+  await new Promise((resolve) => setTimeout(resolve, 550));
+  control.onKeyUp({ action, payload: { settings: rejectSettings } } as never);
+  await vi.waitFor(() => expect(action.showAlert).toHaveBeenCalledTimes(1));
+
+  // 3. The synthetic "toggle" command resolves to a real hub command, never the literal string "toggle".
+  const toggleSettings = { deviceId: "1", tapBehavior: "toggle" as const, longPressCommand: "toggle" };
+  control.onKeyDown({ action, payload: { settings: toggleSettings } } as never);
+  await new Promise((resolve) => setTimeout(resolve, 550));
+  control.onKeyUp({ action, payload: { settings: toggleSettings } } as never);
+  await vi.waitFor(() =>
+    expect(fake!.requests.some((r) => r.includes("/devices/1/on") || r.includes("/devices/1/off"))).toBe(
+      true,
+    ),
+  );
+  expect(fake!.requests.some((r) => r.includes("/devices/1/toggle"))).toBe(false);
+});
+
+it("long press: no longPressCommand configured alerts instead of sending anything", async () => {
+  const control = new DeviceControl();
+  const action = fakeAction("ctx-4");
+  const settings = { deviceId: "1", tapBehavior: "toggle" as const }; // no longPressCommand at all
+
+  control.onKeyDown({ action, payload: { settings } } as never);
+  await new Promise((resolve) => setTimeout(resolve, 550));
+  control.onKeyUp({ action, payload: { settings } } as never);
+
+  expect(action.showAlert).toHaveBeenCalledTimes(1);
 });

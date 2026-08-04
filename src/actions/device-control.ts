@@ -44,6 +44,15 @@ function parseCycleValues(raw: string | undefined): number[] {
     .filter((n) => !Number.isNaN(n));
 }
 
+/** Hubitat's numeric setters name their readback attribute after the command
+ *  itself: setLevel -> level, setPosition -> position, setColorTemperature ->
+ *  colorTemperature. Cycling must read the attribute the configured command
+ *  actually controls, not always "level". */
+function attributeForCommand(command: string): string {
+  if (!command.startsWith("set") || command.length <= 3) return command;
+  return command[3].toLowerCase() + command.slice(4);
+}
+
 /** All press logic, kept pure so it is testable without Stream Deck. */
 export function resolvePress(
   device: Device | undefined,
@@ -51,7 +60,7 @@ export function resolvePress(
 ): { command: string; value?: string | number } | undefined {
   if (!device) return undefined;
 
-  const behavior = settings.tapBehavior ?? "set";
+  const behavior = settings.tapBehavior ?? "toggle";
 
   if (behavior === "toggle") {
     const command = toggleCommand(device);
@@ -61,9 +70,18 @@ export function resolvePress(
   const command = settings.command;
   if (!command || !commandsFor(device).includes(command)) return undefined;
 
+  // "toggle" is synthetic (base.ts) — never a real Hubitat command — so even
+  // when a user picks it explicitly as the "set"/"cycle" command, resolve it
+  // to whatever on/off/lock/unlock actually applies before it reaches the hub.
+  if (command === "toggle") {
+    const resolved = toggleCommand(device);
+    return resolved ? { command: resolved } : undefined;
+  }
+
   if (behavior === "cycle") {
+    const attribute = attributeForCommand(command);
     const values = parseCycleValues(settings.cycleValues);
-    const current = Number(device.attributes.level);
+    const current = Number(device.attributes[attribute]);
     const next = nextCycleValue(values, Number.isNaN(current) ? undefined : current);
     return { command, value: clamp(command, next) };
   }
@@ -138,11 +156,15 @@ export class DeviceControl extends SingletonAction<DeviceControlSettings> {
     }
     const device = hub.device(settings.deviceId);
 
-    const press = long
-      ? settings.longPressCommand
-        ? { command: settings.longPressCommand, value: settings.longPressValue }
-        : undefined
-      : resolvePress(device, settings);
+    // Long press shares resolvePress's guards (commandsFor membership, clamp,
+    // synthetic-toggle resolution) instead of posting the configured command
+    // straight to the hub unchecked.
+    const press = resolvePress(
+      device,
+      long
+        ? { command: settings.longPressCommand, value: settings.longPressValue, tapBehavior: "set" }
+        : settings,
+    );
 
     if (!press) {
       await ev.action.showAlert();
