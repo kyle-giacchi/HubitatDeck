@@ -156,6 +156,20 @@ function num(value: string | number | null | undefined): number | undefined {
   return value === null || value === undefined || Number.isNaN(n) ? undefined : n;
 }
 
+/** What a hub that can't answer looks like on a key, or `undefined` when it
+ *  can. Every key state starts here — including Hub Control, which has no
+ *  device to pass to `deviceIconState` but must fail identically. Order
+ *  matters: "not set up" outranks "bad token" outranks "unreachable". */
+export function statusIconState(
+  status: ConnectionStatus,
+  customIcon?: string,
+): IconState | undefined {
+  if (status === "unconfigured" || status === "unauthorized" || status === "offline") {
+    return { kind: status, customIcon };
+  }
+  return undefined;
+}
+
 export function deviceIconState(
   device: Device | undefined,
   status: ConnectionStatus,
@@ -163,9 +177,8 @@ export function deviceIconState(
 ): IconState {
   const customIcon = opts.customIcon;
 
-  if (status === "unconfigured") return { kind: "unconfigured", customIcon };
-  if (status === "unauthorized") return { kind: "unauthorized", customIcon };
-  if (status === "offline") return { kind: "offline", customIcon };
+  const failure = statusIconState(status, customIcon);
+  if (failure) return failure;
   if (!device) return { kind: "missing", customIcon };
 
   const state: IconState = { kind: "ok", customIcon };

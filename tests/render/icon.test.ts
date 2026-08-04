@@ -6,6 +6,7 @@ import {
   RENDER_CACHE_MAX,
   renderCacheSize,
   renderIcon,
+  statusIconState,
 } from "../../src/render/icon";
 import type { Device } from "../../src/hubitat/types";
 
@@ -79,6 +80,19 @@ it("derives each of the four failure states", () => {
   expect(deviceIconState(d, "offline").kind).toBe("offline");
   // Online but the hub has no such device: a rename or deletion, not a network fault.
   expect(deviceIconState(undefined, "online").kind).toBe("missing");
+});
+
+// Hub Control has no device, so it calls statusIconState directly instead of
+// deviceIconState. These are the two callers that must agree.
+it("reports hub failure identically for a device key and a deviceless key", () => {
+  for (const status of ["unconfigured", "unauthorized", "offline"] as const) {
+    expect(statusIconState(status, "icon")).toEqual(
+      deviceIconState(device({ switch: "on" }), status, { customIcon: "icon" }),
+    );
+  }
+  // "connecting" and "online" are the hub's working states: no failure to report.
+  expect(statusIconState("connecting")).toBeUndefined();
+  expect(statusIconState("online")).toBeUndefined();
 });
 
 it("derives switch, level, colour, and lock state", () => {

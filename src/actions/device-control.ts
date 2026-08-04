@@ -1,11 +1,8 @@
 import streamDeck, {
   action,
-  SingletonAction,
-  type DidReceiveSettingsEvent,
   type KeyDownEvent,
   type KeyUpEvent,
   type SendToPluginEvent,
-  type WillAppearEvent,
   type WillDisappearEvent,
 } from "@elgato/streamdeck";
 
@@ -14,6 +11,7 @@ import type { Device } from "../hubitat/types";
 import { deviceIconState, renderIcon } from "../render/icon";
 import { createPressTimer } from "../render/press-timer";
 import { commandsFor, nextCycleValue, toggleCommand } from "./base";
+import { RenderedAction } from "./rendered-action";
 
 export type DeviceControlSettings = {
   deviceId?: string;
@@ -90,24 +88,15 @@ export function resolvePress(
 }
 
 @action({ UUID: "com.hubitatdeck.plugin.device-control" })
-export class DeviceControl extends SingletonAction<DeviceControlSettings> {
-  /** One unsubscribe per visible key, so nothing leaks across willDisappear. */
-  readonly #subscriptions = new Map<string, () => void>();
+export class DeviceControl extends RenderedAction<DeviceControlSettings> {
   readonly #timers = new Map<string, ReturnType<typeof createPressTimer>>();
 
-  override onWillAppear(ev: WillAppearEvent<DeviceControlSettings>): void {
-    this.#bind(ev.action.id, ev.payload.settings, (state) => void ev.action.setImage(state));
-  }
-
+  /** The only action with a press, so the only one with a timer to release
+   *  alongside the subscription the base class owns. */
   override onWillDisappear(ev: WillDisappearEvent<DeviceControlSettings>): void {
-    this.#subscriptions.get(ev.action.id)?.();
-    this.#subscriptions.delete(ev.action.id);
+    super.onWillDisappear(ev);
     this.#timers.get(ev.action.id)?.cancel();
     this.#timers.delete(ev.action.id);
-  }
-
-  override onDidReceiveSettings(ev: DidReceiveSettingsEvent<DeviceControlSettings>): void {
-    this.#bind(ev.action.id, ev.payload.settings, (state) => void ev.action.setImage(state));
   }
 
   override onKeyDown(ev: KeyDownEvent<DeviceControlSettings>): void {
@@ -145,6 +134,23 @@ export class DeviceControl extends SingletonAction<DeviceControlSettings> {
     });
   }
 
+  protected override bind(
+    settings: DeviceControlSettings,
+    setImage: (image: string) => void,
+  ): () => void {
+    if (!settings.deviceId) {
+      setImage(renderIcon(deviceIconState(undefined, "unconfigured", { customIcon: settings.customIcon })));
+      return () => {};
+    }
+
+    const draw = (device: Device | undefined, status = hub.status) =>
+      setImage(renderIcon(deviceIconState(device, status, { customIcon: settings.customIcon })));
+
+    const unsubscribe = hub.subscribe(settings.deviceId, draw);
+    draw(hub.device(settings.deviceId));
+    return unsubscribe;
+  }
+
   async #press(
     ev: KeyDownEvent<DeviceControlSettings>,
     settings: DeviceControlSettings,
@@ -173,26 +179,5 @@ export class DeviceControl extends SingletonAction<DeviceControlSettings> {
 
     const ok = await hub.send(settings.deviceId, press.command, press.value);
     if (!ok) await ev.action.showAlert();
-  }
-
-  #bind(
-    id: string,
-    settings: DeviceControlSettings,
-    setImage: (image: string) => void,
-  ): void {
-    this.#subscriptions.get(id)?.();
-    this.#subscriptions.delete(id);
-
-    if (!settings.deviceId) {
-      setImage(renderIcon(deviceIconState(undefined, "unconfigured", { customIcon: settings.customIcon })));
-      return;
-    }
-
-    const draw = (device: Device | undefined, status = hub.status) =>
-      setImage(renderIcon(deviceIconState(device, status, { customIcon: settings.customIcon })));
-
-    const unsubscribe = hub.subscribe(settings.deviceId, draw);
-    this.#subscriptions.set(id, unsubscribe);
-    draw(hub.device(settings.deviceId));
   }
 }

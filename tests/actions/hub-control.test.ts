@@ -1,26 +1,13 @@
 import streamDeck from "@elgato/streamdeck";
 import { afterEach, expect, it, vi } from "vitest";
-import { HSM_STATES, HubControl, isSceneDevice } from "../../src/actions/hub-control";
+import { HubControl } from "../../src/actions/hub-control";
 import { hub } from "../../src/hubitat/hub";
-import type { Device } from "../../src/hubitat/types";
+import { HSM_STATES } from "../../src/hubitat/target";
 import { startFakeHub, type FakeHub } from "../fixtures/fake-hub";
 
-function device(name: string, capabilities: string[], commands: string[]): Device {
-  return { id: "1", name, label: "Movie Night", capabilities, commands, attributes: {} };
-}
-
-it("offers the arm and disarm states hubitat accepts", () => {
-  expect(HSM_STATES.map((s) => s.value)).toEqual(["armAway", "armHome", "armNight", "disarm"]);
-});
-
-it("recognises a scene activator by driver name", () => {
-  expect(isSceneDevice(device("Scene Activator", ["Switch", "Actuator"], ["on"]))).toBe(true);
-  expect(isSceneDevice(device("Generic Zigbee Dimmer", ["Switch", "SwitchLevel"], ["on"]))).toBe(false);
-});
-
-it("does not treat a scene-named device without an on command as a scene", () => {
-  expect(isSceneDevice(device("Scene Activator", ["Actuator"], []))).toBe(false);
-});
+// The target rules themselves (options/validate/looksStale/activate) are tested
+// directly in tests/hubitat/target.test.ts. What is left here is the wiring:
+// that HubControl reaches those rules from the press, render, and PI paths.
 
 // --- Pressing the key: three distinct endpoints, no cross-contamination. ---
 
@@ -258,9 +245,8 @@ it("does not flag a scene value as missing while the device store is still loadi
 });
 
 // --- onSendToPlugin: the PI's mode/hsm/scene payload, distinct and correct.
-// This is the only production caller of isSceneDevice and the only reader of
-// HSM_STATES, so it needs its own coverage rather than relying on onKeyUp's
-// tests (which never call either).
+// Proves all three option lists are fetched and kept apart; the contents of
+// each are target.test.ts' business.
 
 it("getTargets replies with distinct mode/hsm/scene option lists, scene filtered to actual scene devices", async () => {
   fake = await startFakeHub();
