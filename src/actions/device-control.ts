@@ -137,18 +137,39 @@ export class DeviceControl extends RenderedAction<DeviceControlSettings> {
   async #sendOptions(
     action: { setSettings(settings: DeviceControlSettings): Promise<void> },
     settings: DeviceControlSettings,
+    /** False on the follow-up push, so a refine cannot schedule another one.
+     *  hub.deviceDetails caches a failure, but cachedDeviceDetails reports
+     *  "failed" and "not fetched" identically — without this flag a hub that
+     *  refuses would loop forever. */
+    refine = true,
   ): Promise<void> {
     const selected = settings.deviceId ? hub.device(settings.deviceId) : undefined;
+    const details = selected ? hub.cachedDeviceDetails(selected.id) : undefined;
     const commands = selected ? commandsFor(selected) : [];
+
+    const arg = commandArg(settings.command, details);
+    const longPressArg = commandArg(settings.longPressCommand, details);
 
     // Picking a new device leaves the old commands saved, and the selects
     // re-apply them — so the panel keeps showing commands the new device does
-    // not have. Only prune when the device is actually known: a hub blip
-    // empties the store and must not wipe a working key.
+    // not have. The same is true of a value that is no longer in the enum
+    // behind its command. Only prune when the device is actually known: a hub
+    // blip empties the store and must not wipe a working key.
     if (selected) {
-      const stale = (["command", "longPressCommand"] as const).filter(
-        (key) => settings[key] && !commands.includes(settings[key] as string),
-      );
+      const stale: Array<keyof DeviceControlSettings> = (
+        ["command", "longPressCommand"] as const
+      ).filter((key) => settings[key] && !commands.includes(settings[key] as string));
+
+      const staleValue = (key: "value" | "longPressValue", a: typeof arg) =>
+        a !== undefined &&
+        "values" in a &&
+        settings[key] !== undefined &&
+        settings[key] !== "" &&
+        !a.values.includes(String(settings[key]));
+
+      if (staleValue("value", arg)) stale.push("value");
+      if (staleValue("longPressValue", longPressArg)) stale.push("longPressValue");
+
       if (stale.length) {
         settings = { ...settings, ...Object.fromEntries(stale.map((key) => [key, undefined])) };
         await action.setSettings(settings);
@@ -166,12 +187,14 @@ export class DeviceControl extends RenderedAction<DeviceControlSettings> {
         .filter((d) => commandsFor(d).length > 0)
         .map((d) => ({ value: d.id, label: d.label, group: d.room }))
         .sort(byLabel),
-      commands: commands.map((c) => ({ value: c, label: c })),
+      // Grouped Common / More / Advanced Options — nothing the hub reports is
+      // hidden, it is only sorted by how likely it is to be wanted.
+      commands: selected ? commandOptions(selected) : [],
       // Whether each chosen command takes a value at all, and what it accepts.
       // Without this the panel offers the same free-text box for "on" as for
       // "setColorTemperature", and a value the hub ignores looks like a bug.
-      arg: commandArg(settings.command) ?? null,
-      longPressArg: commandArg(settings.longPressCommand) ?? null,
+      arg: arg ?? null,
+      longPressArg: longPressArg ?? null,
       // What the typed-in list actually parses to, in press order. "25, 50 100"
       // silently becomes a single value; echoing the result is the only way the
       // user finds out before the key misbehaves. Sorted because that is the
@@ -179,6 +202,13 @@ export class DeviceControl extends RenderedAction<DeviceControlSettings> {
       cycle: parseCycleValues(settings.cycleValues).sort((a, b) => a - b),
       preview: this.preview(settings),
     });
+
+    // The panel renders immediately from bulk data; the arg boxes narrow from
+    // free text to a real range or enum when the per-device fetch lands.
+    if (refine && selected && !details) {
+      const pushed = settings;
+      void hub.deviceDetails(selected.id).then(() => this.#sendOptions(action, pushed, false));
+    }
   }
 
   protected override bind(

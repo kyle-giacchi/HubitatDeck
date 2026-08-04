@@ -1,3 +1,4 @@
+import streamDeck from "@elgato/streamdeck";
 import { afterEach, expect, it, vi } from "vitest";
 import { resolvePress, DeviceControl } from "../../src/actions/device-control";
 import { hub } from "../../src/hubitat/hub";
@@ -287,4 +288,127 @@ it("leaves an unranged command's value alone", () => {
     value: 68,
   });
   expect(press).toEqual({ command: "setHeatingSetpoint", value: 68 });
+});
+
+// --- Hub-discovered command metadata reaching the panel. ---
+
+it("pushes grouped commands, then refines the arg once details land", async () => {
+  fake = await startFakeHub();
+  const pushes: Array<Record<string, unknown>> = [];
+  const spy = vi
+    .spyOn(streamDeck.ui, "sendToPropertyInspector")
+    .mockImplementation(async (payload: unknown) => {
+      pushes.push(payload as Record<string, unknown>);
+    });
+
+  try {
+    await hub.configure({ apiUrl: fake.apiUrl, accessToken: fake.token });
+
+    const settings = { deviceId: "4", command: "setThermostatMode" };
+    const action = {
+      id: "key-1",
+      getSettings: async () => settings,
+      setSettings: async () => {},
+    };
+
+    const control = new DeviceControl();
+    await control.onSendToPlugin({ action, payload: { event: "getDevices" } } as never);
+
+    // First push: bulk data only. No details yet, so no enum.
+    expect(pushes[0].commands).toContainEqual({
+      value: "setThermostatMode",
+      label: "setThermostatMode",
+      group: "More",
+    });
+    expect(pushes[0].arg).toBeNull();
+
+    // Second push, once /devices/4/commands + /devices/4 have landed.
+    await vi.waitFor(() => expect(pushes.length).toBeGreaterThan(1));
+    expect(pushes[pushes.length - 1].arg).toEqual({ values: ["heat", "cool", "auto", "off"] });
+
+    // And no third: the refine must not schedule another refine.
+    const settled = pushes.length;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(pushes.length).toBe(settled);
+  } finally {
+    spy.mockRestore();
+  }
+});
+
+it("does not loop forever when the hub refuses the details fetch", async () => {
+  fake = await startFakeHub();
+  const pushes: unknown[] = [];
+  const spy = vi
+    .spyOn(streamDeck.ui, "sendToPropertyInspector")
+    .mockImplementation(async (payload: unknown) => {
+      pushes.push(payload);
+    });
+
+  try {
+    await hub.configure({ apiUrl: fake.apiUrl, accessToken: fake.token });
+    fake.setErrorStatus(500);
+
+    const control = new DeviceControl();
+    await control.onSendToPlugin({
+      action: {
+        id: "key-1",
+        getSettings: async () => ({ deviceId: "4", command: "setThermostatMode" }),
+        setSettings: async () => {},
+      },
+      payload: { event: "getDevices" },
+    } as never);
+
+    // A failed fetch caches as null, which cachedDeviceDetails reports the same
+    // way as "never fetched" — without the refine guard this would never settle.
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(pushes.length).toBe(2);
+  } finally {
+    spy.mockRestore();
+  }
+});
+
+it("clears a saved value the device's enum no longer allows", async () => {
+  fake = await startFakeHub();
+  const written: Array<Record<string, unknown>> = [];
+  const spy = vi
+    .spyOn(streamDeck.ui, "sendToPropertyInspector")
+    .mockImplementation(async () => {});
+
+  try {
+    await hub.configure({ apiUrl: fake.apiUrl, accessToken: fake.token });
+    await hub.deviceDetails("4"); // warm the cache so the first push is the refined one
+
+    const control = new DeviceControl();
+    await control.onSendToPlugin({
+      action: {
+        id: "key-1",
+        getSettings: async () => ({
+          deviceId: "4",
+          command: "setThermostatMode",
+          value: "eco", // not one of heat/cool/auto/off
+        }),
+        setSettings: async (s: Record<string, unknown>) => {
+          written.push(s);
+        },
+      },
+      payload: { event: "getDevices" },
+    } as never);
+
+    expect(written.at(-1)?.value).toBeUndefined();
+    // A value the enum does allow must survive untouched.
+    written.length = 0;
+    await control.onSendToPlugin({
+      action: {
+        id: "key-2",
+        getSettings: async () => ({ deviceId: "4", command: "setThermostatMode", value: "cool" }),
+        setSettings: async (s: Record<string, unknown>) => {
+          written.push(s);
+        },
+      },
+      payload: { event: "getDevices" },
+    } as never);
+    expect(written).toHaveLength(0);
+  } finally {
+    spy.mockRestore();
+  }
 });
