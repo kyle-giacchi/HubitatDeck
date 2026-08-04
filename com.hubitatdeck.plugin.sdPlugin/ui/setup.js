@@ -75,24 +75,44 @@
     el.replaceChildren(...(grouped ? toOptgroups(items, groupOrder) : items.map(toOption)));
   };
 
+  // The credentials are global — set once, then in the way on every key's
+  // panel forever. <details> keeps them one click from reach without letting
+  // them outrank the setting the user actually opened this panel to change.
+  // The .grp rule is here too so the three panels share one splitter style.
   document.getElementById("hubSetup").innerHTML = `
-    <sdpi-item label="API URL">
-      <sdpi-textfield setting="apiUrl" global
-        placeholder="http://192.168.1.2/apps/api/229"></sdpi-textfield>
-    </sdpi-item>
-    <sdpi-item label="Access Token">
-      <sdpi-password setting="accessToken" global
-        placeholder="paste from the Maker API page"></sdpi-password>
-    </sdpi-item>
-    <sdpi-item label="Hub">
-      <div style="display:flex;gap:8px;align-items:flex-start;width:100%">
-        <div id="hubStatusText" style="font-size:9pt;line-height:1.4;flex:1">Connecting&hellip;</div>
-        <button id="hubRefresh" type="button" title="Re-read devices and modes from the hub"
-          style="flex:none;cursor:pointer">&#8635;</button>
-      </div>
-    </sdpi-item>`;
+    <style>
+      .grp {
+        margin: 14px 0 6px; padding-top: 8px; border-top: 1px solid #3d3d3d;
+        font-size: 8pt; text-transform: uppercase; letter-spacing: 0.08em; color: #969696;
+        font-family: "Segoe UI", Arial, Roboto, Helvetica, sans-serif;
+      }
+      #hubDetails > summary {
+        cursor: pointer; user-select: none; padding: 2px 0 6px;
+        font-size: 9pt; font-family: "Segoe UI", Arial, Roboto, Helvetica, sans-serif;
+      }
+    </style>
+    <details id="hubDetails" open>
+      <summary id="hubSummary">Hub &mdash; connecting&hellip;</summary>
+      <sdpi-item label="API URL">
+        <sdpi-textfield setting="apiUrl" global
+          placeholder="http://192.168.1.2/apps/api/229"></sdpi-textfield>
+      </sdpi-item>
+      <sdpi-item label="Access Token">
+        <sdpi-password setting="accessToken" global
+          placeholder="paste from the Maker API page"></sdpi-password>
+      </sdpi-item>
+      <sdpi-item label="Hub">
+        <div style="display:flex;gap:8px;align-items:flex-start;width:100%">
+          <div id="hubStatusText" style="font-size:9pt;line-height:1.4;flex:1">Connecting&hellip;</div>
+          <button id="hubRefresh" type="button" title="Re-read devices and modes from the hub"
+            style="flex:none;cursor:pointer">&#8635;</button>
+        </div>
+      </sdpi-item>
+    </details>`;
 
   const text = document.getElementById("hubStatusText");
+  const details = document.getElementById("hubDetails");
+  const summary = document.getElementById("hubSummary");
 
   // The hub only re-reads its device list when the credentials change, so a
   // device added in Hubitat after setup never appears on its own.
@@ -106,34 +126,53 @@
   });
 
   // Every failure state names the next thing to do — a colour alone does not
-  // tell a first-time user whether the URL or the token is the problem.
+  // tell a first-time user whether the URL or the token is the problem. The
+  // short form is all the collapsed summary has room for; the long one is
+  // what the user sees once it is open, which is exactly when it is wrong.
   const MESSAGES = {
     unconfigured: [
       "#969696",
+      "not set up",
       "In Hubitat open <b>Apps &rarr; Maker API</b>. Paste its local URL above " +
         "(the whole sample URL is fine) and the Access Token below it.",
     ],
-    connecting: ["#d8a13a", "Connecting to the hub&hellip;"],
+    connecting: ["#d8a13a", "connecting&hellip;", "Connecting to the hub&hellip;"],
     offline: [
       "#e04f4f",
+      "unreachable",
       "Hub unreachable. Check the API URL and that this computer is on the " +
         "same network as the hub. Retrying automatically.",
     ],
-    unauthorized: ["#e04f4f", "Access token rejected. Re-copy it from the Maker API page."],
+    unauthorized: [
+      "#e04f4f",
+      "token rejected",
+      "Access token rejected. Re-copy it from the Maker API page.",
+    ],
   };
 
+  let lastStatus;
+
   function render(status, deviceCount) {
-    if (status === "online") {
-      text.style.color = "#3ba55d";
-      text.innerHTML =
-        deviceCount === undefined
-          ? "Connected."
-          : `Connected &mdash; ${deviceCount} device${deviceCount === 1 ? "" : "s"} available.`;
-      return;
-    }
-    const [color, message] = MESSAGES[status] ?? MESSAGES.unconfigured;
+    const online = status === "online";
+    const devices =
+      deviceCount === undefined ? "" : `${deviceCount} device${deviceCount === 1 ? "" : "s"}`;
+    const [color, brief, detail] = online
+      ? [
+          "#3ba55d",
+          devices ? `connected, ${devices}` : "connected",
+          devices ? `Connected &mdash; ${devices} available.` : "Connected.",
+        ]
+      : (MESSAGES[status] ?? MESSAGES.unconfigured);
+
     text.style.color = color;
-    text.innerHTML = message;
+    text.innerHTML = detail;
+    summary.style.color = color;
+    summary.innerHTML = `Hub &mdash; ${brief}`;
+
+    // Only on a change: re-collapsing on every push would shut the panel
+    // under a user who opened it to re-paste a token on a working hub.
+    if (status !== lastStatus) details.open = !online;
+    lastStatus = status;
   }
 
   // The key image itself, drawn by the plugin's own render path — the one
@@ -150,19 +189,27 @@
     const item = document.createElement("sdpi-item");
     item.setAttribute("label", "Preview");
     item.innerHTML = `
-      <div style="display:flex;gap:8px;align-items:center">
-        <img id="keyPreview" width="72" height="72"
-          style="border-radius:9px;background:#1d1d1d" alt="Key preview" />
-        <button id="clearIcon" type="button" style="cursor:pointer">Clear icon</button>
-      </div>`;
+      <img id="keyPreview" width="72" height="72"
+        style="border-radius:9px;background:#1d1d1d" alt="Key preview" />`;
     document.body.append(item);
 
     preview = document.getElementById("keyPreview");
     if (lastPreview) preview.src = lastPreview;
 
     // sdpi-file can pick a new icon but never un-pick one, which leaves
-    // deleting the whole action as the only way back to the default.
-    clearIcon = document.getElementById("clearIcon");
+    // deleting the whole action as the only way back to the default. It
+    // belongs in the Custom Icon row, next to the field it clears — sdpi-item
+    // is a two-column grid, so the two need a flex wrapper to share the cell.
+    const file = document.querySelector("sdpi-file");
+    clearIcon = document.createElement("button");
+    clearIcon.type = "button";
+    clearIcon.textContent = "Clear";
+    clearIcon.style.cssText = "flex:none;cursor:pointer";
+    const row = document.createElement("div");
+    row.style.cssText = "display:flex;gap:8px;align-items:center;width:100%";
+    file.replaceWith(row);
+    row.append(file, clearIcon);
+
     clearIcon.hidden = !hasCustomIcon;
     clearIcon.addEventListener("click", () =>
       // The plugin has to be the one to write it: a panel never sees its own

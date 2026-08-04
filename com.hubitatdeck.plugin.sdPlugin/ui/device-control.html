@@ -11,10 +11,12 @@
     <div id="hubSetup"></div>
     <script src="setup.js"></script>
 
+    <div class="grp">Device</div>
     <sdpi-item label="Device">
       <sdpi-select setting="deviceId" id="deviceId" placeholder="Select a device"></sdpi-select>
     </sdpi-item>
 
+    <div class="grp">Press</div>
     <sdpi-item label="On Press">
       <sdpi-select setting="tapBehavior" default="toggle">
         <option value="toggle">Toggle</option>
@@ -44,6 +46,7 @@
       <div id="cycleHint" style="font-size:9pt;line-height:1.4;color:#969696"></div>
     </sdpi-item>
 
+    <div class="grp">Long Press</div>
     <sdpi-item label="On Long Press">
       <sdpi-select setting="longPressCommand" id="longPressCommand" placeholder="Nothing"></sdpi-select>
     </sdpi-item>
@@ -52,6 +55,7 @@
       <span id="longPressValueSlot" style="display:contents"></span>
     </sdpi-item>
 
+    <div class="grp">Appearance</div>
     <sdpi-item label="Custom Icon">
       <sdpi-file setting="customIcon" accept="image/png,image/svg+xml"></sdpi-file>
     </sdpi-item>
