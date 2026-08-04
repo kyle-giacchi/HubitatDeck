@@ -11,6 +11,7 @@ const COLORS = {
   idle: "#3a3a3a",
   offline: "#242424",
   warn: "#c9302c",
+  missing: "#5a4a1e",
   text: "#ffffff",
   dim: "#8a8a8a",
 } as const;
@@ -55,7 +56,7 @@ export function kelvinToCss(kelvin: number): string {
 }
 
 function background(state: IconState): string {
-  if (state.color) return state.color;
+  if (state.color) return escapeXml(state.color);
   switch (state.kind) {
     case "ok":
       return state.on ? COLORS.on : COLORS.off;
@@ -63,6 +64,8 @@ function background(state: IconState): string {
       return COLORS.offline;
     case "unauthorized":
       return COLORS.warn;
+    case "missing":
+      return COLORS.missing;
     default:
       return COLORS.idle;
   }

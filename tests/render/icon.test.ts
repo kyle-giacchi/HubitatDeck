@@ -24,6 +24,14 @@ it("escapes text so a device label cannot break the svg", () => {
   expect(svg).not.toContain('<"x">');
 });
 
+it("escapes a hostile color so it cannot break out of the fill attribute", () => {
+  const hostile = '"/><script>alert(1)</script>';
+  const svg = decode(renderIcon({ kind: "ok", color: hostile }));
+  expect(svg).not.toContain(hostile);
+  expect(svg).not.toContain("<script>");
+  expect(svg).toContain("&quot;/&gt;&lt;script&gt;");
+});
+
 it("draws a level arc only when a level is supplied", () => {
   expect(decode(renderIcon({ kind: "ok", on: true, level: 50 }))).toContain("stroke-dasharray");
   expect(decode(renderIcon({ kind: "ok", on: true }))).not.toContain("stroke-dasharray");
@@ -90,6 +98,12 @@ it("formats a chosen attribute with the requested precision", () => {
   expect(deviceIconState(sensor, "online", { attribute: "temperature" }).text).toBe("72");
 });
 
+function backgroundFill(svg: string): string {
+  const match = svg.match(/<rect[^>]*fill="([^"]*)"/);
+  if (!match) throw new Error("no background rect found");
+  return match[1];
+}
+
 it("renders each error state visually distinct from ok and from each other", () => {
   const ok = decode(renderIcon({ kind: "ok", on: true }));
   const unconfigured = decode(renderIcon({ kind: "unconfigured" }));
@@ -97,14 +111,20 @@ it("renders each error state visually distinct from ok and from each other", () 
   const offline = decode(renderIcon({ kind: "offline" }));
   const missing = decode(renderIcon({ kind: "missing" }));
 
-  const all = [ok, unconfigured, unauthorized, offline, missing];
-  for (let i = 0; i < all.length; i++) {
-    for (let j = i + 1; j < all.length; j++) {
-      expect(all[i]).not.toBe(all[j]);
+  const named = { ok, unconfigured, unauthorized, offline, missing };
+  const entries = Object.entries(named);
+  for (let i = 0; i < entries.length; i++) {
+    for (let j = i + 1; j < entries.length; j++) {
+      const [nameA, svgA] = entries[i];
+      const [nameB, svgB] = entries[j];
+      expect(svgA, `${nameA} vs ${nameB} full markup`).not.toBe(svgB);
+      // Distinct markup isn't enough on a physical key: the background swatch
+      // itself must differ, or two states read as identical at a glance.
+      expect(backgroundFill(svgA), `${nameA} vs ${nameB} background fill`).not.toBe(backgroundFill(svgB));
     }
   }
 
-  // Each error state carries a distinguishing marker (badge text or offline slash).
+  // Each error state also carries a distinguishing marker (badge text or offline slash).
   expect(unconfigured).toContain("SETUP");
   expect(unauthorized).toContain("AUTH");
   expect(missing).toContain(">?<");
