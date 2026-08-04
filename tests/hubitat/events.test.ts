@@ -57,6 +57,7 @@ it("connects and delivers events", async () => {
 });
 
 it("reports offline and schedules a retry when the hub goes away", async () => {
+  const errorLog = vi.spyOn(console, "error").mockImplementation(() => {});
   hub = await startFakeHub();
   const statuses: string[] = [];
 
@@ -70,6 +71,10 @@ it("reports offline and schedules a retry when the hub goes away", async () => {
   await vi.waitFor(() => expect(statuses).toContain("online"));
   await hub.close();
   await vi.waitFor(() => expect(statuses).toContain("offline"), { timeout: 5_000 });
+
+  // Finding 1: each retry must be logged with the attempt number and the delay.
+  expect(errorLog).toHaveBeenCalledWith(expect.stringMatching(/attempt 1.*2000ms/));
+  errorLog.mockRestore();
 });
 
 it("start() is idempotent and does not orphan a connection", async () => {
