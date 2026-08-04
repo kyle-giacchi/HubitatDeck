@@ -85,8 +85,10 @@ export function commandArg(
  *  where it means something. Also the trust boundary `resolvePress` checks
  *  against — deliberately as wide as the hub itself, no wider. */
 export function commandsFor(device: Device): string[] {
-  const reported = [...new Set(device.commands)];
-  return toggleCommand(device) ? ["toggle", ...reported] : reported;
+  // Some drivers report a real "toggle" of their own; the synthetic one must
+  // not double it up in the select.
+  const reported = device.commands;
+  return [...new Set(toggleCommand(device) ? ["toggle", ...reported] : reported)];
 }
 
 /** The commands CAPABILITY_COMMANDS promotes for this device, in declaration

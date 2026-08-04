@@ -412,3 +412,34 @@ it("clears a saved value the device's enum no longer allows", async () => {
     spy.mockRestore();
   }
 });
+
+it("pushes no arg for a command the new device does not have", async () => {
+  fake = await startFakeHub();
+  const pushes: Array<Record<string, unknown>> = [];
+  const spy = vi
+    .spyOn(streamDeck.ui, "sendToPropertyInspector")
+    .mockImplementation(async (payload: unknown) => {
+      pushes.push(payload as Record<string, unknown>);
+    });
+
+  try {
+    await hub.configure({ apiUrl: fake.apiUrl, accessToken: fake.token });
+
+    const control = new DeviceControl();
+    await control.onSendToPlugin({
+      action: {
+        id: "key-1",
+        // A lock carrying a dimmer's saved command: the command is pruned, so
+        // the arg must go with it rather than leaving a 0-100 Value box behind.
+        getSettings: async () => ({ deviceId: "2", command: "setLevel" }),
+        setSettings: async () => {},
+      },
+      payload: { event: "getDevices" },
+    } as never);
+
+    expect(pushes[0].arg).toBeNull();
+    expect((pushes[0].settings as Record<string, unknown>).command).toBeUndefined();
+  } finally {
+    spy.mockRestore();
+  }
+});

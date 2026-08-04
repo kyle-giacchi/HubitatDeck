@@ -146,7 +146,17 @@
         // Why the list is empty is the Hub status line's job to explain.
         setOptions("deviceId", payload.devices, "No devices — see Hub above");
         setOptions("command", payload.commands, "Select a device first", COMMAND_GROUPS);
-        setOptions("longPressCommand", payload.commands, "Select a device first", COMMAND_GROUPS);
+        // A select's placeholder option is disabled and hidden, so without an
+        // explicit entry there is no way back to "no long press" once one is
+        // picked — same dead end the Clear icon button exists to avoid.
+        setOptions(
+          "longPressCommand",
+          payload.commands.length
+            ? [{ value: "", label: "Nothing", group: "Common" }, ...payload.commands]
+            : [],
+          "Select a device first",
+          COMMAND_GROUPS,
+        );
       });
 
       function requestData() {

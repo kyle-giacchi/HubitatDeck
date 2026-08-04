@@ -147,33 +147,40 @@ export class DeviceControl extends RenderedAction<DeviceControlSettings> {
     const details = selected ? hub.cachedDeviceDetails(selected.id) : undefined;
     const commands = selected ? commandsFor(selected) : [];
 
-    const arg = commandArg(settings.command, details);
-    const longPressArg = commandArg(settings.longPressCommand, details);
-
     // Picking a new device leaves the old commands saved, and the selects
     // re-apply them — so the panel keeps showing commands the new device does
     // not have. The same is true of a value that is no longer in the enum
     // behind its command. Only prune when the device is actually known: a hub
     // blip empties the store and must not wipe a working key.
-    if (selected) {
-      const stale: Array<keyof DeviceControlSettings> = (
-        ["command", "longPressCommand"] as const
-      ).filter((key) => settings[key] && !commands.includes(settings[key] as string));
+    const stale: Array<keyof DeviceControlSettings> = selected
+      ? (["command", "longPressCommand"] as const).filter(
+          (key) => settings[key] && !commands.includes(settings[key] as string),
+        )
+      : [];
 
+    // Read off the *pruned* commands: an arg for a command that was just
+    // cleared would draw a Value box belonging to nothing.
+    const kept = stale.length
+      ? { ...settings, ...Object.fromEntries(stale.map((key) => [key, undefined])) }
+      : settings;
+    const arg = commandArg(kept.command, details);
+    const longPressArg = commandArg(kept.longPressCommand, details);
+
+    if (selected) {
       const staleValue = (key: "value" | "longPressValue", a: typeof arg) =>
         a !== undefined &&
         "values" in a &&
-        settings[key] !== undefined &&
-        settings[key] !== "" &&
-        !a.values.includes(String(settings[key]));
+        kept[key] !== undefined &&
+        kept[key] !== "" &&
+        !a.values.includes(String(kept[key]));
 
       if (staleValue("value", arg)) stale.push("value");
       if (staleValue("longPressValue", longPressArg)) stale.push("longPressValue");
+    }
 
-      if (stale.length) {
-        settings = { ...settings, ...Object.fromEntries(stale.map((key) => [key, undefined])) };
-        await action.setSettings(settings);
-      }
+    if (stale.length) {
+      settings = { ...settings, ...Object.fromEntries(stale.map((key) => [key, undefined])) };
+      await action.setSettings(settings);
     }
 
     await streamDeck.ui.sendToPropertyInspector({
