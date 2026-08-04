@@ -94,6 +94,16 @@ describe("HubitatClient", () => {
     await expect(client.listDevices()).rejects.toBeInstanceOf(HubitatUnreachableError);
   });
 
+  it("throws HubitatUnreachableError on a non-ok http status, without leaking the token", async () => {
+    hub = await startFakeHub({ errorStatus: 500 });
+    const client = new HubitatClient(hub.apiUrl, hub.token);
+
+    await expect(client.listDevices()).rejects.toBeInstanceOf(HubitatUnreachableError);
+    await expect(client.listDevices()).rejects.toMatchObject({
+      message: expect.not.stringContaining(hub.token),
+    });
+  });
+
   it("reads modes and hsm", async () => {
     hub = await startFakeHub();
     const client = new HubitatClient(hub.apiUrl, hub.token);

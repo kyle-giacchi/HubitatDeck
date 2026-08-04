@@ -46,7 +46,9 @@ export type FakeHub = {
   close(): Promise<void>;
 };
 
-export async function startFakeHub(opts: { token?: string } = {}): Promise<FakeHub> {
+export async function startFakeHub(
+  opts: { token?: string; errorStatus?: number } = {},
+): Promise<FakeHub> {
   const token = opts.token ?? "test-token";
   let devices: unknown[] = structuredClone(SAMPLE_DEVICES);
   const requests: string[] = [];
@@ -58,6 +60,11 @@ export async function startFakeHub(opts: { token?: string } = {}): Promise<FakeH
 
     if (url.searchParams.get("access_token") !== token) {
       res.writeHead(401).end("Unauthorized");
+      return;
+    }
+
+    if (opts.errorStatus !== undefined) {
+      res.writeHead(opts.errorStatus).end("Server error");
       return;
     }
 
