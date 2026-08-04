@@ -60,6 +60,20 @@ device, and show its live state on the key. Configure:
 - **Custom Icon** — an optional image shown on the key instead of the
   generated one.
 
+The Command list offers everything the hub reports for the chosen device,
+grouped by how likely you are to want it:
+
+- **Common** — the on/off, level, colour, and setpoint commands that suit the
+  device's capabilities, plus Toggle.
+- **More** — everything else the driver exposes.
+- **Advanced Options** — `configure`, `refresh`, `ping`, `initialize`, `poll`.
+  Nothing is hidden; a Refresh key for a sleepy battery sensor is a fine thing
+  to build.
+
+Commands that take a fixed set of values — a thermostat mode, a fan speed —
+show a dropdown of the values the hub accepts rather than a text box. Commands
+that take no value show no Value field at all.
+
 ### Device Status
 
 Display a single device attribute on a key — temperature, battery, a sensor
