@@ -7,7 +7,10 @@ import {
   hostFromApiUrl,
   isCloudUrl,
   normalizeApiUrl,
+  parseArgSpec,
+  parseCommands,
   parseDevice,
+  parseEnums,
 } from "../../src/hubitat/client";
 
 let hub: FakeHub;
@@ -193,5 +196,101 @@ describe("HubitatClient", () => {
     expect(hub.requests.at(-1)).toContain("/apps/api/1/modes/2?");
     await client.setHsm("armAway");
     expect(hub.requests.at(-1)).toContain("/apps/api/1/hsm/armAway?");
+  });
+});
+
+describe("parseArgSpec", () => {
+  it("parses a required numeric argument spec", () => {
+    expect(parseArgSpec("NUMBER, Level*")).toEqual({
+      name: "Level",
+      type: "NUMBER",
+      required: true,
+    });
+  });
+
+  it("parses an optional argument spec", () => {
+    expect(parseArgSpec("NUMBER, Duration")).toEqual({
+      name: "Duration",
+      type: "NUMBER",
+      required: false,
+    });
+  });
+
+  it("parses an enum argument spec", () => {
+    expect(parseArgSpec("ENUM, Mode*")).toEqual({ name: "Mode", type: "ENUM", required: true });
+  });
+
+  it("tolerates an argument spec with no name", () => {
+    expect(parseArgSpec("STRING")).toEqual({ name: "", type: "STRING", required: false });
+  });
+
+  it("rejects a non-string argument spec", () => {
+    expect(parseArgSpec(undefined)).toBeUndefined();
+    expect(parseArgSpec({ type: "NUMBER" })).toBeUndefined();
+    expect(parseArgSpec("")).toBeUndefined();
+  });
+});
+
+describe("parseCommands", () => {
+  it("parses a command list, defaulting a typeless command to no arguments", () => {
+    expect(
+      parseCommands([
+        { command: "on" },
+        { command: "setLevel", type: ["NUMBER, Level*", "NUMBER, Duration"] },
+      ]),
+    ).toEqual([
+      { command: "on", args: [] },
+      {
+        command: "setLevel",
+        args: [
+          { name: "Level", type: "NUMBER", required: true },
+          { name: "Duration", type: "NUMBER", required: false },
+        ],
+      },
+    ]);
+  });
+
+  it("skips command entries with no usable command name", () => {
+    expect(parseCommands([{ command: 5 }, "on", { command: "off" }])).toEqual([
+      { command: "off", args: [] },
+    ]);
+  });
+
+  it("returns an empty command list for a non-array payload", () => {
+    expect(parseCommands(undefined)).toEqual([]);
+    expect(parseCommands({ commands: [] })).toEqual([]);
+  });
+});
+
+describe("parseEnums", () => {
+  it("extracts enum values from the array attribute shape", () => {
+    expect(
+      parseEnums({
+        attributes: [
+          { name: "thermostatMode", currentValue: "heat", values: ["heat", "cool", "off"] },
+          { name: "temperature", currentValue: 71.5 },
+        ],
+      }),
+    ).toEqual({ thermostatMode: ["heat", "cool", "off"] });
+  });
+
+  it("ignores enum entries that are empty or not strings", () => {
+    expect(
+      parseEnums({
+        attributes: [
+          { name: "a", values: [] },
+          { name: "b", values: [1, 2] },
+          { name: "c", values: ["ok", 3] },
+        ],
+      }),
+    ).toEqual({ c: ["ok"] });
+  });
+
+  it("returns no enums for the map attribute shape", () => {
+    // /devices/all flattens dataType/values into the attribute map, where they
+    // belong to no particular attribute. Only the array shape is usable.
+    expect(
+      parseEnums({ attributes: { switch: "off", dataType: "ENUM", values: ["on", "off"] } }),
+    ).toEqual({});
   });
 });

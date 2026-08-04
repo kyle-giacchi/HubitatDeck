@@ -1,4 +1,4 @@
-import type { Device, DeviceId } from "./types";
+import type { CommandArgSpec, CommandInfo, Device, DeviceDetails, DeviceId } from "./types";
 
 export type Mode = { id: string; name: string; active: boolean };
 
@@ -85,6 +85,47 @@ export function parseDevice(raw: unknown): Device {
       .filter((c): c is string => typeof c === "string"),
     attributes,
   };
+}
+
+/** `"NUMBER, Level*"` -> `{ name: "Level", type: "NUMBER", required: true }`.
+ *  The trailing `*` is Hubitat's marker for a required argument. */
+export function parseArgSpec(raw: unknown): CommandArgSpec | undefined {
+  if (typeof raw !== "string") return undefined;
+  const [type, name = ""] = raw.split(",").map((part) => part.trim());
+  if (!type) return undefined;
+  return {
+    name: name.replace(/\*$/, "").trim(),
+    type: type.toUpperCase(),
+    required: name.endsWith("*"),
+  };
+}
+
+export function parseCommands(raw: unknown): CommandInfo[] {
+  return (Array.isArray(raw) ? raw : []).flatMap((entry) => {
+    const r = asRecord(entry);
+    if (typeof r.command !== "string") return [];
+    const args = (Array.isArray(r.type) ? r.type : [])
+      .map(parseArgSpec)
+      .filter((a): a is CommandArgSpec => a !== undefined);
+    return [{ command: r.command, args }];
+  });
+}
+
+/** Enum values live only on the `/devices/{id}` array attribute shape. The
+ *  `/devices/all` map shape flattens `dataType`/`values` in as sibling keys
+ *  belonging to no attribute — see the note in `parseDevice`. */
+export function parseEnums(raw: unknown): Record<string, string[]> {
+  const r = asRecord(raw);
+  if (!Array.isArray(r.attributes)) return {};
+
+  const enums: Record<string, string[]> = {};
+  for (const entry of r.attributes) {
+    const a = asRecord(entry);
+    if (typeof a.name !== "string" || !Array.isArray(a.values)) continue;
+    const values = a.values.filter((v): v is string => typeof v === "string");
+    if (values.length > 0) enums[a.name] = values;
+  }
+  return enums;
 }
 
 export class HubitatClient {
