@@ -1,0 +1,112 @@
+import { afterEach, describe, expect, it } from "vitest";
+import { startFakeHub, type FakeHub } from "../fixtures/fake-hub";
+import {
+  HubitatAuthError,
+  HubitatClient,
+  HubitatUnreachableError,
+  hostFromApiUrl,
+  isCloudUrl,
+  parseDevice,
+} from "../../src/hubitat/client";
+
+let hub: FakeHub;
+afterEach(async () => await hub?.close());
+
+describe("parseDevice", () => {
+  it("flattens attributes and normalises ids to strings", () => {
+    const d = parseDevice({
+      id: 7,
+      name: "Driver",
+      label: "Lamp",
+      capabilities: ["Switch"],
+      commands: [{ command: "on" }],
+      attributes: [{ name: "switch", currentValue: "on" }],
+    });
+    expect(d.id).toBe("7");
+    expect(d.attributes.switch).toBe("on");
+    expect(d.commands).toEqual(["on"]);
+  });
+
+  it("drops non-string entries from capabilities", () => {
+    const d = parseDevice({
+      id: "1",
+      name: "D",
+      label: "L",
+      capabilities: ["Switch", { attributes: [] }, "SwitchLevel"],
+      commands: [],
+      attributes: [],
+    });
+    expect(d.capabilities).toEqual(["Switch", "SwitchLevel"]);
+  });
+
+  it("falls back to name when label is absent", () => {
+    const d = parseDevice({ id: "1", name: "Driver", capabilities: [], commands: [], attributes: [] });
+    expect(d.label).toBe("Driver");
+  });
+});
+
+describe("url helpers", () => {
+  it("detects cloud endpoints", () => {
+    expect(isCloudUrl("https://cloud.hubitat.com/api/abc/apps/12")).toBe(true);
+    expect(isCloudUrl("http://192.168.1.2/apps/api/229")).toBe(false);
+  });
+
+  it("extracts host with port", () => {
+    expect(hostFromApiUrl("http://192.168.1.2:8080/apps/api/229")).toBe("192.168.1.2:8080");
+    expect(hostFromApiUrl("http://192.168.1.2/apps/api/229")).toBe("192.168.1.2");
+  });
+});
+
+describe("HubitatClient", () => {
+  it("lists devices", async () => {
+    hub = await startFakeHub();
+    const client = new HubitatClient(hub.apiUrl, hub.token);
+    const devices = await client.listDevices();
+
+    expect(devices).toHaveLength(3);
+    expect(devices[0].label).toBe("Kitchen Light");
+    expect(devices[0].capabilities).toEqual(["Switch", "SwitchLevel"]);
+    expect(devices[0].attributes.level).toBe(40);
+  });
+
+  it("builds command urls with and without a value", async () => {
+    hub = await startFakeHub();
+    const client = new HubitatClient(hub.apiUrl, hub.token);
+
+    await client.sendCommand("1", "on");
+    await client.sendCommand("1", "setLevel", 60);
+
+    expect(hub.requests.at(-2)).toContain("/apps/api/1/devices/1/on?");
+    expect(hub.requests.at(-1)).toContain("/apps/api/1/devices/1/setLevel/60?");
+  });
+
+  it("throws HubitatAuthError on a rejected token", async () => {
+    hub = await startFakeHub({ token: "right" });
+    const client = new HubitatClient(hub.apiUrl, "wrong");
+    await expect(client.listDevices()).rejects.toBeInstanceOf(HubitatAuthError);
+  });
+
+  it("throws HubitatUnreachableError when the hub is down", async () => {
+    hub = await startFakeHub();
+    const apiUrl = hub.apiUrl;
+    await hub.close();
+    const client = new HubitatClient(apiUrl, "token");
+    await expect(client.listDevices()).rejects.toBeInstanceOf(HubitatUnreachableError);
+  });
+
+  it("reads modes and hsm", async () => {
+    hub = await startFakeHub();
+    const client = new HubitatClient(hub.apiUrl, hub.token);
+
+    expect(await client.listModes()).toEqual([
+      { id: "1", name: "Day", active: true },
+      { id: "2", name: "Night", active: false },
+    ]);
+    expect(await client.getHsm()).toBe("disarmed");
+
+    await client.setMode("2");
+    expect(hub.requests.at(-1)).toContain("/apps/api/1/modes/2?");
+    await client.setHsm("armAway");
+    expect(hub.requests.at(-1)).toContain("/apps/api/1/hsm/armAway?");
+  });
+});
