@@ -30,6 +30,9 @@ it("maps each sensor capability to its own glyph", () => {
   expect(glyphFor(device(["Thermostat"]))).toBe(GLYPHS.thermostat);
   expect(glyphFor(device(["FanControl"]))).toBe(GLYPHS.fan);
   expect(glyphFor(device(["WindowShade"]))).toBe(GLYPHS.shade);
+  expect(glyphFor(device(["WindowBlind", "WindowShade"]))).toBe(GLYPHS.blind);
+  // Shade drivers drive position through SwitchLevel; that must not win.
+  expect(glyphFor(device(["WindowShade", "SwitchLevel", "Switch"]))).toBe(GLYPHS.shade);
   expect(glyphFor(device(["Battery"]))).toBe(GLYPHS.battery);
 });
 

@@ -19,7 +19,12 @@ export const GLYPHS = {
   presence: "M12 4a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM4 21a8 8 0 0 1 16 0z",
   thermostat: "M14 14.8V5a2 2 0 1 0-4 0v9.8a4 4 0 1 0 4 0zM11 5a1 1 0 0 1 2 0v6h-2z",
   fan: "M12 10.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zM12 3c3 0 4 2 4 3.5S14 9 12 10.5C12 7 11 3 12 3zM21 12c0 3-2 4-3.5 4S15 14 13.5 12.5C17 12.5 21 11 21 12zM12 21c-3 0-4-2-4-3.5S10 15 12 13.5C12 17 13 21 12 21zM3 12c0-3 2-4 3.5-4S9 10 10.5 11.5C7 11.5 3 13 3 12z",
-  shade: "M3 3h18v2H3zM4 6h16v3H4zM4 10h16v3H4zM4 14h16v3H4zM11 18h2v3h-2z",
+  /** Slats and a tilt cord — a venetian blind. */
+  blind: "M3 3h18v2H3zM4 6h16v3H4zM4 10h16v3H4zM4 14h16v3H4zM11 18h2v3h-2z",
+  /** A framed window with the fabric drawn part-way down, and its pull. The
+   *  slat stack alone reads as a list icon; the frame is what makes it a
+   *  window. */
+  shade: "M3 3h18v18H3zM5 5v14h14V5zM5 5h14v8H5zM11.5 13h1v3.5h-1zM10.8 16h2.4v1.6h-2.4z",
   // Shell, then the window as a reversed (hole) subpath, then the charge bar
   // inside it. Drawing the window in the same direction as the shell made it
   // a solid brick: same winding unions, it does not subtract.
@@ -43,10 +48,13 @@ export const GLYPH_NAMES = Object.keys(GLYPHS) as GlyphName[];
  */
 const BY_CAPABILITY: Array<[string, GlyphName]> = [
   ["Lock", "lock"],
+  // Above the bulbs: shade drivers routinely implement SwitchLevel to drive
+  // position, and a blind reports WindowShade as well as WindowBlind.
+  ["WindowBlind", "blind"],
+  ["WindowShade", "shade"],
   ["ColorControl", "bulb"],
   ["ColorTemperature", "bulb"],
   ["SwitchLevel", "bulb"],
-  ["WindowShade", "shade"],
   ["FanControl", "fan"],
   ["Thermostat", "thermostat"],
   ["ContactSensor", "contact"],

@@ -115,6 +115,30 @@ it("derives switch, level, colour, and lock state", () => {
   expect(lock.text).toBe("Locked");
 });
 
+it("reads a shade from position and windowShade, not from switch or level", () => {
+  const shade = (attributes: Device["attributes"]) =>
+    deviceIconState(device(attributes, ["WindowShade", "SwitchLevel"]), "online");
+
+  // Position is the reading; the state word only rings.
+  const part = shade({ windowShade: "partially open", position: 60 });
+  expect(part).toMatchObject({ text: "60%", level: 60, on: true, glyph: GLYPHS.shade });
+
+  // Closed reads like a switch that is off, mid-travel like something in flux.
+  expect(shade({ windowShade: "closed", position: 0 }).on).toBe(false);
+  expect(deviceIconState(device({ windowShade: "opening" }, ["WindowShade"]), "online", {
+    attribute: "windowShade",
+  })).toMatchObject({ text: "Opening", color: ACCENT.warn });
+
+  // No position reported: the word is all there is, and it must not be raw.
+  expect(shade({ windowShade: "closed" }).text).toBe("Closed");
+
+  // A blind speaks the same vocabulary under its own attribute name.
+  const blind = deviceIconState(device({ windowBlind: "open", tilt: 30 }, ["WindowBlind"]), "online", {
+    attribute: "tilt",
+  });
+  expect(blind).toMatchObject({ text: "30%", level: 30, on: true, glyph: GLYPHS.blind });
+});
+
 it("formats a chosen attribute with the requested precision", () => {
   const sensor = device({ temperature: 71.53 }, ["TemperatureMeasurement"]);
   expect(deviceIconState(sensor, "online", { attribute: "temperature", decimals: 1 }).text).toBe("71.5°");

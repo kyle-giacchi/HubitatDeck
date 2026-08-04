@@ -271,6 +271,21 @@ export function deviceIconState(
     if (state.text === undefined && state.on !== false) state.text = `${Math.round(level)}%`;
   }
 
+  // Shades: `position` is the reading worth printing — "Part Open" says less
+  // than "60%" — and `windowShade` carries the ring. Neither is `switch` or
+  // `level`, so without this a shade key drew a glyph and nothing else.
+  const shade = attributes.windowShade ?? attributes.windowBlind;
+  if (typeof shade === "string") {
+    state.on = shade !== "closed";
+    if (!opts.attribute) state.text = labelFor("windowShade", shade) ?? String(shade);
+  }
+
+  const position = num(attributes.position);
+  if (state.level === undefined && position !== undefined) {
+    state.level = position;
+    if (!opts.attribute) state.text = `${Math.round(position)}%`;
+  }
+
   // A chosen attribute with bounds gets the same arc, when a dimmer has not
   // already claimed it.
   if (state.level === undefined && opts.attribute) {

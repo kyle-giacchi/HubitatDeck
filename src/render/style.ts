@@ -48,6 +48,8 @@ export const ATTRIBUTE_STYLES: Record<string, AttributeStyle> = {
     accent: (v) => (Number(v) < 20 ? ACCENT.alert : Number(v) < 50 ? ACCENT.warn : ACCENT.on),
   },
   level: { unit: "%", gauge: PERCENT },
+  position: { unit: "%", gauge: PERCENT },
+  tilt: { unit: "%", gauge: PERCENT },
   illuminance: { unit: "lx", gauge: { min: 1, max: 10000, log: true } },
   power: { unit: "W" },
   energy: { unit: "kWh" },
@@ -62,6 +64,26 @@ export const ATTRIBUTE_STYLES: Record<string, AttributeStyle> = {
   contact: {
     labels: { open: "Open", closed: "Closed" },
     accent: (v) => (v === "open" ? ACCENT.warn : ACCENT.on),
+  },
+  // A shade is an actuator, not a sensor, so closed rings red the way a switch
+  // does — it is a state the user set, not an alarm. Mid-travel rings amber
+  // because the reading is about to be wrong.
+  windowShade: {
+    labels: {
+      open: "Open",
+      closed: "Closed",
+      "partially open": "Part Open",
+      opening: "Opening",
+      closing: "Closing",
+    },
+    accent: (v) =>
+      v === "opening" || v === "closing"
+        ? ACCENT.warn
+        : v === "closed"
+          ? ACCENT.off
+          : v === "unknown"
+            ? undefined
+            : ACCENT.on,
   },
   motion: {
     labels: { active: "Motion", inactive: "Clear" },
@@ -78,6 +100,9 @@ export const ATTRIBUTE_STYLES: Record<string, AttributeStyle> = {
     accent: (v) => (v === "present" ? ACCENT.on : ACCENT.off),
   },
 };
+
+/** A blind reports the same open/closed vocabulary under its own name. */
+ATTRIBUTE_STYLES.windowBlind = ATTRIBUTE_STYLES.windowShade;
 
 export function unitFor(attribute: string): string {
   return ATTRIBUTE_STYLES[attribute]?.unit ?? "";
