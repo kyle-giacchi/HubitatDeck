@@ -1,0 +1,97 @@
+# Hubitat for Stream Deck
+
+Control [Hubitat Elevation](https://hubitat.com/) devices, hub mode, Hubitat
+Safety Monitor, and scenes from a Stream Deck. Keys show live device state —
+switches, dimmers, locks, thermostats, bulbs, and sensors update the moment
+the hub reports a change, without polling every key.
+
+Requires Stream Deck software 7.1 or later.
+
+## Setup: the Hubitat Maker API
+
+This plugin talks to your hub through Hubitat's built-in **Maker API** app,
+not the cloud portal.
+
+1. On your Hubitat hub's web UI, go to **Apps** → **Add Built-In App** →
+   **Maker API**.
+2. Select every device you want to control or monitor from a Stream Deck key.
+3. Under **Application Details**, note two values:
+   - The **local URL** (looks like `http://192.168.1.2/apps/api/9`) — this is
+     the API URL the plugin needs.
+   - The **Access Token** (a long string of letters and numbers). Treat it
+     like a password: it grants full control of every device the app exposes.
+
+Enter the API URL and access token once, in any key's property inspector —
+they are shared global settings, so every Hubitat key on your Stream Deck
+uses the same hub connection.
+
+**Use the local URL, not the cloud URL.** A local URL lets the plugin open a
+live event socket to the hub, so keys update instantly. A cloud URL
+(`*.hubitat.com`) has no event socket available to it and falls back to
+polling the hub every 30 seconds instead — device state on the key can lag
+by up to that long.
+
+## Installing the plugin
+
+Download the latest `.streamDeckPlugin` file from this repository's
+[Releases](../../releases) page and double-click it. Stream Deck will install
+it and prompt you to restart the app if needed.
+
+## Actions
+
+### Device Control
+
+Send a command to a switch, dimmer, bulb, lock, thermostat, or similar
+device, and show its live state on the key. Configure:
+
+- **Device** — picked from the devices your Maker API app exposes.
+- **On Press** — Toggle (on/off or lock/unlock), send a specific command with
+  a value, or cycle through a list of values (e.g. brightness levels) each
+  press.
+- **On Long Press** — an optional second command, sent on a long press
+  instead of a tap.
+- **Custom Icon** — an optional image shown on the key instead of the
+  generated one.
+
+### Device Status
+
+Display a single device attribute on a key — temperature, battery, a sensor
+reading, and so on. Read-only: pressing the key does nothing.
+
+- **Device**, **Attribute** — which value to show.
+- **Decimals** — how many decimal places for a numeric reading.
+
+### Hub Control
+
+Set the hub's **Mode**, arm or disarm **Hubitat Safety Monitor**, or activate
+a **Scene** (a Hubitat "Scene Activator" virtual switch) with one press.
+
+- **Control** — Hub Mode, Safety Monitor, or Scene.
+- **Set To** — the specific mode, HSM state, or scene to trigger, populated
+  from your hub once Control is chosen.
+
+## Key states
+
+Every action shows one of four states when something is wrong, so a glance
+tells you what to fix:
+
+| State | Meaning |
+| --- | --- |
+| **SETUP** | API URL / access token / device not yet configured |
+| **AUTH** | The hub rejected the access token |
+| Dimmed, slashed | The hub could not be reached |
+| **?** | The configured device no longer exists on the hub |
+
+A failed command (e.g. the hub rejects a press) briefly flashes the
+Stream Deck's built-in alert (⚠) on that key.
+
+## Credits and trademarks
+
+This plugin is an independent rewrite of
+[ripnet/streamdeck-hubitat](https://github.com/ripnet/streamdeck-hubitat)
+(MIT licensed) for the current Stream Deck SDK — it shares no code with the
+original, but the idea and some naming choices are drawn from it.
+
+"Hubitat" and the Hubitat logo are trademarks of Hubitat, Inc. This project
+is not affiliated with or endorsed by Hubitat, Inc.; the name is used only to
+identify the hub this plugin integrates with.

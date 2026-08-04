@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <script src="https://cdn.jsdelivr.net/npm/@elgato/streamdeck@1/dist/browser.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sdpi-components@3/dist/sdpi-components.js"></script>
+  </head>
+  <body>
+    <sdpi-item label="API URL">
+      <sdpi-textfield setting="apiUrl" global placeholder="http://192.168.1.2/apps/api/229"></sdpi-textfield>
+    </sdpi-item>
+    <sdpi-item label="Access Token">
+      <sdpi-password setting="accessToken" global></sdpi-password>
+    </sdpi-item>
+
+    <sdpi-item label="Control">
+      <sdpi-select setting="target" default="mode">
+        <option value="mode">Hub Mode</option>
+        <option value="hsm">Safety Monitor</option>
+        <option value="scene">Scene</option>
+      </sdpi-select>
+    </sdpi-item>
+
+    <sdpi-item label="Set To">
+      <sdpi-select setting="value" id="value" placeholder="Select a control first"></sdpi-select>
+    </sdpi-item>
+
+    <sdpi-item label="Custom Icon">
+      <sdpi-file setting="customIcon" accept="image/png,image/svg+xml"></sdpi-file>
+    </sdpi-item>
+
+    <script>
+      const { streamDeckClient } = SDPIComponents;
+      let targets = { mode: [], hsm: [], scene: [] };
+
+      function setOptions(id, options, placeholder) {
+        const el = document.getElementById(id);
+        if (!el) {
+          console.error(`setOptions: no element with id "${id}"`);
+          return;
+        }
+        el.dataSource = options.length ? options : [{ value: "", label: placeholder, disabled: true }];
+      }
+
+      async function applyTarget() {
+        const settings = await streamDeckClient.getSettings();
+        const target = settings?.payload?.settings?.target ?? "mode";
+        const hint =
+          currentStatus === "unauthorized"
+            ? "Access token rejected"
+            : currentStatus === "offline"
+              ? "Hub unreachable"
+              : currentStatus === "unconfigured"
+                ? "Enter API URL and token"
+                : "Nothing available";
+        setOptions("value", targets[target] ?? [], hint);
+      }
+
+      let currentStatus = "unconfigured";
+
+      streamDeckClient.didReceiveGlobalSettings.subscribe(() => requestTargets());
+      streamDeckClient.didReceiveSettings.subscribe(() => applyTarget());
+
+      streamDeckClient.sendToPropertyInspector.subscribe(({ payload }) => {
+        if (payload?.event !== "targets") return;
+        currentStatus = payload.status;
+        targets = { mode: payload.mode, hsm: payload.hsm, scene: payload.scene };
+        applyTarget();
+      });
+
+      function requestTargets() {
+        streamDeckClient.send("sendToPlugin", { event: "getTargets" });
+      }
+
+      requestTargets();
+    </script>
+  </body>
+</html>
