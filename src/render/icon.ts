@@ -17,9 +17,13 @@ const COLORS = {
    *  swallows white text once a dim bulb's own colour goes near-black. */
   face: "#1c1c1c",
   idle: "#3a3a3a",
+  /** Failure faces stay dark and only just apart: the red ring `accent()` draws
+   *  is what says "broken", the badge says which, and the face only has to keep
+   *  two failures from being byte-identical. */
   offline: "#242424",
-  warn: "#c9302c",
-  missing: "#5a4a1e",
+  unauthorized: "#2a2222",
+  missing: "#2a2822",
+  error: ACCENT.error,
   text: "#ffffff",
   dim: "#8a8a8a",
 } as const;
@@ -76,7 +80,7 @@ function background(state: IconState): string {
     case "offline":
       return COLORS.offline;
     case "unauthorized":
-      return COLORS.warn;
+      return COLORS.unauthorized;
     case "missing":
       return COLORS.missing;
     default:
@@ -89,6 +93,11 @@ function background(state: IconState): string {
  *  means draw no ring: a read-only sensor has neither switch nor lock, so it
  *  has nothing to signal, and a grey ring on a dark face is just noise. */
 function accent(state: IconState): string | undefined {
+  // Red is reserved for this: the hub is unreachable or refusing us, or the
+  // device is gone. Not "unconfigured" — nothing is broken, it is just new.
+  if (state.kind === "offline" || state.kind === "unauthorized" || state.kind === "missing") {
+    return COLORS.error;
+  }
   if (state.kind !== "ok") return undefined;
   if (state.color) return escapeXml(state.color);
   if (state.on === undefined) return undefined;

@@ -35,7 +35,7 @@ it("colours a battery by how alarming it is", () => {
   expect(accentFor("battery", 50)).toBe(ACCENT.on);
   expect(accentFor("battery", 49)).toBe(ACCENT.warn);
   expect(accentFor("battery", 20)).toBe(ACCENT.warn);
-  expect(accentFor("battery", 19)).toBe(ACCENT.alert);
+  expect(accentFor("battery", 19)).toBe(ACCENT.error);
   // Declared but never reported. Number(null) is 0, which would ring red.
   expect(accentFor("battery", null)).toBeUndefined();
   expect(accentFor("battery", undefined)).toBeUndefined();
@@ -50,6 +50,24 @@ it("colours a binary sensor by its state, alerting only on the notable one", () 
   expect(accentFor("water", "dry")).toBeUndefined();
   expect(accentFor("presence", "present")).toBe(ACCENT.on);
   expect(accentFor("presence", "not present")).toBe(ACCENT.off);
+});
+
+it("spends red only on faults: every other resting state is green or grey", () => {
+  // The whole point of the palette. A device the user simply switched off must
+  // never look like a device that is broken.
+  for (const [attribute, value] of [
+    ["switch", "off"],
+    ["lock", "locked"],
+    ["windowShade", "closed"],
+    ["presence", "not present"],
+    ["thermostatOperatingState", "heating"],
+    ["contact", "open"],
+    ["motion", "active"],
+  ] as const) {
+    expect(accentFor(attribute, value), `${attribute}=${value}`).not.toBe(ACCENT.error);
+  }
+  // ...and the faults that do earn it.
+  expect(accentFor("battery", 5)).toBe(ACCENT.error);
 });
 
 it("gauges the bounded percentages and leaves unbounded readings alone", () => {

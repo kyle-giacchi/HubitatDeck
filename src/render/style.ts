@@ -11,14 +11,20 @@
 /** The ring palette. Here rather than in `icon.ts` so there is one set of
  *  values and one import direction: `icon.ts` reads this, never the reverse. */
 export const ACCENT = {
+  /** On / active. The only green. */
   on: "#3ddc84",
-  off: "#d64545",
+  /** Off / inactive. Grey, not red: a light the user turned off is not a fault,
+   *  and a deck of red keys trains you to ignore the one that means something. */
+  off: "#6e6e6e",
   /** Worth noticing, not worth alarm: a door left open, motion just now. */
   warn: "#d6a145",
-  /** Genuinely bad: a battery about to die. */
-  alert: "#d64545",
-  /** Notable but not a fault, e.g. a wet leak sensor. */
+  /** Something is wrong: device missing, hub offline or refusing us, a battery
+   *  about to strand a device. The only red — nothing else may use it. */
+  error: "#d64545",
+  /** Notable but not a fault, e.g. a wet leak sensor, a thermostat cooling. */
   info: "#4aa3d6",
+  /** Heat. Warm but not an error, so it cannot be red. */
+  heat: "#e2703a",
 } as const;
 
 export type AttributeStyle = {
@@ -45,7 +51,7 @@ export const ATTRIBUTE_STYLES: Record<string, AttributeStyle> = {
     unit: "%",
     gauge: PERCENT,
     // The one reading where the colour is the whole point.
-    accent: (v) => (Number(v) < 20 ? ACCENT.alert : Number(v) < 50 ? ACCENT.warn : ACCENT.on),
+    accent: (v) => (Number(v) < 20 ? ACCENT.error : Number(v) < 50 ? ACCENT.warn : ACCENT.on),
   },
   level: { unit: "%", gauge: PERCENT },
   position: { unit: "%", gauge: PERCENT },
@@ -65,7 +71,7 @@ export const ATTRIBUTE_STYLES: Record<string, AttributeStyle> = {
     labels: { open: "Open", closed: "Closed" },
     accent: (v) => (v === "open" ? ACCENT.warn : ACCENT.on),
   },
-  // A shade is an actuator, not a sensor, so closed rings red the way a switch
+  // A shade is an actuator, not a sensor, so closed rings grey the way a switch
   // does — it is a state the user set, not an alarm. Mid-travel rings amber
   // because the reading is about to be wrong.
   windowShade: {
@@ -86,7 +92,7 @@ export const ATTRIBUTE_STYLES: Record<string, AttributeStyle> = {
             : ACCENT.on,
   },
   // Three states, not two, and the glyph can only carry the shape — the ring is
-  // what makes heating red and cooling blue. Idle rings nothing: a thermostat
+  // what makes heating orange and cooling blue. Idle rings nothing: a thermostat
   // spends most of its life there and it is not a state worth a colour.
   thermostatOperatingState: {
     labels: {
@@ -99,7 +105,7 @@ export const ATTRIBUTE_STYLES: Record<string, AttributeStyle> = {
     },
     accent: (v) =>
       String(v).endsWith("heat") || v === "heating"
-        ? ACCENT.off
+        ? ACCENT.heat
         : String(v).endsWith("cool") || v === "cooling"
           ? ACCENT.info
           : undefined,
