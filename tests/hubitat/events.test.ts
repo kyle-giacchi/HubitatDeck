@@ -72,6 +72,22 @@ it("reports offline and schedules a retry when the hub goes away", async () => {
   await vi.waitFor(() => expect(statuses).toContain("offline"), { timeout: 5_000 });
 });
 
+it("start() is idempotent and does not orphan a connection", async () => {
+  hub = await startFakeHub();
+  const online = vi.fn();
+
+  socket = new EventSocket({
+    host: hub.host,
+    onEvent: () => {},
+    onStatus: (s) => s === "online" && online(),
+  });
+  socket.start();
+  socket.start();
+
+  await vi.waitFor(() => expect(online).toHaveBeenCalled());
+  await vi.waitFor(() => expect(hub.connectionCount).toBe(1));
+});
+
 it("stop() prevents any further reconnect", async () => {
   hub = await startFakeHub();
   const statuses: string[] = [];

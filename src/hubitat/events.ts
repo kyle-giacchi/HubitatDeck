@@ -47,6 +47,7 @@ export class EventSocket {
   }
 
   start(): void {
+    if (!this.#stopped) return; // already started; avoid orphaning the live socket
     this.#stopped = false;
     this.#connect();
   }
@@ -86,6 +87,9 @@ export class EventSocket {
       this.#ws = undefined;
       this.#opts.onStatus("offline");
       const delay = backoffDelay(this.#attempt++);
+      console.error(
+        `[hubitat] eventsocket disconnected from ${this.#opts.host}, retrying (attempt ${this.#attempt}) in ${delay}ms`,
+      );
       this.#retryTimer = setTimeout(() => this.#connect(), delay);
     };
 

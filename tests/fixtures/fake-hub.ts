@@ -41,6 +41,8 @@ export type FakeHub = {
   token: string;
   /** Every request path the hub received, in order. Query string included. */
   requests: string[];
+  /** Number of eventsocket clients currently connected. */
+  readonly connectionCount: number;
   emit(event: object): void;
   setDevices(devices: unknown[]): void;
   close(): Promise<void>;
@@ -99,6 +101,9 @@ export async function startFakeHub(
     host,
     token,
     requests,
+    get connectionCount() {
+      return sockets.size;
+    },
     emit: (event) => {
       for (const ws of sockets) ws.send(JSON.stringify(event));
     },
