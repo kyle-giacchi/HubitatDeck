@@ -2,8 +2,9 @@
 <html>
   <head>
     <meta charset="utf-8" />
-    <script src="https://cdn.jsdelivr.net/npm/@elgato/streamdeck@1/dist/browser.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/sdpi-components@3/dist/sdpi-components.js"></script>
+    <!-- Vendored (see ui/lib): a CDN dependency would leave this token-bearing panel blank on any offline or DNS-filtered network. -->
+    <script src="lib/streamdeck-browser.js"></script>
+    <script src="lib/sdpi-components.js"></script>
   </head>
   <body>
     <sdpi-item label="API URL">

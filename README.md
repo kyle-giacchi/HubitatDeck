@@ -87,6 +87,20 @@ tells you what to fix:
 A failed command (e.g. the hub rejects a press) briefly flashes the
 Stream Deck's built-in alert (⚠) on that key.
 
+## Vendored property-inspector scripts
+
+The property inspectors load their two browser libraries from
+`com.hubitatdeck.plugin.sdPlugin/ui/lib/` rather than a CDN, so the panel that
+holds your access token works on an offline or DNS-filtered network and cannot
+silently change version underneath you. Both are unmodified upstream builds:
+
+| File | Source | Version |
+| --- | --- | --- |
+| `streamdeck-browser.js` | npm `@elgato/streamdeck`, `dist/browser.js` | 1.2.1 |
+| `sdpi-components.js` | `https://sdpi-components.dev/releases/v3/sdpi-components.js` | 3.0.2 |
+
+To update, replace the file and record the new version here.
+
 ## Credits and trademarks
 
 This plugin is an independent rewrite of

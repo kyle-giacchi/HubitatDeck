@@ -305,6 +305,106 @@ it("a superseded configure() cannot resurrect after a later one wins (generation
   await vi.waitFor(() => expect(fake2.connectionCount).toBe(0));
 });
 
+it("retries the initial load until the hub answers, with no second configure()", async () => {
+  // Stream Deck launches at login, often before the network is up, and a hub
+  // reboot takes ~90s: the first GET /devices/all failing must not leave the
+  // plugin inert for the process lifetime.
+  const errorLog = vi.spyOn(console, "error").mockImplementation(() => {});
+  const probe = await startFakeHub();
+  const apiUrl = probe.apiUrl;
+  const token = probe.token;
+  const port = Number(new URL(apiUrl).port);
+  await probe.close(); // nothing is listening on that port any more
+
+  vi.useFakeTimers();
+  hub = new Hub();
+  await hub.configure({ apiUrl, accessToken: token });
+  expect(hub.status).toBe("offline"); // and, before the fix, permanently so
+
+  fake = await startFakeHub({ port, token }); // the hub finishes booting
+  await tick(2_000); // first backoff step (events.ts backoffDelay(0))
+  await vi.waitFor(() => expect(hub.status).toBe("online"));
+  expect(hub.devices()).toHaveLength(3);
+
+  // The retry got all the way to the transport, not just the device list.
+  await vi.waitFor(() => expect(fake.connectionCount).toBe(1));
+  errorLog.mockRestore();
+});
+
+it("does not retry a rejected token", async () => {
+  fake = await startFakeHub({ token: "right" });
+  vi.useFakeTimers();
+  hub = new Hub();
+  await hub.configure({ apiUrl: fake.apiUrl, accessToken: "wrong" });
+  expect(hub.status).toBe("unauthorized");
+
+  const after = fake.requests.length;
+  await tick(60_000); // several backoff steps' worth of virtual time
+  expect(fake.requests.length).toBe(after); // a bad token never heals; don't hammer the hub
+});
+
+it("a superseded configure() abandons its pending retry instead of writing into the new hub", async () => {
+  const errorLog = vi.spyOn(console, "error").mockImplementation(() => {});
+  const probe = await startFakeHub();
+  const deadUrl = probe.apiUrl;
+  const deadPort = Number(new URL(deadUrl).port);
+  await probe.close();
+
+  vi.useFakeTimers();
+  hub = new Hub();
+  await hub.configure({ apiUrl: deadUrl, accessToken: "test-token" });
+  expect(hub.status).toBe("offline"); // a retry is now pending against deadPort
+
+  fake2 = await startFakeHub(); // the user corrects the settings to a live hub
+  await hub.configure({ apiUrl: fake2.apiUrl, accessToken: fake2.token });
+  await vi.waitFor(() => expect(hub.status).toBe("online"));
+
+  // Bring the abandoned address up with devices the new hub does not have.
+  fake = await startFakeHub({ port: deadPort, token: "test-token" });
+  fake.setDevices([
+    { id: "9", name: "Stale", label: "Should never appear", capabilities: [], commands: [], attributes: [] },
+  ]);
+  await tick(60_000);
+  expect(fake.requests).toHaveLength(0); // the old generation's timer is gone, not merely ignored
+  expect(hub.device("9")).toBeUndefined();
+  expect(hub.status).toBe("online");
+  errorLog.mockRestore();
+});
+
+it("re-reads every device when the socket reconnects, so an outage loses no state", async () => {
+  // Hubitat's event socket has no replay: without a resync, an attribute that
+  // changed while the socket was down stays wrong on the key indefinitely.
+  const errorLog = vi.spyOn(console, "error").mockImplementation(() => {});
+  fake = await startFakeHub();
+  const token = fake.token;
+  const port = Number(new URL(fake.apiUrl).port);
+  hub = new Hub();
+  await hub.configure({ apiUrl: fake.apiUrl, accessToken: token });
+  await vi.waitFor(() => expect(hub.status).toBe("online"));
+  expect(hub.device("1")?.attributes.switch).toBe("off");
+
+  vi.useFakeTimers();
+  await fake.close(); // hub reboots; the socket drops
+  await vi.waitFor(() => expect(hub.status).toBe("offline"));
+
+  // While it was down, someone hit the wall switch.
+  fake2 = await startFakeHub({ port, token });
+  fake2.setDevices([
+    {
+      id: "1",
+      name: "Generic Zigbee Dimmer",
+      label: "Kitchen Light",
+      capabilities: ["Switch"],
+      commands: [{ command: "on" }],
+      attributes: [{ name: "switch", currentValue: "on" }],
+    },
+  ]);
+
+  await tick(2_000); // event socket's first backoff step
+  await vi.waitFor(() => expect(hub.device("1")?.attributes.switch).toBe("on"));
+  errorLog.mockRestore();
+});
+
 it("reconfiguring with a corrected token resumes from unauthorized", async () => {
   fake = await startFakeHub({ token: "right" });
   hub = new Hub();

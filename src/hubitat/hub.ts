@@ -1,5 +1,5 @@
 import { HubitatAuthError, HubitatClient, isCloudUrl, type Mode } from "./client";
-import { EventSocket } from "./events";
+import { backoffDelay, EventSocket } from "./events";
 import { DeviceStore } from "./store";
 import type { ConnectionStatus, Device, DeviceId, GlobalSettings } from "./types";
 
@@ -22,6 +22,8 @@ export class Hub {
   #client: HubitatClient | undefined;
   #socket: EventSocket | undefined;
   #poll: ReturnType<typeof setInterval> | undefined;
+  #retryTimer: ReturnType<typeof setTimeout> | undefined;
+  #retryAttempt = 0;
   #status: ConnectionStatus = "unconfigured";
   // Bumped by dispose() so an in-flight configure()/#refresh() from a
   // superseded call can tell it no longer owns the hub and bail instead of
@@ -46,11 +48,29 @@ export class Hub {
 
     const client = new HubitatClient(apiUrl, accessToken);
     this.#client = client;
+    this.#retryAttempt = 0;
     this.#setStatus("connecting");
 
+    await this.#start(apiUrl, client, generation);
+  }
+
+  /** Loads the device list and, once it lands, starts the transport that keeps
+   *  it live. Reschedules itself with the event socket's backoff while the hub
+   *  is merely unreachable — Stream Deck routinely launches before the network
+   *  is up, and a hub reboot takes ~90s — so state restores without the user
+   *  re-saving settings. An auth failure is terminal: a bad token never heals. */
+  async #start(apiUrl: string, client: HubitatClient, generation: number): Promise<void> {
     const loaded = await this.#refresh(generation);
     if (generation !== this.#generation) return; // superseded while awaiting
-    if (!loaded) return;
+    if (!loaded) {
+      if (this.#status === "offline") {
+        this.#retryTimer = setTimeout(
+          () => void this.#start(apiUrl, client, generation),
+          backoffDelay(this.#retryAttempt++),
+        );
+      }
+      return;
+    }
 
     if (isCloudUrl(apiUrl)) {
       // No local event socket over cloud; fall back to polling.
@@ -58,12 +78,20 @@ export class Hub {
       return;
     }
 
+    // The socket has no replay, so everything the hub changed while it was down
+    // is only recoverable by re-reading every device on each *re*-connect. The
+    // first open is already covered by the #refresh() above.
+    let opened = false;
     const socket = new EventSocket({
       host: client.host,
       onEvent: (event) => this.#store.applyEvent(event),
       onStatus: (status) => {
         if (generation !== this.#generation) return; // socket outlived its configure()
         if (this.#status === "unauthorized") return;
+        if (status === "online") {
+          if (opened) void this.#refresh(generation);
+          opened = true;
+        }
         this.#setStatus(status);
       },
     });
@@ -185,6 +213,8 @@ export class Hub {
     this.#socket?.stop();
     this.#socket = undefined;
     this.#clearPoll();
+    clearTimeout(this.#retryTimer);
+    this.#retryTimer = undefined;
     this.#client = undefined;
   }
 

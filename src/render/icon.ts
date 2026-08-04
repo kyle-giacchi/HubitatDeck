@@ -59,6 +59,10 @@ function background(state: IconState): string {
   if (state.color) return escapeXml(state.color);
   switch (state.kind) {
     case "ok":
+      // A read-only sensor reports neither switch nor lock, so it has no on/off
+      // concept at all. Painting it the "off" red made a healthy reading look
+      // like a fault - and near-identical to the auth warning.
+      if (state.on === undefined) return COLORS.idle;
       return state.on ? COLORS.on : COLORS.off;
     case "offline":
       return COLORS.offline;
@@ -77,18 +81,34 @@ function badge(kind: IconState["kind"]): string {
   return `<text x="${CENTRE}" y="${SIZE - 18}" font-family="sans-serif" font-size="20" font-weight="600" fill="${COLORS.text}" text-anchor="middle">${escapeXml(label)}</text>`;
 }
 
-/** An unchanged key state must not re-render or re-transmit. Bounded because
- *  the key space is small: a handful of states per configured key. Keyed by
+/** An unchanged key state must not re-render or re-transmit. Keyed by
  *  JSON.stringify, which walks every own-enumerable field of IconState, so a
- *  field added to the type without a matching test is still included. */
+ *  field added to the type without a matching test is still included.
+ *
+ *  Bounded: the key space is open-ended now that a sensor's free-form reading
+ *  is part of the key, so a plugin left running for weeks would otherwise grow
+ *  a new ~1-2 KB entry per distinct reading (two copies of the user's icon,
+ *  when a custom one is set). Map iterates in insertion order, so evicting the
+ *  first key is LRU as long as a hit reinserts. */
+export const RENDER_CACHE_MAX = 500;
 const cache = new Map<string, string>();
+
+/** Exposed for the eviction test; nothing in the plugin reads it. */
+export function renderCacheSize(): number {
+  return cache.size;
+}
 
 export function renderIcon(state: IconState): string {
   const key = JSON.stringify(state);
   const hit = cache.get(key);
-  if (hit !== undefined) return hit;
+  if (hit !== undefined) {
+    cache.delete(key); // reinsert so an actively-used key is not the one evicted
+    cache.set(key, hit);
+    return hit;
+  }
 
   const rendered = draw(state);
+  if (cache.size >= RENDER_CACHE_MAX) cache.delete(cache.keys().next().value!);
   cache.set(key, rendered);
   return rendered;
 }

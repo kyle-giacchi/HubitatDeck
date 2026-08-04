@@ -53,7 +53,10 @@ export type FakeHub = {
 };
 
 export async function startFakeHub(
-  opts: { token?: string; errorStatus?: number } = {},
+  /** `port` pins the listener so a hub can be stopped and brought back up on the
+   *  same address, which is what a hub reboot looks like to the plugin. Omit it
+   *  (the default) to take any free ephemeral port. */
+  opts: { token?: string; errorStatus?: number; port?: number } = {},
 ): Promise<FakeHub> {
   let token = opts.token ?? "test-token";
   let errorStatus = opts.errorStatus;
@@ -97,7 +100,7 @@ export async function startFakeHub(
     ws.on("close", () => sockets.delete(ws));
   });
 
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  await new Promise<void>((resolve) => server.listen(opts.port ?? 0, "127.0.0.1", resolve));
   const port = (server.address() as { port: number }).port;
   const host = `127.0.0.1:${port}`;
 

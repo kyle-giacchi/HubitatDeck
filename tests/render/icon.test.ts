@@ -1,5 +1,12 @@
 import { expect, it } from "vitest";
-import { deviceIconState, hsvToCss, kelvinToCss, renderIcon } from "../../src/render/icon";
+import {
+  deviceIconState,
+  hsvToCss,
+  kelvinToCss,
+  RENDER_CACHE_MAX,
+  renderCacheSize,
+  renderIcon,
+} from "../../src/render/icon";
 import type { Device } from "../../src/hubitat/types";
 
 function decode(dataUri: string): string {
@@ -148,6 +155,35 @@ it("keys the cache on every field of IconState, not a hand-picked subset", () =>
   expect(renderIcon({ kind: "ok", color: "#111" })).not.toBe(renderIcon({ kind: "ok", color: "#222" }));
   expect(renderIcon({ kind: "ok", text: "a" })).not.toBe(renderIcon({ kind: "ok", text: "b" }));
   expect(renderIcon({ kind: "ok", customIcon: "data:x" })).not.toBe(renderIcon({ kind: "ok", customIcon: "data:y" }));
+});
+
+it("paints a read-only sensor a neutral background, not the off red", () => {
+  const sensor = device({ temperature: 71.5, battery: 88 }, ["TemperatureMeasurement", "Battery"]);
+  const state = deviceIconState(sensor, "online", { attribute: "temperature", decimals: 1 });
+  expect(state.on).toBeUndefined(); // a sensor has no switch or lock: no on/off concept
+
+  const sensorFill = backgroundFill(decode(renderIcon(state)));
+  // Not the "device is off" red, and not the auth-failure red it sits next to:
+  // a healthy reading must not read as a fault.
+  expect(sensorFill).not.toBe(backgroundFill(decode(renderIcon({ kind: "ok", on: false }))));
+  expect(sensorFill).not.toBe(backgroundFill(decode(renderIcon({ kind: "unauthorized" }))));
+  expect(sensorFill).toBe("#3a3a3a");
+
+  // A genuine on/off device is unaffected.
+  expect(backgroundFill(decode(renderIcon({ kind: "ok", on: true })))).toBe("#3ddc84");
+  expect(backgroundFill(decode(renderIcon({ kind: "ok", on: false })))).toBe("#d64545");
+});
+
+it("bounds the render cache and still returns the same string on a hit", () => {
+  // Sensor text is free-form, so the key space is open-ended: a plugin left
+  // running for weeks must not accumulate an entry per distinct reading.
+  for (let i = 0; i < RENDER_CACHE_MAX * 2; i++) renderIcon({ kind: "ok", text: `reading-${i}` });
+  // 1000 distinct keys went in; eviction is the only way the cap can hold.
+  expect(renderCacheSize()).toBe(RENDER_CACHE_MAX);
+
+  const first = renderIcon({ kind: "ok", text: "hot" });
+  expect(renderIcon({ kind: "ok", text: "hot" })).toBe(first); // a hit still serves the same render
+  expect(renderCacheSize()).toBe(RENDER_CACHE_MAX); // and the cap holds across both
 });
 
 it("clamps negative decimals instead of throwing", () => {
