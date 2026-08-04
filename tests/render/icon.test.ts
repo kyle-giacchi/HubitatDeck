@@ -481,7 +481,7 @@ it("drops a state word the glyph and ring already say, but never a number", () =
   const auto = deviceIconState(motion, "online", { attribute: "motion" });
   expect(auto.text).toBeUndefined();
   // The state still shows — as the icon and the ring, which is the point.
-  expect(auto.glyph).toBe(GLYPHS.motion);
+  expect(auto.glyph).toBe(GLYPHS.motionActive);
   expect(auto.color).toBe(ACCENT.warn);
 
   // A number is not a word any icon can say.

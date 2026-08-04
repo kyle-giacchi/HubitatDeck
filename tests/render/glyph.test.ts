@@ -36,6 +36,20 @@ it("maps each sensor capability to its own glyph", () => {
   expect(glyphFor(device(["Battery"]))).toBe(GLYPHS.battery);
 });
 
+it("swaps motion and presence for their active form, and only for their own device", () => {
+  const sensing = (capabilities: string[], attributes: Device["attributes"]): Device => ({
+    ...device(capabilities),
+    attributes,
+  });
+
+  expect(glyphFor(sensing(["MotionSensor"], { motion: "active" }))).toBe(GLYPHS.motionActive);
+  expect(glyphFor(sensing(["MotionSensor"], { motion: "inactive" }))).toBe(GLYPHS.motion);
+  expect(glyphFor(sensing(["PresenceSensor"], { presence: "present" }))).toBe(GLYPHS.presenceHome);
+  expect(glyphFor(sensing(["PresenceSensor"], { presence: "not present" }))).toBe(GLYPHS.presence);
+  // A device that merely reports the attribute keeps its own glyph.
+  expect(glyphFor(sensing(["Thermostat"], { presence: "present" }))).toBe(GLYPHS.thermostat);
+});
+
 it("resolves an explicit override by name and refuses anything else", () => {
   expect(glyphByName("bulb")).toBe(GLYPHS.bulb);
   expect(glyphByName("lock")).toBe(GLYPHS.lock);
