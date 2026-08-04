@@ -24,20 +24,28 @@
   }
 
   /** Rooms first, alphabetically, with the unassigned devices last — a device
-   *  with no room should not sort into the R's. */
-  function toOptgroups(items) {
+   *  with no room should not sort into the R's. `order`, when given, replaces
+   *  that with a fixed sequence: command groups read Common, More, Advanced
+   *  Options, which is neither alphabetical nor stable across locales. */
+  function toOptgroups(items, order) {
     const rooms = new Map();
     for (const item of items) {
       const room = item.group || UNGROUPED;
       if (!rooms.has(room)) rooms.set(room, []);
       rooms.get(room).push(toOption(item));
     }
+    // Anything the caller did not name sorts after everything it did.
+    const rank = (name) => {
+      const at = order.indexOf(name);
+      return at === -1 ? order.length : at;
+    };
     return [...rooms.entries()]
-      .sort(([a], [b]) =>
-        a === UNGROUPED || b === UNGROUPED
+      .sort(([a], [b]) => {
+        if (order) return rank(a) - rank(b) || a.localeCompare(b);
+        return a === UNGROUPED || b === UNGROUPED
           ? Number(a === UNGROUPED) - Number(b === UNGROUPED)
-          : a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" }),
-      )
+          : a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" });
+      })
       .map(([room, options]) => {
         const group = document.createElement("optgroup");
         group.label = room;
@@ -46,7 +54,7 @@
       });
   }
 
-  window.setOptions = (id, options, placeholder) => {
+  window.setOptions = (id, options, placeholder, groupOrder) => {
     const el = document.getElementById(id);
     if (!el) {
       console.error(`setOptions: no element with id "${id}"`);
@@ -64,7 +72,7 @@
     // when nobody has one would file every device under a single "No Room"
     // heading, which is strictly worse than the flat list.
     const grouped = items.some((item) => item.group);
-    el.replaceChildren(...(grouped ? toOptgroups(items) : items.map(toOption)));
+    el.replaceChildren(...(grouped ? toOptgroups(items, groupOrder) : items.map(toOption)));
   };
 
   document.getElementById("hubSetup").innerHTML = `
