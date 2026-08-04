@@ -155,3 +155,15 @@ it("activates each target through its own endpoint", async () => {
   expect(paths.some((r) => r.includes("/hsm/disarm"))).toBe(true);
   expect(paths.some((r) => r.includes("/devices/9/on"))).toBe(true);
 });
+
+// --- A target string this build does not know: from a profile written by
+// another version. Every entry point must answer, not throw. ---
+
+it("fails closed on an unknown target instead of throwing", async () => {
+  const unknown = "doorbell" as unknown as Parameters<typeof looksStale>[0];
+
+  expect(looksStale(unknown, "1", "online")).toBe(true);
+  expect(await options(unknown)).toEqual([]);
+  expect(await validate(unknown, "1")).toBe(false);
+  expect(await activate(unknown, "1")).toBe(false);
+});

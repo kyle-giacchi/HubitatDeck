@@ -17,6 +17,17 @@ export function normalizeApiUrl(apiUrl: string): string {
     .replace(/\/+$/, "");
 }
 
+/** `new URL` throws on what a user can easily paste — a hostname with a space,
+ *  a bare token, an empty box. Everything downstream (`isCloudUrl`, `host`,
+ *  the event socket) assumes the URL parses, so check once, up front. */
+export function isValidApiUrl(apiUrl: string): boolean {
+  try {
+    return new URL(normalizeApiUrl(apiUrl)).hostname !== "";
+  } catch {
+    return false;
+  }
+}
+
 /** Cloud endpoints cannot serve the local event socket. */
 export function isCloudUrl(apiUrl: string): boolean {
   return new URL(normalizeApiUrl(apiUrl)).hostname.endsWith("hubitat.com");

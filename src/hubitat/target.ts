@@ -89,18 +89,22 @@ const TARGETS: Record<HubTarget, TargetRules> = {
   },
 };
 
+/** `target` is typed, but it arrives from saved settings — a profile written by
+ *  an older or newer build can name a target this one has never heard of, and
+ *  an unguarded `TARGETS[target]` throws. `looksStale` runs on the render path,
+ *  where that means a key that never draws. Fail closed instead. */
 export async function options(target: HubTarget): Promise<TargetOption[]> {
-  return await TARGETS[target].options();
+  return (await TARGETS[target]?.options()) ?? [];
 }
 
 export async function validate(target: HubTarget, value: string): Promise<boolean> {
-  return await TARGETS[target].validate(value);
+  return (await TARGETS[target]?.validate(value)) ?? false;
 }
 
 export function looksStale(target: HubTarget, value: string, status: ConnectionStatus): boolean {
-  return TARGETS[target].looksStale(value, status);
+  return TARGETS[target]?.looksStale(value, status) ?? true;
 }
 
 export async function activate(target: HubTarget, value: string): Promise<boolean> {
-  return await TARGETS[target].activate(value);
+  return (await TARGETS[target]?.activate(value)) ?? false;
 }

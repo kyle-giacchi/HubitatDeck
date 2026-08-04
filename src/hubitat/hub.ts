@@ -1,4 +1,4 @@
-import { HubitatAuthError, HubitatClient, isCloudUrl, type Mode } from "./client";
+import { HubitatAuthError, HubitatClient, isCloudUrl, isValidApiUrl, type Mode } from "./client";
 import { backoffDelay, EventSocket } from "./events";
 import { DeviceStore } from "./store";
 import type { ConnectionStatus, Device, DeviceDetails, DeviceId, GlobalSettings } from "./types";
@@ -65,7 +65,10 @@ export class Hub {
     this.#credentials = credentials;
     const generation = this.#generation;
 
-    if (!apiUrl || !accessToken) {
+    // A URL that cannot be parsed is a setup mistake, not an outage: `client.host`
+    // and `isCloudUrl` both throw on one, out of an async handler nothing catches.
+    // Report it as "not set up" rather than crashing or retrying forever.
+    if (!apiUrl || !accessToken || !isValidApiUrl(apiUrl)) {
       this.#setStatus("unconfigured");
       return;
     }
@@ -287,7 +290,17 @@ export class Hub {
   #setStatus(status: ConnectionStatus): void {
     if (this.#status === status) return;
     this.#status = status;
-    for (const listener of this.#statusListeners) listener(status);
+    // One throwing listener must not stop the rest from hearing about it, the
+    // way DeviceStore#notify already guarantees for device updates — and must
+    // not escape into #refresh's catch, which would read a render failure as
+    // the hub going offline.
+    for (const listener of this.#statusListeners) {
+      try {
+        listener(status);
+      } catch (error) {
+        console.error("Hub status listener threw:", error);
+      }
+    }
   }
 }
 

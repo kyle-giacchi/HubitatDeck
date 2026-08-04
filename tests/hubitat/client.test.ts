@@ -6,6 +6,7 @@ import {
   HubitatUnreachableError,
   hostFromApiUrl,
   isCloudUrl,
+  isValidApiUrl,
   normalizeApiUrl,
   parseArgSpec,
   parseCommands,
@@ -110,6 +111,17 @@ describe("url helpers", () => {
   it("detects cloud endpoints", () => {
     expect(isCloudUrl("https://cloud.hubitat.com/api/abc/apps/12")).toBe(true);
     expect(isCloudUrl("http://192.168.1.2/apps/api/229")).toBe(false);
+  });
+
+  it("rejects a paste that is not a URL at all", () => {
+    expect(isValidApiUrl("http://192.168.1.2/apps/api/229")).toBe(true);
+    expect(isValidApiUrl("  192.168.1.2/apps/api/229/  ")).toBe(true);
+    // What a user actually pastes into the wrong box: the token, a hub name
+    // with a space, nothing.
+    expect(isValidApiUrl("a1b2c3d4-0000-0000-0000-abcdef")).toBe(true); // parses as a host; the hub call is what rejects it
+    expect(isValidApiUrl("my hub")).toBe(false);
+    expect(isValidApiUrl("")).toBe(false);
+    expect(isValidApiUrl("http://")).toBe(false);
   });
 
   it("extracts host with port", () => {

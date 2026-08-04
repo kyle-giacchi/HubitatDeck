@@ -69,7 +69,17 @@ export class EventSocket {
     if (this.#stopped) return;
     this.#opts.onStatus("connecting");
 
-    const ws = new WebSocket(`ws://${this.#opts.host}/eventsocket`);
+    let ws: WebSocket;
+    try {
+      ws = new WebSocket(`ws://${this.#opts.host}/eventsocket`);
+    } catch (error) {
+      // A host the URL parser rejects throws here, synchronously — and this
+      // runs from a timer, where an escaping throw is an uncaught exception
+      // that takes the whole plugin host down. Treat it as a disconnect.
+      this.#ws = undefined;
+      this.#scheduleRetry(error);
+      return;
+    }
     this.#ws = ws;
 
     ws.onopen = () => {
@@ -82,18 +92,22 @@ export class EventSocket {
       if (event) this.#opts.onEvent(event);
     };
 
-    const scheduleRetry = () => {
+    const onClose = () => {
       if (this.#stopped || this.#ws !== ws) return;
       this.#ws = undefined;
-      this.#opts.onStatus("offline");
-      const delay = backoffDelay(this.#attempt++);
-      console.error(
-        `[hubitat] eventsocket disconnected from ${this.#opts.host}, retrying (attempt ${this.#attempt}) in ${delay}ms`,
-      );
-      this.#retryTimer = setTimeout(() => this.#connect(), delay);
+      this.#scheduleRetry();
     };
 
-    ws.onclose = scheduleRetry;
+    ws.onclose = onClose;
     ws.onerror = () => ws.close();
+  }
+
+  #scheduleRetry(error?: unknown): void {
+    this.#opts.onStatus("offline");
+    const delay = backoffDelay(this.#attempt++);
+    const message = `[hubitat] eventsocket disconnected from ${this.#opts.host}, retrying (attempt ${this.#attempt}) in ${delay}ms`;
+    if (error === undefined) console.error(message);
+    else console.error(message, error);
+    this.#retryTimer = setTimeout(() => this.#connect(), delay);
   }
 }

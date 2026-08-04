@@ -8,6 +8,18 @@ import type { GlobalSettings } from "./hubitat/types";
 
 streamDeck.logger.setLevel("info");
 
+// Node exits the process on an unhandled rejection, and this plugin is full of
+// deliberate fire-and-forget work (`void this.#sendOptions(…)`, `void
+// action.setImage(…)`, the poll and retry timers). One rejected push to a panel
+// that just closed would otherwise take every key on the deck dead until the
+// user restarts Stream Deck. A stale key beats no plugin.
+process.on("unhandledRejection", (reason) => {
+  streamDeck.logger.error("Unhandled promise rejection", reason);
+});
+process.on("uncaughtException", (error) => {
+  streamDeck.logger.error("Uncaught exception", error);
+});
+
 streamDeck.actions.registerAction(new DeviceControl());
 streamDeck.actions.registerAction(new DeviceStatus());
 streamDeck.actions.registerAction(new HubControl());
