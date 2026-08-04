@@ -1,0 +1,52 @@
+import type { Device } from "../hubitat/types";
+
+/** Commands we render UI for, grouped by the capability that unlocks them.
+ *  Anything a device reports but that is not listed here (configure, refresh,
+ *  ping, and driver-specific extras) is deliberately not offered. */
+const CAPABILITY_COMMANDS: Array<{ capability: string; commands: string[] }> = [
+  { capability: "Switch", commands: ["on", "off", "toggle"] },
+  { capability: "Lock", commands: ["lock", "unlock", "toggle"] },
+  { capability: "SwitchLevel", commands: ["setLevel"] },
+  { capability: "ColorControl", commands: ["setHue", "setSaturation", "setColor"] },
+  { capability: "ColorTemperature", commands: ["setColorTemperature"] },
+  { capability: "Thermostat", commands: ["setHeatingSetpoint", "setCoolingSetpoint"] },
+  { capability: "ThermostatHeatingSetpoint", commands: ["setHeatingSetpoint"] },
+  { capability: "ThermostatCoolingSetpoint", commands: ["setCoolingSetpoint"] },
+  { capability: "WindowShade", commands: ["open", "close", "setPosition"] },
+  { capability: "Valve", commands: ["open", "close"] },
+];
+
+/** "toggle" is ours, not Hubitat's, so it is never in device.commands. */
+const SYNTHETIC = new Set(["toggle"]);
+
+export function commandsFor(device: Device): string[] {
+  const available = new Set(device.commands);
+  const result: string[] = [];
+
+  for (const { capability, commands } of CAPABILITY_COMMANDS) {
+    if (!device.capabilities.includes(capability)) continue;
+    for (const command of commands) {
+      if (result.includes(command)) continue;
+      if (SYNTHETIC.has(command) || available.has(command)) result.push(command);
+    }
+  }
+  return result;
+}
+
+export function toggleCommand(device: Device): string | undefined {
+  if (device.capabilities.includes("Switch")) {
+    return device.attributes.switch === "on" ? "off" : "on";
+  }
+  if (device.capabilities.includes("Lock")) {
+    return device.attributes.lock === "locked" ? "unlock" : "lock";
+  }
+  return undefined;
+}
+
+/** Next value above `current`, wrapping to the first. Used by tapBehavior "cycle". */
+export function nextCycleValue(values: number[], current: number | undefined): number {
+  if (values.length === 0) return current ?? 0;
+  const sorted = [...values].sort((a, b) => a - b);
+  if (current === undefined) return sorted[0];
+  return sorted.find((v) => v > current) ?? sorted[0];
+}

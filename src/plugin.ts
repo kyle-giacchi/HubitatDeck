@@ -1,8 +1,22 @@
 import streamDeck from "@elgato/streamdeck";
 
-// @elgato/streamdeck@2.x models LogLevel as a string-literal type, not a
-// runtime enum, so there is no `LogLevel.INFO` to import; "info" is
-// equivalent.
+import { DeviceControl } from "./actions/device-control";
+import { DeviceStatus } from "./actions/device-status";
+import { HubControl } from "./actions/hub-control";
+import { hub } from "./hubitat/hub";
+import type { GlobalSettings } from "./hubitat/types";
+
 streamDeck.logger.setLevel("info");
 
-streamDeck.connect();
+streamDeck.actions.registerAction(new DeviceControl());
+streamDeck.actions.registerAction(new DeviceStatus());
+streamDeck.actions.registerAction(new HubControl());
+
+// Global settings changing means a new hub, a new token, or both: reconfigure.
+streamDeck.settings.onDidReceiveGlobalSettings<GlobalSettings>(async (ev) => {
+  streamDeck.logger.info("Global settings changed, reconfiguring hub connection");
+  await hub.configure(ev.settings);
+});
+
+await streamDeck.connect();
+await streamDeck.settings.getGlobalSettings<GlobalSettings>();
