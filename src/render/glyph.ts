@@ -11,14 +11,19 @@ export const GLYPHS = {
   plug: "M9 2v6H7v3a5 5 0 0 0 4 4.9V22h2v-6.1A5 5 0 0 0 17 11V8h-2V2h-2v6h-2V2z",
   lock: "M6 10h12v11H6zM9 10V7a3 3 0 0 1 6 0v3h-2V7a1 1 0 0 0-2 0v3z",
   contact: "M6 3h12v18H6zm9 8a1 1 0 1 0 0 2 1 1 0 0 0 0-2z",
+  // A running figure. The obvious "dot with arcs fanning out above it" is the
+  // wifi icon, not a motion icon, and reads as wifi on a key.
   motion:
-    "M12 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM8 14.2l1.4 1.4a4 4 0 0 1 5.6 0L16.4 14.2a6 6 0 0 0-8.4 0zM5 11.3l1.4 1.4a8 8 0 0 1 11.4 0L19.2 11.3a10 10 0 0 0-14.2 0z",
+    "M14 2.2a2.2 2.2 0 1 1 0 4.4 2.2 2.2 0 0 1 0-4.4zM14.2 7.6L12 13.6 10 12.8 12.2 6.8zM11.8 12.5L14.4 15.5 12.8 16.9 10.2 13.9zM14.7 16.2v4.3h-2.2v-4.3zM11.8 14L8.4 17.2 6.8 15.6 10.2 12.4zM8.6 17L6.6 20.4 4.7 19.2 6.7 15.8zM13.5 7.6L17.1 9.7 16.1 11.5 12.5 9.3zM17.6 10.3L18.4 13.3 16.4 13.9 15.6 10.9zM13.5 9.3L10.1 11.3 9.1 9.5 12.5 7.5z",
   water: "M12 3s6 6.5 6 10.5A6 6 0 0 1 6 13.5C6 9.5 12 3 12 3z",
   presence: "M12 4a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM4 21a8 8 0 0 1 16 0z",
   thermostat: "M14 14.8V5a2 2 0 1 0-4 0v9.8a4 4 0 1 0 4 0zM11 5a1 1 0 0 1 2 0v6h-2z",
-  fan: "M12 10.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM12 3c3 0 4 2 4 3.5S14 9 12 10.5C12 7 11 3 12 3zM21 12c0 3-2 4-3.5 4S15 14 13.5 12.5C17 12.5 21 11 21 12zM12 21c-3 0-4-2-4-3.5S10 15 12 13.5C12 17 13 21 12 21zM3 12c0-3 2-4 3.5-4S9 10 10.5 11.5C7 11.5 3 13 3 12z",
+  fan: "M12 10.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zM12 3c3 0 4 2 4 3.5S14 9 12 10.5C12 7 11 3 12 3zM21 12c0 3-2 4-3.5 4S15 14 13.5 12.5C17 12.5 21 11 21 12zM12 21c-3 0-4-2-4-3.5S10 15 12 13.5C12 17 13 21 12 21zM3 12c0-3 2-4 3.5-4S9 10 10.5 11.5C7 11.5 3 13 3 12z",
   shade: "M3 3h18v2H3zM4 6h16v3H4zM4 10h16v3H4zM4 14h16v3H4zM11 18h2v3h-2z",
-  battery: "M4 8h14v8H4zm15 2h2v4h-2zM6 10h6v4H6z",
+  // Shell, then the window as a reversed (hole) subpath, then the charge bar
+  // inside it. Drawing the window in the same direction as the shell made it
+  // a solid brick: same winding unions, it does not subtract.
+  battery: "M4 8h14v8H4zM6 10v4h10v-4zM6 10h5v4H6zM18 10h3v4h-3z",
   sensor:
     "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm0 2a7 7 0 1 1 0 14 7 7 0 0 1 0-14zm0 4a3 3 0 1 1 0 6 3 3 0 0 1 0-6z",
 } as const;
