@@ -271,9 +271,9 @@ function ringStroke(svg: string): string | undefined {
   return svg.match(/<rect[^>]*stroke="([^"]*)"/)?.[1];
 }
 
-it("signals device state with the ring and leaves a sensor's unringed", () => {
-  const sensor = device({ temperature: 71.5, battery: 88 }, ["TemperatureMeasurement", "Battery"]);
-  const state = deviceIconState(sensor, "online", { attribute: "temperature", decimals: 1 });
+it("signals device state with the ring and leaves a plain stat's unringed", () => {
+  const sensor = device({ pressure: 1013, battery: 88 }, ["PressureMeasurement", "Battery"]);
+  const state = deviceIconState(sensor, "online", { attribute: "pressure" });
   expect(state.on).toBeUndefined(); // a sensor has no switch or lock: no on/off concept
 
   // A healthy reading must not read as a fault, so a sensor gets no state ring
@@ -378,8 +378,34 @@ it("leaves an attribute the table has never heard of exactly as it was", () => {
   expect(state.text).toBe("1013");
   expect(state.color).toBeUndefined();
   expect(state.level).toBeUndefined();
-  // It still gets the generic glyph: an unlabelled key is what this fixes.
-  expect(state.glyph).toBe(GLYPHS.sensor);
+  // And no glyph: the reading is all this key has to say.
+  expect(state.glyph).toBeUndefined();
+});
+
+it("scales a temperature from cold to hot, and leaves a plain stat white", () => {
+  const outside = (f: number) =>
+    deviceIconState(device({ temperature: f }, ["TemperatureMeasurement"]), "online", {
+      attribute: "temperature",
+    });
+
+  expect(outside(32).color).toBe(ACCENT.info); // freezing
+  expect(outside(0).color).toBe(ACCENT.info); // and colder still, clamped
+  expect(outside(70).color).toBe("#ffffff"); // room temperature is a number, not a state
+  expect(outside(90).color).toBe(ACCENT.heat); // hot
+  expect(outside(115).color).toBe(ACCENT.heat);
+  // Between the stops it is a mix, not a jump.
+  expect(outside(51).color).not.toBe(ACCENT.info);
+  expect(outside(51).color).not.toBe("#ffffff");
+
+  // The arc goes with it, and it is the reading that fills it.
+  expect(outside(61).level).toBe(50);
+  expect(outside(32).level).toBe(0);
+  expect(outside(90).level).toBe(100);
+
+  // A number the table has no scale for stays white — no ring, so the arc is
+  // drawn in the fallback colour.
+  const plain = device({ humidity: 40 }, ["RelativeHumidityMeasurement"]);
+  expect(deviceIconState(plain, "online", { attribute: "humidity" }).color).toBeUndefined();
 });
 
 it("keeps the dimmer arc rules the table migration could have quietly dropped", () => {

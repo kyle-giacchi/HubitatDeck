@@ -149,16 +149,18 @@ const VARIANTS: Partial<Record<GlyphName, [string, Partial<Record<string, GlyphN
   blind: ["windowShade", { "partially open": "blindMid", closed: "blindClosed" }],
 };
 
-/** Never `undefined`: a key with no recognised capability still gets a mark,
- *  because a bare number is what this whole table exists to fix. */
-export function glyphFor(device: Device): string {
+/** `undefined` for a device none of the capabilities above matched — a sensor
+ *  that only relays a number (weather, pressure, energy). The generic circle
+ *  said nothing the reading did not, and it crowded the reading to make room
+ *  for itself. `sensor` stays in the table so it can still be chosen by hand. */
+export function glyphFor(device: Device): string | undefined {
   for (const [capability, name] of BY_CAPABILITY) {
     if (!device.capabilities.includes(capability)) continue;
     const variant = VARIANTS[name];
     const chosen = variant && variant[1][String(device.attributes[variant[0]])];
     return GLYPHS[chosen ?? name];
   }
-  return GLYPHS.sensor;
+  return undefined;
 }
 
 /** An explicit override, resolved through the table so that a hand-edited

@@ -17,9 +17,14 @@ it("picks the most specific glyph when a device declares several capabilities", 
   expect(glyphFor(device(["Switch"]))).toBe(GLYPHS.plug);
 });
 
-it("falls back to a generic sensor rather than drawing nothing", () => {
-  expect(glyphFor(device([]))).toBe(GLYPHS.sensor);
-  expect(glyphFor(device(["PressureMeasurement"]))).toBe(GLYPHS.sensor);
+it("draws nothing for a device that only relays a number", () => {
+  // The reading is the icon on these keys. A generic circle behind it added no
+  // information and shrank the number to make room for itself.
+  expect(glyphFor(device([]))).toBeUndefined();
+  expect(glyphFor(device(["PressureMeasurement"]))).toBeUndefined();
+  expect(glyphFor(device(["TemperatureMeasurement"]))).toBeUndefined();
+  // Still selectable by hand, which is the only way it can appear now.
+  expect(glyphByName("sensor")).toBe(GLYPHS.sensor);
 });
 
 it("maps each sensor capability to its own glyph", () => {

@@ -85,10 +85,15 @@ it("gauges illuminance logarithmically, because indoor readings pin a linear arc
   expect(gaugeFor("illuminance", 0)).toBe(0);
 });
 
-it("gives temperature a unit and nothing else", () => {
-  // A ramp or an arc would have to know Celsius from Fahrenheit, and the hub
-  // does not reliably say. Every other accent and gauge here is unit-free.
+it("scales temperature in Fahrenheit, cold to hot", () => {
+  // The one scale here that assumes a unit: the hub does not reliably say
+  // whether a reading is C or F, and 32-90 is the useful F range.
   expect(unitFor("temperature")).toBe("°");
-  expect(ATTRIBUTE_STYLES.temperature.accent).toBeUndefined();
-  expect(ATTRIBUTE_STYLES.temperature.gauge).toBeUndefined();
+  expect(accentFor("temperature", 32)).toBe(ACCENT.info);
+  expect(accentFor("temperature", 90)).toBe(ACCENT.heat);
+  expect(accentFor("temperature", 70)).toBe("#ffffff");
+  expect(gaugeFor("temperature", 61)).toBe(50);
+  // A hub that has never reported one must not ring freezing.
+  expect(accentFor("temperature", null)).toBeUndefined();
+  expect(accentFor("temperature", "unknown")).toBeUndefined();
 });

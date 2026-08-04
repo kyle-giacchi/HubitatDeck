@@ -177,7 +177,10 @@ function draw(state: IconState): string {
     const filled = ARC_CIRCUMFERENCE * fraction;
     parts.push(
       `<circle cx="${CENTRE}" cy="${CENTRE}" r="${ARC_RADIUS}" fill="none" stroke="rgba(0,0,0,0.35)" stroke-width="8"/>`,
-      `<circle cx="${CENTRE}" cy="${CENTRE}" r="${ARC_RADIUS}" fill="none" stroke="${COLORS.text}" stroke-width="8" stroke-linecap="round" stroke-dasharray="${filled.toFixed(2)} ${ARC_CIRCUMFERENCE.toFixed(2)}" transform="rotate(-90 ${CENTRE} ${CENTRE})"/>`,
+      // Same colour as the ring, so a temperature arc reads cold or hot rather
+      // than just full or empty. White when there is no state colour, which is
+      // every plain stat — a number is not a state.
+      `<circle cx="${CENTRE}" cy="${CENTRE}" r="${ARC_RADIUS}" fill="none" stroke="${ring ?? COLORS.text}" stroke-width="8" stroke-linecap="round" stroke-dasharray="${filled.toFixed(2)} ${ARC_CIRCUMFERENCE.toFixed(2)}" transform="rotate(-90 ${CENTRE} ${CENTRE})"/>`,
     );
   }
 

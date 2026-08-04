@@ -45,9 +45,46 @@ export type AttributeStyle = {
 
 const PERCENT = { min: 0, max: 100 } as const;
 
+/** Neutral: the reading is a number, not a state. A plain stat rings white
+ *  rather than nothing, so the arc it draws is legible against the dark face. */
+const NEUTRAL = "#ffffff";
+
+/** Two hex colours mixed, `t` 0 → `a`, 1 → `b`. Clamped, so a caller can hand
+ *  it a raw fraction off either end of its scale. */
+function mix(a: string, b: string, t: number): string {
+  const at = Math.min(Math.max(t, 0), 1);
+  const channel = (i: number) => {
+    const from = parseInt(a.slice(1 + i * 2, 3 + i * 2), 16);
+    const to = parseInt(b.slice(1 + i * 2, 3 + i * 2), 16);
+    return Math.round(from + (to - from) * at)
+      .toString(16)
+      .padStart(2, "0");
+  };
+  return `#${channel(0)}${channel(1)}${channel(2)}`;
+}
+
+/** The temperature scale, in °F. ponytail: Fahrenheit only — a hub set to
+ *  Celsius reads every room as freezing. There is no way to tell 21°C from
+ *  21°F from the value alone; if it matters, this becomes a setting. */
+const COLD_F = 32;
+const ROOM_F = 70;
+const HOT_F = 90;
+
 export const ATTRIBUTE_STYLES: Record<string, AttributeStyle> = {
   // Numbers. Only the ones with bounds we can defend get an arc.
-  temperature: { unit: "°" },
+  // Cold is blue, room temperature is white, hot is orange — the reading is
+  // the whole point of a weather key, so it carries the colour itself.
+  temperature: {
+    unit: "°",
+    gauge: { min: COLD_F, max: HOT_F },
+    accent: (v) => {
+      const f = Number(v);
+      if (Number.isNaN(f)) return undefined;
+      return f <= ROOM_F
+        ? mix(ACCENT.info, NEUTRAL, (f - COLD_F) / (ROOM_F - COLD_F))
+        : mix(NEUTRAL, ACCENT.heat, (f - ROOM_F) / (HOT_F - ROOM_F));
+    },
+  },
   humidity: { unit: "%", gauge: PERCENT },
   battery: {
     unit: "%",
