@@ -28,7 +28,10 @@
     </sdpi-item>
 
     <sdpi-item label="Value" id="valueItem">
-      <sdpi-textfield setting="value" id="value" placeholder="e.g. 60"></sdpi-textfield>
+      <!-- Slot, not a fixed field: an ENUM argument needs a select and
+           everything else needs a textfield, and both cannot carry
+           setting="value" at once. See valueField() below. -->
+      <span id="valueSlot" style="display:contents"></span>
     </sdpi-item>
 
     <sdpi-item label="Cycle Values" id="cycleItem">
@@ -46,7 +49,7 @@
     </sdpi-item>
 
     <sdpi-item label="Long Press Value" id="longPressValueItem">
-      <sdpi-textfield setting="longPressValue" id="longPressValue" placeholder="e.g. 60"></sdpi-textfield>
+      <span id="longPressValueSlot" style="display:contents"></span>
     </sdpi-item>
 
     <sdpi-item label="Custom Icon">
@@ -62,15 +65,41 @@
       let longPressArg = null;
       let cycle = [];
 
+      // Fixed, because the plugin's own ordering is by familiarity, not by
+      // alphabet — "Advanced Options" would otherwise sort first.
+      const COMMAND_GROUPS = ["Common", "More", "Advanced Options"];
+
       // A range is a promise the plugin keeps: hub.send clamps to these same
       // numbers, so the hint cannot describe something the key will not do.
-      const hint = (a) => (a === null ? "" : "min" in a ? `${a.min}–${a.max}` : a.placeholder);
+      const hint = (a) =>
+        a === null || a === undefined ? "" : "min" in a ? `${a.min}–${a.max}` : a.placeholder ?? "";
+
+      // Builds the right kind of input for the argument, in place. Rebuilt only
+      // when the kind changes: replacing the element on every push would drop
+      // focus while the user is typing in it.
+      function valueField(slotId, fieldId, setting, a) {
+        const slot = document.getElementById(slotId);
+        const tag = a && "values" in a ? "sdpi-select" : "sdpi-textfield";
+        if (slot.dataset.kind !== tag) {
+          slot.dataset.kind = tag;
+          const el = document.createElement(tag);
+          el.setAttribute("setting", setting);
+          el.id = fieldId;
+          slot.replaceChildren(el);
+        }
+        if (tag === "sdpi-select") {
+          setOptions(fieldId, a.values.map((v) => ({ value: v, label: v })), "");
+        } else {
+          document.getElementById(fieldId).setAttribute("placeholder", hint(a));
+        }
+      }
 
       // A command taking no argument gets no Value box at all — the hub
       // silently discards one, so offering the field reads as a broken setting.
-      function showValue(itemId, fieldId, a, alsoRequires = true) {
-        document.getElementById(itemId).style.display = a && alsoRequires ? "" : "none";
-        if (a) document.getElementById(fieldId).setAttribute("placeholder", hint(a));
+      function showValue(itemId, slotId, fieldId, setting, a, alsoRequires = true) {
+        const visible = Boolean(a) && alsoRequires;
+        document.getElementById(itemId).style.display = visible ? "" : "none";
+        if (visible) valueField(slotId, fieldId, setting, a);
       }
 
       // Show only the fields the chosen press behaviour actually uses. Takes
@@ -81,8 +110,14 @@
         const behavior = settings?.tapBehavior ?? "toggle";
         document.getElementById("commandItem").style.display = behavior === "toggle" ? "none" : "";
         document.getElementById("cycleItem").style.display = behavior === "cycle" ? "" : "none";
-        showValue("valueItem", "value", arg, behavior === "set");
-        showValue("longPressValueItem", "longPressValue", longPressArg);
+        showValue("valueItem", "valueSlot", "value", "value", arg, behavior === "set");
+        showValue(
+          "longPressValueItem",
+          "longPressValueSlot",
+          "longPressValue",
+          "longPressValue",
+          longPressArg,
+        );
 
         // Only worth saying once there is something typed to disagree with.
         const typed = Boolean(settings?.cycleValues?.trim());
@@ -110,8 +145,8 @@
         applyVisibility(payload.settings);
         // Why the list is empty is the Hub status line's job to explain.
         setOptions("deviceId", payload.devices, "No devices — see Hub above");
-        setOptions("command", payload.commands, "Select a device first");
-        setOptions("longPressCommand", payload.commands, "Select a device first");
+        setOptions("command", payload.commands, "Select a device first", COMMAND_GROUPS);
+        setOptions("longPressCommand", payload.commands, "Select a device first", COMMAND_GROUPS);
       });
 
       function requestData() {
