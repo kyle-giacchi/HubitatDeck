@@ -156,7 +156,10 @@ export function deviceIconState(
     const raw = attributes[opts.attribute];
     const asNumber = num(raw);
     state.text =
-      asNumber !== undefined ? asNumber.toFixed(opts.decimals ?? 0) : String(raw ?? "--");
+      asNumber !== undefined
+        ? // toFixed throws RangeError below 0, and settings can be hand-edited.
+          asNumber.toFixed(Math.max(0, opts.decimals ?? 0))
+        : String(raw ?? "--");
   }
 
   if (typeof attributes.switch === "string") {

@@ -149,3 +149,12 @@ it("keys the cache on every field of IconState, not a hand-picked subset", () =>
   expect(renderIcon({ kind: "ok", text: "a" })).not.toBe(renderIcon({ kind: "ok", text: "b" }));
   expect(renderIcon({ kind: "ok", customIcon: "data:x" })).not.toBe(renderIcon({ kind: "ok", customIcon: "data:y" }));
 });
+
+it("clamps negative decimals instead of throwing", () => {
+  const sensor: Device = {
+    id: "1", name: "D", label: "L",
+    capabilities: ["TemperatureMeasurement"], commands: [],
+    attributes: { temperature: 71.6 },
+  };
+  expect(deviceIconState(sensor, "online", { attribute: "temperature", decimals: -1 }).text).toBe("72");
+});
