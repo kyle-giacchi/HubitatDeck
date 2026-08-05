@@ -8,6 +8,7 @@ import { hub } from "../hubitat/hub";
 import { byLabel } from "../hubitat/store";
 import type { Device } from "../hubitat/types";
 import { deviceIconState, renderIcon } from "../render/icon";
+import { ATTRIBUTE_STYLES } from "../render/style";
 import { RenderedAction } from "./rendered-action";
 
 export type DeviceStatusSettings = {
@@ -23,8 +24,15 @@ export type DeviceStatusSettings = {
   textSize?: number;
 };
 
+/** Attributes we know how to style (temperature, humidity, switch, ...) first,
+ *  alphabetically; everything else — a chatty driver's dozens of unstyled
+ *  fields — alphabetically after. A weather driver reports ~90 attributes;
+ *  without this the ones actually worth picking are buried under the rest. */
 export function attributesFor(device: Device): string[] {
-  return Object.keys(device.attributes).sort();
+  const names = Object.keys(device.attributes);
+  const styled = names.filter((a) => a in ATTRIBUTE_STYLES).sort();
+  const rest = names.filter((a) => !(a in ATTRIBUTE_STYLES)).sort();
+  return [...styled, ...rest];
 }
 
 @action({ UUID: "com.hubitatdeck.plugin.device-status" })

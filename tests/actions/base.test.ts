@@ -86,6 +86,17 @@ it("handles Switch device with missing switch attribute", () => {
   expect(toggleCommand(device(["Switch"], ["on", "off"], {}))).toBe("on");
 });
 
+it("falls back to push for a pure button device (no Switch, no Lock)", () => {
+  // A Sonoff-style button controller: default tapBehavior is "toggle", and
+  // without this fallback a fresh key just alerts on every press.
+  const button = device(["Battery", "PushableButton"], ["configure", "push", "hold"]);
+  expect(toggleCommand(button)).toBe("push");
+});
+
+it("does not fall back to push when the device doesn't actually report it", () => {
+  expect(toggleCommand(device(["PushableButton"], ["configure"]))).toBeUndefined();
+});
+
 // --- commandArg: what the Value field means, and what clamp() enforces. ---
 
 it("reports no argument for the commands that take none", () => {

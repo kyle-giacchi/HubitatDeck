@@ -135,6 +135,12 @@ export function toggleCommand(device: Device): string | undefined {
   if (device.capabilities.includes("Lock")) {
     return device.attributes.lock === "locked" ? "unlock" : "lock";
   }
+  // A pure button (no Switch, no Lock — a Sonoff-style controller) has no
+  // on/off state to flip, but the default tapBehavior is still "toggle": a
+  // freshly-added key must do something on tap, not just alert.
+  if (device.capabilities.includes("PushableButton") && device.commands.includes("push")) {
+    return "push";
+  }
   return undefined;
 }
 

@@ -81,6 +81,9 @@ export const GLYPHS = {
   // inside it. Drawing the window in the same direction as the shell made it
   // a solid brick: same winding unions, it does not subtract.
   battery: "M4 8h14v8H4zM6 10v4h10v-4zM6 10h5v4H6zM18 10h3v4h-3z",
+  // A bezel (outer square minus a reversed-winding hole), then a smaller
+  // filled cap floating in the hole — a physical push button, seen face-on.
+  button: "M3 3h18v18H3zM7 7v10h10v-10zM9 9h6v6H9z",
 } as const;
 
 export type GlyphName = keyof typeof GLYPHS;
@@ -112,6 +115,9 @@ const BY_CAPABILITY: Array<[string, GlyphName]> = [
   ["WaterSensor", "water"],
   ["PresenceSensor", "presence"],
   ["Switch", "switchOff"],
+  // Below Switch: a Scene Activator reports PushableButton too, and its
+  // switch state is the more useful thing to show.
+  ["PushableButton", "button"],
   ["Battery", "battery"],
 ];
 

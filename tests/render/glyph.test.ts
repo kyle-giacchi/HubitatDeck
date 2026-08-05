@@ -39,6 +39,15 @@ it("maps each sensor capability to its own glyph", () => {
   expect(glyphFor(device(["Battery"]))).toBe(GLYPHS.battery);
 });
 
+it("draws a button for a pure PushableButton device, not its Battery", () => {
+  // A Sonoff-style button controller reports Battery alongside PushableButton
+  // — it must not look like a battery gauge on the key.
+  expect(glyphFor(device(["Battery", "HoldableButton", "PushableButton"]))).toBe(GLYPHS.button);
+  // A Scene Activator reports PushableButton too, but its Switch state is
+  // what's worth showing.
+  expect(glyphFor(device(["Switch", "PushableButton"]))).toBe(GLYPHS.switchOff);
+});
+
 const sensing = (capabilities: string[], attributes: Device["attributes"]): Device => ({
   ...device(capabilities),
   attributes,

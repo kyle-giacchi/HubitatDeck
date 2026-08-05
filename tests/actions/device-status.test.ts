@@ -21,6 +21,12 @@ it("returns an empty list for a device with no attributes", () => {
   expect(attributesFor(device({}))).toEqual([]);
 });
 
+it("puts styled attributes ahead of unstyled ones from a chatty driver", () => {
+  expect(
+    attributesFor(device({ zAlertDescrFull: "text", temperature: 71, aCustomField: "x" })),
+  ).toEqual(["temperature", "aCustomField", "zAlertDescrFull"]);
+});
+
 // --- Rendering through the real action against a real (fake) hub. ---
 // DeviceStatus talks to the Stream Deck only through `ev.action`, so a
 // minimal duck-typed fake stands in for the real SDK objects.
@@ -225,7 +231,9 @@ it("pushes the attribute list of the newly picked device to the property inspect
 
   await vi.waitFor(() => expect(sendToPI).toHaveBeenCalledTimes(1));
   const payload = sendToPI.mock.calls[0][0] as { attributes: Array<{ value: string }> };
-  expect(payload.attributes.map((a) => a.value)).toEqual(["mode", "note", "temperature"]);
+  // "temperature" has a styled entry (style.ts), so it sorts ahead of the
+  // unstyled "mode"/"note" even though it isn't first alphabetically.
+  expect(payload.attributes.map((a) => a.value)).toEqual(["temperature", "mode", "note"]);
 
   sendToPI.mockRestore();
 });
