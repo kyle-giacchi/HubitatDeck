@@ -26,17 +26,23 @@ one — `tests/fixtures/fake-hub.ts` stands in.
 - **[CONTEXT.md](CONTEXT.md)** — the glossary. Device, capability, key binding,
   hub target, the connecting window. If a PR uses one of these words to mean
   something else, that's the review comment you'll get.
-- **[docs/adr/](docs/adr/)** — the four decisions that shape the codebase:
+- **[docs/adr/](docs/adr/)** — the decisions that shape the codebase:
   - [ADR-0001](docs/adr/0001-one-hub-one-facade.md) — one hub, one facade.
     Actions talk to the `hub` singleton, never to `client.ts` directly.
   - [ADR-0002](docs/adr/0002-hub-command-list-is-the-source-of-truth.md) — the
     hub's own `/devices/{id}/commands` decides what a key can send; our
     capability table only groups them.
-  - [ADR-0003](docs/adr/0003-one-table-per-hub-target.md) — mode/HSM/scene
-    rules live in one table in `target.ts`. Nothing else switches on
-    `HubTarget`.
+  - [ADR-0003](docs/adr/0003-one-table-per-hub-target.md) — mode/HSM rules
+    live in one table in `target.ts`. Nothing else switches on `HubTarget`.
   - [ADR-0004](docs/adr/0004-vendored-property-inspector-scripts.md) — property
     inspector scripts are vendored in `ui/lib/`, not loaded from a CDN.
+  - [ADR-0005](docs/adr/0005-scenes-are-fired-not-held.md) — scenes are fired,
+    not held: Activate Scene is its own action, not a hub target.
+  - [ADR-0006](docs/adr/0006-global-accent-colour-replaces-the-on-green-everywhere.md) —
+    the global accent colour replaces the built-in on-green everywhere, not
+    just on value-less buttons.
+  - [ADR-0007](docs/adr/0007-simple-switch-is-deliberately-minimal.md) — Simple
+    Switch never grows behaviour options; that's Device Control's job.
 
 If your change contradicts an ADR, that's fine — but write a new ADR arguing
 it, in the same file-per-decision format, rather than quietly working around
@@ -46,7 +52,7 @@ the old one.
 
 **Prefer a table entry to a branch.** Most of this codebase is data:
 `style.ts` maps attribute → unit, bounds, colour, label. `glyph.ts` maps
-capability → SVG path. `target.ts` holds the mode/HSM/scene rules. Adding an
+capability → SVG path. `target.ts` holds the mode/HSM rules. Adding an
 attribute, a device type, or a hub target should be one entry in one table.
 If you find yourself writing `if (attribute === …)` in a renderer, the table
 is the place that change belongs.
@@ -81,13 +87,17 @@ same commit takes three times as long to review.
 Key images are SVG strings from `src/render/icon.ts` — no canvas, no DOM. Two
 constraints that bite people:
 
-- The bottom ~20px of a key belongs to Stream Deck. All three actions set
+- The bottom ~20px of a key belongs to Stream Deck. All five actions set
   `TitleAlignment: "bottom"`, so the user's own title is drawn there. Drawn
   text stops at y≈112. Naming a key is the title's job.
 - `BY_CAPABILITY` in `glyph.ts` is **ordered and first-match-wins**. A dimmer
   reports `Switch` as well as `SwitchLevel`; a battery deadbolt reports
   `Battery` as well as `Lock`. The less specific capability must sit lower.
   Reordering it is a behaviour change — say so in the PR.
+- Read global render settings (e.g. the default accent colour) at *draw* time,
+  not bind time — a value captured in `bind` goes stale when the user changes
+  it, because no settings event reaches an already-bound key. The hub notifies
+  accent-colour listeners so bound keys redraw.
 - Glyph path data is the one drawn value not passed through `escapeXml`. It is
   safe only because `glyphByName` resolves through the table and returns
   `undefined` for anything else. Never widen that to accept a raw path from
@@ -95,7 +105,9 @@ constraints that bite people:
 
 ## Submitting
 
-Branch off `master`, keep the branch focused, and open a PR describing:
+Branch off `active-development` — that is where work lands; `master` is the
+release branch, cut from it. Keep the branch focused, and open a PR (targeting
+`active-development`) describing:
 
 1. What changed and why.
 2. How you tested it — including whether you ran it against a real hub, and

@@ -94,14 +94,23 @@ reading, and so on. Read-only: pressing the key does nothing.
 
 ### Hub Control
 
-Set the hub's **Mode**, arm or disarm **Hubitat Safety Monitor**, or activate
-a **Scene** (a Hubitat "Scene Activator" virtual switch) with one press.
+Set the hub's **Mode** or arm/disarm **Hubitat Safety Monitor** with one
+press. The key shows whether the hub is currently in the chosen state.
 
-- **Control** — Hub Mode, Safety Monitor, or Scene.
-- **Set To** — the specific mode, HSM state, or scene to trigger, populated
-  from your hub once Control is chosen.
+- **Function** — Hub Mode or Safety Monitor.
+- **Set To** — the specific mode or HSM state, populated from your hub once
+  Function is chosen.
 - **Custom Icon** — an optional image shown on the key instead of the
   generated one.
+
+### Activate Scene
+
+Fire a Hubitat scene (a "Scene Activator" virtual switch) with one press.
+Unlike a mode or HSM state, a scene isn't something the hub stays *in* — it
+fires and is done — so it is its own action rather than a Hub Control option.
+
+- **Scene** — picked from the scene activators your Maker API app exposes.
+- Plus the shared Appearance options.
 
 ## Key states
 

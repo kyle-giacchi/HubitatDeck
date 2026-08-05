@@ -24,15 +24,18 @@ everything must still work when it is.
 **Switch** and lock↔unlock for a **Lock**, and is resolved to a real command
 before it reaches the hub.
 
-**Hub Target** — the three kinds of *hub-wide* thing a key can point at, as
-opposed to a single device: a **mode**, an **HSM state**, or a **scene**. They
-are grouped because they share one problem — their values all look alike
-(short strings and integers), so a value left over from one target would
-silently act on another (see ADR-0003).
+**Hub Target** — a *hub-wide* state a key can point at, as opposed to a
+single device: a **mode** or an **HSM state**. A target is something the hub
+*holds* — it has a current value a key can render and validate against. They
+are grouped because their values all look alike (short strings and integers),
+so a value left over from one target would silently act on another (see
+ADR-0003). Scenes are not targets — see **Scene**.
 
 **Scene** — Hubitat has no scene API. A scene activator is just a switch whose
 *driver name* mentions "Scene", turned on to fire. That heuristic lives in
-`isSceneDevice` and is the only definition we have.
+`isSceneDevice` and is the only definition we have. A scene is *fired, not
+held* — it has no current value — so it is its own action (Activate Scene),
+not a Hub Target (see ADR-0005).
 
 **Connecting window** — the gap between `hub.configure()` and the first
 device list landing, when `hub.status` is `"connecting"` and the device store
