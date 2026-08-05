@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { GLYPH_NAMES, GLYPHS, glyphByName, glyphFor } from "../../src/render/glyph";
+import { GLYPH_NAMES, GLYPHS, glyphByName, glyphFor, primaryAttributeFor } from "../../src/render/glyph";
 import type { Device } from "../../src/hubitat/types";
 
 function device(capabilities: string[]): Device {
@@ -148,6 +148,48 @@ it("only ever swaps a glyph for its own device's attribute", () => {
   expect(glyphFor(sensing(["Thermostat"], { presence: "present" }))).toBe(GLYPHS.thermostatIdle);
   expect(glyphFor(sensing(["Lock"], { switch: "on", lock: "locked" }))).toBe(GLYPHS.lockLocked);
   expect(glyphFor(sensing(["WaterSensor"], { motion: "active" }))).toBe(GLYPHS.waterDry);
+});
+
+it("draws no glyph for a meter, even one with a battery to fall through to", () => {
+  // The meters sit above Battery precisely so this stops here. A thermometer
+  // with a coin cell is a thermometer; a battery gauge on it would be reporting
+  // the least interesting thing the device knows.
+  expect(glyphFor(device(["TemperatureMeasurement", "Battery"]))).toBeUndefined();
+  expect(glyphFor(device(["PowerMeter", "EnergyMeter", "Battery"]))).toBeUndefined();
+  expect(glyphFor(device(["IlluminanceMeasurement"]))).toBeUndefined();
+  // But a real device type above them still wins, so a motion sensor that also
+  // reports lux and temperature keeps its own icon.
+  expect(glyphFor(device(["MotionSensor", "IlluminanceMeasurement", "TemperatureMeasurement"]))).toBe(
+    GLYPHS.motionStill,
+  );
+});
+
+it("names the attribute each device is about", () => {
+  expect(primaryAttributeFor(device(["SwitchLevel", "Switch"]))).toBe("level");
+  expect(primaryAttributeFor(device(["Switch"]))).toBe("switch");
+  expect(primaryAttributeFor(device(["Lock", "Battery"]))).toBe("lock");
+  // A shade's number, not its vocabulary: "60%" says more than "Part Open".
+  expect(primaryAttributeFor(device(["WindowShade", "SwitchLevel"]))).toBe("position");
+  // A thermostat is for its temperature; the operating state only drives the glyph.
+  expect(primaryAttributeFor(device(["Thermostat"]))).toBe("temperature");
+  expect(primaryAttributeFor(device(["TemperatureMeasurement", "Battery"]))).toBe("temperature");
+  expect(primaryAttributeFor(device(["Battery"]))).toBe("battery");
+  expect(primaryAttributeFor(device(["ContactSensor", "TamperAlert"]))).toBe("contact");
+});
+
+it("has no primary attribute for a device with no reading to rest on", () => {
+  // `pushed` is an event, not a state — a button key has nothing to display.
+  expect(primaryAttributeFor(device(["Battery", "PushableButton"]))).toBeUndefined();
+  expect(primaryAttributeFor(device([]))).toBeUndefined();
+  expect(primaryAttributeFor(device(["PressureMeasurement"]))).toBeUndefined();
+});
+
+it("resolves the glyph and the primary attribute from the same matched row", () => {
+  // The reason the two live in one table: a device where they disagreed about
+  // which capability won would print one device's reading under another's icon.
+  const blind = device(["WindowBlind", "WindowShade", "SwitchLevel", "Switch", "Battery"]);
+  expect(glyphFor(blind)).toBe(GLYPHS.blindOpen);
+  expect(primaryAttributeFor(blind)).toBe("position");
 });
 
 it("resolves an explicit override by name and refuses anything else", () => {

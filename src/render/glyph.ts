@@ -213,54 +213,80 @@ export const GLYPH_OPTIONS: Array<{ value: GlyphName; label: string }> = GLYPH_N
   label: GLYPH_LABELS[name],
 }));
 
+/** One capability's defaults: the resting **Glyph** for its family, and the
+ *  **Primary Attribute** a key on this device is about. Either may be absent —
+ *  a thermometer has an attribute and no glyph, a button has a glyph and no
+ *  attribute worth printing. */
+type CapabilityRow = [capability: string, glyph?: GlyphName, attribute?: string];
+
 /**
- * Capability → glyph, **first match wins**.
+ * Capability → its glyph family and Primary Attribute, **first match wins**.
  *
  * The order is the whole correctness story. A dimmer bulb reports `Switch` as
  * well as `SwitchLevel`, and a battery deadbolt reports `Battery` as well as
  * `Lock`; in both cases the less specific capability must lose. Reordering this
  * array is a behaviour change, not a tidy-up.
+ *
+ * One table rather than two so a device's icon and its attribute cannot
+ * disagree about which capability won — see CONTEXT.md, "Primary Attribute".
  */
-const BY_CAPABILITY: Array<[string, GlyphName]> = [
-  ["Lock", "lockLocked"],
+const BY_CAPABILITY: CapabilityRow[] = [
+  ["Lock", "lockLocked", "lock"],
   // Above the bulbs: shade drivers routinely implement SwitchLevel to drive
   // position, and a blind reports WindowShade as well as WindowBlind.
-  ["WindowBlind", "blindOpen"],
-  ["WindowShade", "shadeOpen"],
+  // `position`, not `windowShade`, is the reading worth printing — "60%" says
+  // more than "Part Open" — while the glyph still swaps on `windowShade`.
+  ["WindowBlind", "blindOpen", "position"],
+  ["WindowShade", "shadeOpen", "position"],
   // Garage operators and valve actuators sometimes expose a legacy Switch
   // too; the dedicated state is the more useful read.
-  ["GarageDoorControl", "garageDoorClosed"],
-  ["DoorControl", "doorClosed"],
-  ["Valve", "valveClosed"],
-  ["ColorControl", "bulbOff"],
-  ["ColorTemperature", "bulbOff"],
-  ["SwitchLevel", "bulbOff"],
-  ["FanControl", "fanOff"],
-  ["Thermostat", "thermostatIdle"],
-  ["ContactSensor", "contactClosed"],
+  ["GarageDoorControl", "garageDoorClosed", "door"],
+  ["DoorControl", "doorClosed", "door"],
+  ["Valve", "valveClosed", "valve"],
+  ["ColorControl", "bulbOff", "level"],
+  ["ColorTemperature", "bulbOff", "level"],
+  ["SwitchLevel", "bulbOff", "level"],
+  // `switch`, not `speed`: same reasoning as the fan's VARIANTS entry below —
+  // nothing in ATTRIBUTE_STYLES reads a fan speed yet.
+  ["FanControl", "fanOff", "switch"],
+  // The temperature, not the operating state: what a thermostat key is *for*
+  // is the number. The operating state still drives the glyph via VARIANTS.
+  ["Thermostat", "thermostatIdle", "temperature"],
+  ["ContactSensor", "contactClosed", "contact"],
   // Above Motion: some presence sensors (e.g. combo motion+presence devices)
   // report MotionSensor too, and presence is the more specific read.
-  ["PresenceSensor", "presenceAway"],
-  ["MotionSensor", "motionStill"],
-  ["WaterSensor", "waterDry"],
+  ["PresenceSensor", "presenceAway", "presence"],
+  ["MotionSensor", "motionStill", "motion"],
+  ["WaterSensor", "waterDry", "water"],
   // A combo smoke+CO alarm reports both; there is no real "more specific"
   // side to that pair, so this is just a pick, not a specificity ranking.
-  ["SmokeDetector", "smokeClear"],
-  ["CarbonMonoxideDetector", "carbonMonoxideClear"],
-  ["SoundSensor", "soundQuiet"],
-  ["Switch", "switchOff"],
+  ["SmokeDetector", "smokeClear", "smoke"],
+  ["CarbonMonoxideDetector", "carbonMonoxideClear", "carbonMonoxide"],
+  ["SoundSensor", "soundQuiet", "sound"],
+  ["Switch", "switchOff", "switch"],
   // Below Switch: a Scene Activator reports PushableButton too, and its
-  // switch state is the more useful thing to show.
+  // switch state is the more useful thing to show. No attribute: `pushed` is
+  // an event, not a reading a key can rest on.
   ["PushableButton", "button"],
   // Below the sensor types above: a contact or motion multi-sensor commonly
   // adds AccelerationSensor/TamperAlert as a secondary flag, and the primary
   // reading it was bought for must not lose its icon to that flag. Only a
   // device with no more specific capability falls through to these — the
   // same reasoning that seats Battery last.
-  ["AccelerationSensor", "accelerationStill"],
-  ["ShockSensor", "shockStill"],
-  ["TamperAlert", "tamperSecure"],
-  ["Battery", "batteryMid"],
+  ["AccelerationSensor", "accelerationStill", "acceleration"],
+  ["ShockSensor", "shockStill", "shock"],
+  ["TamperAlert", "tamperSecure", "tamper"],
+  // The meters: a Primary Attribute and deliberately no glyph, because the
+  // number *is* the key (see `glyphFor`). Above Battery so a thermometer with
+  // a coin cell reads as a thermometer rather than as a battery gauge — the
+  // same "the reading it was bought for wins" rule as the flags above.
+  ["TemperatureMeasurement", undefined, "temperature"],
+  ["RelativeHumidityMeasurement", undefined, "humidity"],
+  ["IlluminanceMeasurement", undefined, "illuminance"],
+  ["PowerMeter", undefined, "power"],
+  ["EnergyMeter", undefined, "energy"],
+  ["VoltageMeasurement", undefined, "voltage"],
+  ["Battery", "batteryMid", "battery"],
 ];
 
 /**
@@ -334,10 +360,24 @@ const VARIANTS: Partial<
 export function glyphFor(device: Device): string | undefined {
   for (const [capability, name] of BY_CAPABILITY) {
     if (!device.capabilities.includes(capability)) continue;
+    // A matched row with no glyph is an answer, not a miss: it stops the search
+    // so a thermometer cannot fall through and draw the battery below it.
+    if (!name) return undefined;
     const variant = VARIANTS[name];
     const raw = variant && String(device.attributes[variant[0]]);
     const chosen = variant && (typeof variant[1] === "function" ? variant[1](raw!) : variant[1][raw!]);
     return GLYPHS[chosen ?? name];
+  }
+  return undefined;
+}
+
+/** The attribute this device is *about* — see CONTEXT.md. `undefined` for a
+ *  device with nothing worth resting a key on (a bare button), and for one no
+ *  row matched at all. Derived, never stored: a key saves the attribute the
+ *  user ended up with, not the fact that it came from here. */
+export function primaryAttributeFor(device: Device): string | undefined {
+  for (const [capability, , attribute] of BY_CAPABILITY) {
+    if (device.capabilities.includes(capability)) return attribute;
   }
   return undefined;
 }
