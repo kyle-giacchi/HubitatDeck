@@ -7,7 +7,7 @@ import type { Device } from "../hubitat/types";
  * loading, and a path here costs nothing at runtime and nothing to ship.
  */
 export const GLYPHS = {
-  bulb: "M12 3a6 6 0 0 1 3 11.2V17H9v-2.8A6 6 0 0 1 12 3zM9 19h6v2H9z",
+  bulbOff: "M12 3a6 6 0 0 1 3 11.2V17H9v-2.8A6 6 0 0 1 12 3zM9 19h6v2H9z",
   /** Rays are the "energized" mark. A hollowed-out bulb would have said the
    *  same thing, but reversing an arc's sweep to punch the hole is the one
    *  construction here that silently draws a solid brick. */
@@ -23,56 +23,56 @@ export const GLYPHS = {
    *  diagonal for the N. */
   switchOn:
     "M2 4h9v2.5H2zM2 17.5h9v2.5H2zM2 4h2.5v16H2zM8.5 4h2.5v16H8.5zM13 4h2.5v16H13zM19.5 4h2.5v16H19.5zM13 4L16 4L22 20L19 20Z",
-  lock: "M6 10h12v11H6zM9 10V7a3 3 0 0 1 6 0v3h-2V7a1 1 0 0 0-2 0v3z",
+  lockLocked: "M6 10h12v11H6zM9 10V7a3 3 0 0 1 6 0v3h-2V7a1 1 0 0 0-2 0v3z",
   /** The same body, shackle swung off to the left and standing open. */
   lockOpen: "M6 10h12v11H6zM6 10V7a3 3 0 0 1 6 0v1.5h-2V7a1 1 0 0 0-2 0v3z",
-  contact: "M4 3h16v18H4zM16 11a1 1 0 1 0 0 2 1 1 0 0 0 0-2z",
+  contactClosed: "M4 3h16v18H4zM16 11a1 1 0 1 0 0 2 1 1 0 0 0 0-2z",
   /** Frame as a hole, then the door as a panel swung into it — the panel winds
    *  with the frame's outer edge, so it fills the hole back in where it sits. */
   contactOpen: "M4 3h16v18H4zM6 5v14h12V5zM6 5l8 2.4v9.2L6 19z",
   // A person standing still — the resting state of a motion sensor. The obvious
   // "dot with arcs fanning out above it" is the wifi icon, not a motion icon,
   // and reads as wifi on a key.
-  motion:
+  motionStill:
     "M12 1.8a2.6 2.6 0 1 1 0 5.2 2.6 2.6 0 0 1 0-5.2zM10.1 8h3.8v7h-3.8zM7.9 8.4h1.7v6.4H7.9zM14.4 8.4h1.7v6.4h-1.7zM10.1 15h1.6v7.2h-1.6zM12.3 15h1.6v7.2h-1.6z",
   /** The same person running, seen from the side: torso leaning into the
    *  stride, both arms and both legs bent at the joint. Straight limbs
    *  fanned out from a front-on figure read as a starfish, not as running. */
   motionActive:
     "M14.6 1.1a2.3 2.3 0 1 1 0 4.6 2.3 2.3 0 0 1 0-4.6zM12.4 5.2L15.4 6.2 13.5 13.4 10.9 12.7zM13.91 7.89L14.89 6.51 17.69 8.51 16.71 9.89zM17.94 9.62L16.46 8.78 18.06 5.98 19.54 6.82zM12.09 6.72L13.11 8.08 9.91 10.48 8.89 9.12zM8.59 10.07L10.21 9.53 11.41 13.13 9.79 13.67zM12.24 13.49L13.36 11.71 17.16 14.11 16.04 15.89zM15.65 15.3L17.55 14.7 18.95 19.1 17.05 19.7zM16.8 19.4h3.4v1.9h-3.4zM10.99 12.13L12.61 13.47 9.81 16.87 8.19 15.53zM8.21 15.67L9.79 16.73 7.39 20.33 5.81 19.27zM4.6 19.5h3.2v1.9H4.6z",
-  water: "M12 3s6 6.5 6 10.5A6 6 0 0 1 6 13.5C6 9.5 12 3 12 3z",
+  waterDry: "M12 3s6 6.5 6 10.5A6 6 0 0 1 6 13.5C6 9.5 12 3 12 3z",
   /** The same drop, now with something under it. */
   waterWet:
     "M12 3s6 6.5 6 10.5A6 6 0 0 1 6 13.5C6 9.5 12 3 12 3zM3.5 20h17v1.4h-17zM7 22.2h10v1.4H7z",
   // Hollow house: the walls clockwise, the interior counter-clockwise so the
   // winding subtracts it. Empty is the away state — nobody home.
-  presence: "M12 2.5L21 10.5V21H3V10.5zM12 5.6L5.2 11.6V18.8H18.8V11.6z",
+  presenceAway: "M12 2.5L21 10.5V21H3V10.5zM12 5.6L5.2 11.6V18.8H18.8V11.6z",
   /** The same house with someone inside it. */
   presenceHome:
     "M12 2.5L21 10.5V21H3V10.5zM12 5.6L5.2 11.6V18.8H18.8V11.6zM12 7.7a1.9 1.9 0 1 1 0 3.8 1.9 1.9 0 0 1 0-3.8zM12 12.1c2.5 0 4.2 1.7 4.2 4.1V18H7.8v-1.8c0-2.4 1.7-4.1 4.2-4.1z",
   /** Idle: mercury half up the stem. The second subpath winds against the body,
    *  so it is a hole — its height is the reading, and the two active forms move
    *  it. Colour comes from the ring, so heat and cool need an arrow to differ. */
-  thermostat: "M14 14.8V5a2 2 0 1 0-4 0v9.8a4 4 0 1 0 4 0zM11 5a1 1 0 0 1 2 0v6h-2z",
+  thermostatIdle: "M14 14.8V5a2 2 0 1 0-4 0v9.8a4 4 0 1 0 4 0zM11 5a1 1 0 0 1 2 0v6h-2z",
   /** Stem full, arrow up. */
   thermostatHeat:
     "M14 14.8V5a2 2 0 1 0-4 0v9.8a4 4 0 1 0 4 0zM20.4 4.4L22.4 7.6H21.2V12H19.6V7.6H18.4z",
   /** Stem down to the bulb, arrow down. */
   thermostatCool:
     "M14 14.8V5a2 2 0 1 0-4 0v9.8a4 4 0 1 0 4 0zM11 5a1 1 0 0 1 2 0v8h-2zM20.4 12L18.4 8.8H19.6V4.4H21.2V8.8H22.4z",
-  fan: "M12 10.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zM12 3c3 0 4 2 4 3.5S14 9 12 10.5C12 7 11 3 12 3zM21 12c0 3-2 4-3.5 4S15 14 13.5 12.5C17 12.5 21 11 21 12zM12 21c-3 0-4-2-4-3.5S10 15 12 13.5C12 17 13 21 12 21zM3 12c0-3 2-4 3.5-4S9 10 10.5 11.5C7 11.5 3 13 3 12z",
+  fanOff: "M12 10.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zM12 3c3 0 4 2 4 3.5S14 9 12 10.5C12 7 11 3 12 3zM21 12c0 3-2 4-3.5 4S15 14 13.5 12.5C17 12.5 21 11 21 12zM12 21c-3 0-4-2-4-3.5S10 15 12 13.5C12 17 13 21 12 21zM3 12c0-3 2-4 3.5-4S9 10 10.5 11.5C7 11.5 3 13 3 12z",
   /** The same blades with two motion ticks outside them. */
   fanOn: "M12 10.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zM12 3c3 0 4 2 4 3.5S14 9 12 10.5C12 7 11 3 12 3zM21 12c0 3-2 4-3.5 4S15 14 13.5 12.5C17 12.5 21 11 21 12zM12 21c-3 0-4-2-4-3.5S10 15 12 13.5C12 17 13 21 12 21zM3 12c0-3 2-4 3.5-4S9 10 10.5 11.5C7 11.5 3 13 3 12zM20.4 4.6a11 11 0 0 1 2.4 5.2l-1.6.3a9.4 9.4 0 0 0-2-4.4zM3.6 19.4a11 11 0 0 1-2.4-5.2l1.6-.3a9.4 9.4 0 0 0 2 4.4z",
   /** Slats and a tilt cord — a venetian blind. Open is the stack gathered up
    *  under the headrail; the two closed forms spread it down the window. */
-  blind: "M3 3h18v2H3zM4 5.6h16v1.2H4zM4 7.2h16v1.2H4zM4 8.8h16v1.2H4zM11 11h2v3h-2z",
+  blindOpen: "M3 3h18v2H3zM4 5.6h16v1.2H4zM4 7.2h16v1.2H4zM4 8.8h16v1.2H4zM11 11h2v3h-2z",
   blindMid: "M3 3h18v2H3zM4 6h16v1.6H4zM4 8.8h16v1.6H4zM4 11.6h16v1.6H4zM11 14.4h2v3h-2z",
   blindClosed: "M3 3h18v2H3zM4 6h16v3H4zM4 10h16v3H4zM4 14h16v3H4zM11 18h2v3h-2z",
   /** A framed window with the fabric drawn part-way down, and its pull. The
    *  slat stack alone reads as a list icon; the frame is what makes it a
    *  window. The frame's interior is a hole; the fabric winds with the frame,
    *  so it fills back in exactly as far as it hangs. */
-  shade: "M3 3h18v18H3zM5 5v14h14V5zM5 5h14v3H5zM11.5 8h1v3h-1zM10.8 10.5h2.4v1.6h-2.4z",
+  shadeOpen: "M3 3h18v18H3zM5 5v14h14V5zM5 5h14v3H5zM11.5 8h1v3h-1zM10.8 10.5h2.4v1.6h-2.4z",
   shadeMid: "M3 3h18v18H3zM5 5v14h14V5zM5 5h14v8H5zM11.5 13h1v3.5h-1zM10.8 16h2.4v1.6h-2.4z",
   /** Not the full 14: the last strip of window is what keeps it a window and
    *  not a slab, and it is where the pull has to sit. */
@@ -80,7 +80,11 @@ export const GLYPHS = {
   // Shell, then the window as a reversed (hole) subpath, then the charge bar
   // inside it. Drawing the window in the same direction as the shell made it
   // a solid brick: same winding unions, it does not subtract.
-  battery: "M4 8h14v8H4zM6 10v4h10v-4zM6 10h5v4H6zM18 10h3v4h-3z",
+  batteryMid: "M4 8h14v8H4zM6 10v4h10v-4zM6 10h5v4H6zM18 10h3v4h-3z",
+  /** Same shell and window, bar shrunk to a sliver against the left wall. */
+  batteryLow: "M4 8h14v8H4zM6 10v4h10v-4zM6 10h2v4H6zM18 10h3v4h-3z",
+  /** Same shell and window, bar filling the window edge to edge. */
+  batteryFull: "M4 8h14v8H4zM6 10v4h10v-4zM6 10h10v4H6zM18 10h3v4h-3z",
   // A bezel (outer square minus a reversed-winding hole), then a smaller
   // filled cap floating in the hole — a physical push button, seen face-on.
   button: "M3 3h18v18H3zM7 7v10h10v-10zM9 9h6v6H9z",
@@ -90,44 +94,45 @@ export const GLYPHS = {
    *  Switch for a scene activator device. */
   scene: "M13 2L3 14H12L11 22L21 10H12Z",
   // A ceiling-mounted puck seen from below, grille lines across it.
-  smoke: "M5 13a7 7 0 1 1 0 14 7 7 0 0 1 0-14zM7 10h10v1.2H7zM7 12.9h10v1.2H7zM7 15.8h10v1.2H7z",
+  smokeClear: "M5 13a7 7 0 1 1 0 14 7 7 0 0 1 0-14zM7 10h10v1.2H7zM7 12.9h10v1.2H7zM7 15.8h10v1.2H7z",
   /** Two smooth wisps rising off the puck. */
   smokeDetected:
     "M5 13a7 7 0 1 1 0 14 7 7 0 0 1 0-14zM7 10h10v1.2H7zM7 12.9h10v1.2H7zM7 15.8h10v1.2H7zM10 8.5c1.8-1.4-1.2-2.6.5-4.4C12 2.6 12.7 1.3 12.2 0c1 1 1.6 2.2.9 3.4-1.5 1.8 1.4 3-.4 4.7-.8.7-1.3 1.2-1.7 1.7zM13.2 8c1.4-1.6-1-2.4 1-4C15 3.2 15.5 2 15 0.8c.9.8 1.4 1.9.7 3-1.3 1.5 1 2.5-.7 4.1-.6.6-1 .9-1.8 1.1z",
   // A hexagonal gas-detector body — distinct silhouette from the round smoke
   // puck, since combo smoke+CO alarms report both capabilities.
-  carbonMonoxide: "M12 5L19 9V17L12 21L5 17V9ZM7 11h10v1.2H7zM7 13.4h10v1.2H7zM7 15.8h10v1.2H7z",
+  carbonMonoxideClear: "M12 5L19 9V17L12 21L5 17V9ZM7 11h10v1.2H7zM7 13.4h10v1.2H7zM7 15.8h10v1.2H7z",
   /** An 8-point spark badge at the shoulder — the same badge as `tamperDetected`. */
   carbonMonoxideDetected:
     "M12 5L19 9V17L12 21L5 17V9ZM7 11h10v1.2H7zM7 13.4h10v1.2H7zM7 15.8h10v1.2H7zM16.5 1.5h5v5h-5zM19 0.5L22.5 4L19 7.5L15.5 4Z",
   // A plain sensor puck: no shape of its own until it moves.
-  acceleration: "M6 6h12v12H6z",
+  accelerationStill: "M6 6h12v12H6z",
   /** The puck flying apart at all four corners. */
   accelerationActive:
     "M6 6h12v12H6zM0 0h3v3H0zM21 0h3v3H21zM0 21h3v3H0zM21 21h3v3H21zM0.9 3.9L3.9 0.9 5.6 2.6 2.6 5.6zM20.4 2.6L22.1 0.9 23.1 3.9 20.4 5.6zM0.9 20.1L2.6 18.4 5.6 21.4 3.9 23.1zM18.4 21.4L21.4 18.4 23.1 20.1 20.1 23.1z",
-  /** Same puck, same corner-burst construction as `acceleration` — a
+  /** Same puck, same corner-burst construction as `accelerationStill` — a
    *  separate glyph because Hubitat's ShockSensor reports its own `shock`
    *  attribute rather than `acceleration`, and VARIANTS is keyed one
    *  attribute per glyph. */
-  shock: "M6 6h12v12H6z",
+  shockStill: "M6 6h12v12H6z",
   shockActive:
     "M6 6h12v12H6zM0 0h3v3H0zM21 0h3v3H21zM0 21h3v3H0zM21 21h3v3H21zM0.9 3.9L3.9 0.9 5.6 2.6 2.6 5.6zM20.4 2.6L22.1 0.9 23.1 3.9 20.4 5.6zM0.9 20.1L2.6 18.4 5.6 21.4 3.9 23.1zM18.4 21.4L21.4 18.4 23.1 20.1 20.1 23.1z",
-  tamper: "M12 2L20 5V11C20 16 16.5 20 12 22C7.5 20 4 16 4 11V5Z",
+  tamperSecure: "M12 2L20 5V11C20 16 16.5 20 12 22C7.5 20 4 16 4 11V5Z",
   /** The same 8-point spark badge as `carbonMonoxideDetected`, at the shoulder. */
   tamperDetected:
     "M12 3L19 5.6V11C19 15.5 16 19 12 21C8 19 5 15.5 5 11V5.6ZM17.5 1h5v5h-5zM20 0L23.5 3.5L20 7L16.5 3.5Z",
   // A speaker cone, silent.
-  sound: "M4 9h4l6-5v16l-6-5H4z",
+  soundQuiet: "M4 9h4l6-5v16l-6-5H4z",
   /** The same cone with a sound wave banded off its corner. */
   soundDetected:
     "M4 9h4l6-5v16l-6-5H4zM15.5 4.5a8.5 8.5 0 0 1 0 15l-1.4-1.9a6.2 6.2 0 0 0 0-11.2zM17.8 6.5c2.3 1.9 2.3 9.1 0 11z",
-  // A pipe with its handle crossways — shut.
-  valve: "M2 11h20v2H2zM11 4h2v16h-2z",
-  /** The same handle swung parallel to the pipe. */
-  valveOpen: "M2 11h20v2H2zM4 6h16v2H4z",
+  // A ball valve: pipe on both sides, body in the middle, lever on top.
+  // Crossways over the pipe reads "shut" the way a real handle does.
+  valveClosed: "M1 11h6v2H1zM17 11h6v2H17zM12 7a5 5 0 1 1 0 10 5 5 0 0 1 0-10zM11 2h2v5h-2z",
+  /** Same body, lever swung down flush with the pipe — open. */
+  valveOpen: "M1 11h6v2H1zM17 11h6v2H17zM12 7a5 5 0 1 1 0 10 5 5 0 0 1 0-10zM9.5 5h5v2h-5z",
   // Frame plus panelled door filling it, same hole-and-fill construction as
-  // `shade`/`blind` above.
-  garageDoor: "M4 3h16v18H4zM6 5v14h12V5zM6 7h12v1H6zM6 10h12v1H6zM6 13h12v1H6zM6 16h12v1H6z",
+  // `shadeOpen`/`blindOpen` above.
+  garageDoorClosed: "M4 3h16v18H4zM6 5v14h12V5zM6 7h12v1H6zM6 10h12v1H6zM6 13h12v1H6zM6 16h12v1H6z",
   /** The door drawn up into the top of the frame. */
   garageDoorOpen: "M4 3h16v18H4zM6 5v14h12V5zM6 5h12v3H6z",
 } as const;
@@ -141,49 +146,51 @@ export const GLYPH_NAMES = Object.keys(GLYPHS) as GlyphName[];
  *  inspector's "Icon" picker actually renders. Kept next to `GLYPHS` so a new
  *  glyph ships with its label instead of a picker edit three files away. */
 const GLYPH_LABELS: Record<GlyphName, string> = {
-  bulb: "Bulb (off)",
+  bulbOff: "Bulb (off)",
   bulbOn: "Bulb (on)",
   switchOff: "Switch (off)",
   switchOn: "Switch (on)",
-  lock: "Lock (locked)",
+  lockLocked: "Lock (locked)",
   lockOpen: "Lock (unlocked)",
-  contact: "Door / window (closed)",
+  contactClosed: "Door / window (closed)",
   contactOpen: "Door / window (open)",
-  motion: "Motion (still)",
+  motionStill: "Motion (still)",
   motionActive: "Motion (moving)",
-  water: "Leak (dry)",
+  waterDry: "Leak (dry)",
   waterWet: "Leak (wet)",
-  presence: "Presence (away)",
+  presenceAway: "Presence (away)",
   presenceHome: "Presence (home)",
-  thermostat: "Thermostat (idle)",
+  thermostatIdle: "Thermostat (idle)",
   thermostatHeat: "Thermostat (heating)",
   thermostatCool: "Thermostat (cooling)",
-  fan: "Fan (off)",
+  fanOff: "Fan (off)",
   fanOn: "Fan (on)",
-  blind: "Blind (open)",
+  blindOpen: "Blind (open)",
   blindMid: "Blind (part open)",
   blindClosed: "Blind (closed)",
-  shade: "Shade (open)",
+  shadeOpen: "Shade (open)",
   shadeMid: "Shade (part open)",
   shadeClosed: "Shade (closed)",
-  battery: "Battery",
+  batteryMid: "Battery (mid)",
+  batteryLow: "Battery (near empty)",
+  batteryFull: "Battery (full)",
   button: "Button",
   scene: "Scene",
-  smoke: "Smoke (clear)",
+  smokeClear: "Smoke (clear)",
   smokeDetected: "Smoke (detected)",
-  carbonMonoxide: "Carbon monoxide (clear)",
+  carbonMonoxideClear: "Carbon monoxide (clear)",
   carbonMonoxideDetected: "Carbon monoxide (detected)",
-  acceleration: "Vibration (still)",
+  accelerationStill: "Vibration (still)",
   accelerationActive: "Vibration (shaking)",
-  shock: "Shock (still)",
+  shockStill: "Shock (still)",
   shockActive: "Shock (detected)",
-  tamper: "Tamper (secure)",
+  tamperSecure: "Tamper (secure)",
   tamperDetected: "Tamper (detected)",
-  sound: "Sound (quiet)",
+  soundQuiet: "Sound (quiet)",
   soundDetected: "Sound (detected)",
-  valve: "Valve (closed)",
+  valveClosed: "Valve (closed)",
   valveOpen: "Valve (open)",
-  garageDoor: "Garage door (closed)",
+  garageDoorClosed: "Garage door (closed)",
   garageDoorOpen: "Garage door (open)",
 };
 
@@ -203,32 +210,32 @@ export const GLYPH_OPTIONS: Array<{ value: GlyphName; label: string }> = GLYPH_N
  * array is a behaviour change, not a tidy-up.
  */
 const BY_CAPABILITY: Array<[string, GlyphName]> = [
-  ["Lock", "lock"],
+  ["Lock", "lockLocked"],
   // Above the bulbs: shade drivers routinely implement SwitchLevel to drive
   // position, and a blind reports WindowShade as well as WindowBlind.
-  ["WindowBlind", "blind"],
-  ["WindowShade", "shade"],
+  ["WindowBlind", "blindOpen"],
+  ["WindowShade", "shadeOpen"],
   // Garage operators and valve actuators sometimes expose a legacy Switch
   // too; the dedicated state is the more useful read.
-  ["GarageDoorControl", "garageDoor"],
-  ["DoorControl", "garageDoor"],
-  ["Valve", "valve"],
-  ["ColorControl", "bulb"],
-  ["ColorTemperature", "bulb"],
-  ["SwitchLevel", "bulb"],
-  ["FanControl", "fan"],
-  ["Thermostat", "thermostat"],
-  ["ContactSensor", "contact"],
+  ["GarageDoorControl", "garageDoorClosed"],
+  ["DoorControl", "garageDoorClosed"],
+  ["Valve", "valveClosed"],
+  ["ColorControl", "bulbOff"],
+  ["ColorTemperature", "bulbOff"],
+  ["SwitchLevel", "bulbOff"],
+  ["FanControl", "fanOff"],
+  ["Thermostat", "thermostatIdle"],
+  ["ContactSensor", "contactClosed"],
   // Above Motion: some presence sensors (e.g. combo motion+presence devices)
   // report MotionSensor too, and presence is the more specific read.
-  ["PresenceSensor", "presence"],
-  ["MotionSensor", "motion"],
-  ["WaterSensor", "water"],
+  ["PresenceSensor", "presenceAway"],
+  ["MotionSensor", "motionStill"],
+  ["WaterSensor", "waterDry"],
   // A combo smoke+CO alarm reports both; there is no real "more specific"
   // side to that pair, so this is just a pick, not a specificity ranking.
-  ["SmokeDetector", "smoke"],
-  ["CarbonMonoxideDetector", "carbonMonoxide"],
-  ["SoundSensor", "sound"],
+  ["SmokeDetector", "smokeClear"],
+  ["CarbonMonoxideDetector", "carbonMonoxideClear"],
+  ["SoundSensor", "soundQuiet"],
   ["Switch", "switchOff"],
   // Below Switch: a Scene Activator reports PushableButton too, and its
   // switch state is the more useful thing to show.
@@ -238,10 +245,10 @@ const BY_CAPABILITY: Array<[string, GlyphName]> = [
   // reading it was bought for must not lose its icon to that flag. Only a
   // device with no more specific capability falls through to these — the
   // same reasoning that seats Battery last.
-  ["AccelerationSensor", "acceleration"],
-  ["ShockSensor", "shock"],
-  ["TamperAlert", "tamper"],
-  ["Battery", "battery"],
+  ["AccelerationSensor", "accelerationStill"],
+  ["ShockSensor", "shockStill"],
+  ["TamperAlert", "tamperSecure"],
+  ["Battery", "batteryMid"],
 ];
 
 /**
@@ -254,19 +261,23 @@ const BY_CAPABILITY: Array<[string, GlyphName]> = [
  * is why every base here is the state a device is in most of the time.
  *
  * A map rather than a single value because a shade has three states, not two.
+ * `battery` reads a percentage rather than an enum, so its entry is a bucket
+ * function instead of a lookup table.
  */
-const VARIANTS: Partial<Record<GlyphName, [string, Partial<Record<string, GlyphName>>]>> = {
-  bulb: ["switch", { on: "bulbOn" }],
+const VARIANTS: Partial<
+  Record<GlyphName, [string, Partial<Record<string, GlyphName>> | ((value: string) => GlyphName | undefined)]>
+> = {
+  bulbOff: ["switch", { on: "bulbOn" }],
   switchOff: ["switch", { on: "switchOn" }],
-  lock: ["lock", { unlocked: "lockOpen" }],
-  contact: ["contact", { open: "contactOpen" }],
-  water: ["water", { wet: "waterWet" }],
-  motion: ["motion", { active: "motionActive" }],
-  presence: ["presence", { present: "presenceHome" }],
+  lockLocked: ["lock", { unlocked: "lockOpen" }],
+  contactClosed: ["contact", { open: "contactOpen" }],
+  waterDry: ["water", { wet: "waterWet" }],
+  motionStill: ["motion", { active: "motionActive" }],
+  presenceAway: ["presence", { present: "presenceHome" }],
   // ponytail: `switch`, not `speed` — a fan controller that exposes speed alone
   // keeps the still blades. Add a second attribute here if one turns up.
-  fan: ["switch", { on: "fanOn" }],
-  thermostat: [
+  fanOff: ["switch", { on: "fanOn" }],
+  thermostatIdle: [
     "thermostatOperatingState",
     {
       heating: "thermostatHeat",
@@ -277,16 +288,28 @@ const VARIANTS: Partial<Record<GlyphName, [string, Partial<Record<string, GlyphN
   ],
   // `windowShade`, not `windowBlind`, for both: a blind driver reports the
   // shade vocabulary too, and this way the two entries cannot drift apart.
-  shade: ["windowShade", { "partially open": "shadeMid", closed: "shadeClosed" }],
-  blind: ["windowShade", { "partially open": "blindMid", closed: "blindClosed" }],
-  garageDoor: ["door", { open: "garageDoorOpen" }],
-  valve: ["valve", { open: "valveOpen" }],
-  smoke: ["smoke", { detected: "smokeDetected" }],
-  carbonMonoxide: ["carbonMonoxide", { detected: "carbonMonoxideDetected" }],
-  sound: ["sound", { detected: "soundDetected" }],
-  acceleration: ["acceleration", { active: "accelerationActive" }],
-  shock: ["shock", { detected: "shockActive" }],
-  tamper: ["tamper", { detected: "tamperDetected" }],
+  shadeOpen: ["windowShade", { "partially open": "shadeMid", closed: "shadeClosed" }],
+  blindOpen: ["windowShade", { "partially open": "blindMid", closed: "blindClosed" }],
+  garageDoorClosed: ["door", { open: "garageDoorOpen" }],
+  valveClosed: ["valve", { open: "valveOpen" }],
+  smokeClear: ["smoke", { detected: "smokeDetected" }],
+  carbonMonoxideClear: ["carbonMonoxide", { detected: "carbonMonoxideDetected" }],
+  soundQuiet: ["sound", { detected: "soundDetected" }],
+  accelerationStill: ["acceleration", { active: "accelerationActive" }],
+  shockStill: ["shock", { detected: "shockActive" }],
+  tamperSecure: ["tamper", { detected: "tamperDetected" }],
+  // ponytail: fixed 20/90 cutoffs, not a config value — nobody has asked for
+  // this to be tunable and a device usually spends most of its life mid-scale.
+  batteryMid: [
+    "battery",
+    (value) => {
+      const pct = Number(value);
+      if (Number.isNaN(pct)) return undefined;
+      if (pct <= 20) return "batteryLow";
+      if (pct >= 90) return "batteryFull";
+      return undefined;
+    },
+  ],
 };
 
 /** `undefined` for a device none of the capabilities above matched — a sensor
@@ -297,7 +320,8 @@ export function glyphFor(device: Device): string | undefined {
   for (const [capability, name] of BY_CAPABILITY) {
     if (!device.capabilities.includes(capability)) continue;
     const variant = VARIANTS[name];
-    const chosen = variant && variant[1][String(device.attributes[variant[0]])];
+    const raw = variant && String(device.attributes[variant[0]]);
+    const chosen = variant && (typeof variant[1] === "function" ? variant[1](raw!) : variant[1][raw!]);
     return GLYPHS[chosen ?? name];
   }
   return undefined;

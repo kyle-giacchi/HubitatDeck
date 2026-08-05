@@ -141,7 +141,7 @@ it("reads a shade from position and windowShade, not from switch or level", () =
   const blind = deviceIconState(device({ windowBlind: "open", tilt: 30 }, ["WindowBlind"]), "online", {
     attribute: "tilt",
   });
-  expect(blind).toMatchObject({ text: "30%", level: 30, on: true, glyph: GLYPHS.blind });
+  expect(blind).toMatchObject({ text: "30%", level: 30, on: true, glyph: GLYPHS.blindOpen });
 });
 
 it("formats a chosen attribute with the requested precision", () => {
@@ -194,7 +194,7 @@ it("draws a reading at the requested size, and at 60px when none is asked for", 
   expect(fontSize(decode(renderIcon({ kind: "ok", text: "72°" })))).toBe(TEXT_SIZE_DEFAULT);
   expect(fontSize(decode(renderIcon({ kind: "ok", text: "72°", textSize: 24 })))).toBe(24);
   // The same size whether or not it shares the key: the icon is what gives way.
-  expect(fontSize(decode(renderIcon({ kind: "ok", text: "72°", glyph: GLYPHS.bulb })))).toBe(
+  expect(fontSize(decode(renderIcon({ kind: "ok", text: "72°", glyph: GLYPHS.bulbOff })))).toBe(
     TEXT_SIZE_DEFAULT,
   );
   // Shrink-to-fit still outranks it — a size that runs off the key is no size.
@@ -330,7 +330,7 @@ function glyphFill(svg: string): string {
 }
 
 it("fills the glyph with the same colour as the ring, and white when there is none", () => {
-  const glyph = GLYPHS.bulb;
+  const glyph = GLYPHS.bulbOff;
   // The icon is what the eye lands on first; it must not disagree with the ring.
   expect(glyphFill(decode(renderIcon({ kind: "ok", on: true, glyph })))).toBe(ACCENT.on);
   expect(glyphFill(decode(renderIcon({ kind: "ok", on: false, glyph })))).toBe(ACCENT.off);
@@ -379,7 +379,7 @@ it("gives a sensor a glyph, a label, a ring, and an arc from its own attribute",
   expect(low.text).toBe("12%");
   expect(low.color).toBe(ACCENT.warn);
   expect(low.level).toBe(12);
-  expect(low.glyph).toBe(GLYPHS.battery);
+  expect(low.glyph).toBe(GLYPHS.batteryLow);
 });
 
 it("ranks a bulb's own colour above an attribute accent, and both above on/off", () => {
@@ -504,8 +504,8 @@ it("lets the user overrule each automatic choice independently", () => {
   expect(noIcon.color).toBe(ACCENT.warn);
   expect(noIcon.level).toBe(12);
 
-  const named = deviceIconState(d, "online", { attribute: "battery", iconStyle: "bulb" });
-  expect(named.glyph).toBe(GLYPHS.bulb);
+  const named = deviceIconState(d, "online", { attribute: "battery", iconStyle: "bulbOff" });
+  expect(named.glyph).toBe(GLYPHS.bulbOff);
 
   const noGauge = deviceIconState(d, "online", { attribute: "battery", gaugeStyle: "off" });
   expect(noGauge.level).toBeUndefined();
