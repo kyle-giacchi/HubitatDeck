@@ -33,7 +33,7 @@
 
     <sdpi-item label="Icon">
       <sdpi-select setting="iconStyle" id="iconStyle" default="">
-        <option value="">Automatic</option>
+        <option value="">Automatic (by device type)</option>
         <option value="none">None</option>
         <option value="bulb">Bulb (off)</option>
         <option value="bulbOn">Bulb (on)</option>
@@ -66,7 +66,7 @@
 
     <sdpi-item label="Ring">
       <sdpi-select setting="accentStyle" id="accentStyle" default="">
-        <option value="">Automatic</option>
+        <option value="">Automatic (by value)</option>
         <option value="none">None</option>
         <option value="custom">Fixed colour</option>
       </sdpi-select>
@@ -76,7 +76,7 @@
       <sdpi-color setting="accentColor" default="#3ddc84"></sdpi-color>
     </sdpi-item>
 
-    <sdpi-item label="Reading">
+    <sdpi-item label="Show Value">
       <sdpi-select setting="textStyle" id="textStyle" default="">
         <option value="">Automatic (numbers only)</option>
         <option value="on">Always show</option>
@@ -84,13 +84,13 @@
       </sdpi-select>
     </sdpi-item>
 
-    <sdpi-item label="Reading Size">
+    <sdpi-item label="Value Size">
       <sdpi-range setting="textSize" min="16" max="72" step="4" default="60" showlabels></sdpi-range>
     </sdpi-item>
 
     <sdpi-item label="Gauge">
       <sdpi-select setting="gaugeStyle" id="gaugeStyle" default="">
-        <option value="">Automatic</option>
+        <option value="">Automatic (by value)</option>
         <option value="off">Off</option>
       </sdpi-select>
     </sdpi-item>

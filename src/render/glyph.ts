@@ -84,6 +84,11 @@ export const GLYPHS = {
   // A bezel (outer square minus a reversed-winding hole), then a smaller
   // filled cap floating in the hole — a physical push button, seen face-on.
   button: "M3 3h18v18H3zM7 7v10h10v-10zM9 9h6v6H9z",
+  /** A bolt: fired once, not held — the shape for "trigger" everywhere else
+   *  this kind of one-shot action shows up. Always this action's default; it
+   *  never goes through BY_CAPABILITY below, so it never has to out-rank
+   *  Switch for a scene activator device. */
+  scene: "M13 2L3 14H12L11 22L21 10H12Z",
 } as const;
 
 export type GlyphName = keyof typeof GLYPHS;

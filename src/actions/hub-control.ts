@@ -13,7 +13,7 @@ import { RenderedAction } from "./rendered-action";
 
 export type HubControlSettings = {
   target?: HubTarget;
-  /** Mode id, HSM state, or scene device id, depending on target. */
+  /** Mode id or HSM state, depending on target. */
   value?: string;
   customIcon?: string;
 };
@@ -42,7 +42,7 @@ export class HubControl extends RenderedAction<HubControlSettings> {
     await (ok ? ev.action.showOk() : ev.action.showAlert());
   }
 
-  /** The property inspector asks for mode/HSM/scene options; the plugin already
+  /** The property inspector asks for mode/HSM options; the plugin already
    *  has them. "refresh" is the same request with a re-read of the hub first. */
   override async onSendToPlugin(
     ev: SendToPluginEvent<{ event?: string }, HubControlSettings>,
@@ -63,11 +63,9 @@ export class HubControl extends RenderedAction<HubControlSettings> {
 
   /** What the hub is set to right now, so "Set To" is a choice against a known
    *  starting point rather than a guess. Only asked of the target in view:
-   *  /hsm is a live request, and this runs on every settings change. Scenes
-   *  have no "current" — a scene is fired, not held. */
+   *  /hsm is a live request, and this runs on every settings change. */
   async #currentValue(target: HubTarget | undefined): Promise<string> {
     if (target === "hsm") return await hub.hsm();
-    if (target === "scene") return "";
     return (await hub.modes()).find((m) => m.active)?.name ?? "";
   }
 
@@ -78,7 +76,6 @@ export class HubControl extends RenderedAction<HubControlSettings> {
       settings,
       mode: await options("mode"),
       hsm: await options("hsm"),
-      scene: await options("scene"),
       current: await this.#currentValue(settings.target ?? "mode"),
       preview: this.preview(settings),
     });

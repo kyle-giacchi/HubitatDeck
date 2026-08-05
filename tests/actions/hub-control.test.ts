@@ -20,15 +20,6 @@ function fakeAction(id: string) {
   };
 }
 
-const SCENE_DEVICE = {
-  id: "9",
-  name: "Scene Activator",
-  label: "Movie Night",
-  capabilities: ["Switch", "Actuator"],
-  commands: [{ command: "on" }],
-  attributes: [{ name: "switch", currentValue: "off" }],
-};
-
 let fake: FakeHub | undefined;
 afterEach(async () => {
   hub.dispose();
@@ -73,24 +64,6 @@ it("pressing an hsm target hits /hsm/{state} only", async () => {
   expect(action.showOk).toHaveBeenCalledTimes(1);
 });
 
-it("pressing a scene target sends the device's on command only", async () => {
-  fake = await startFakeHub();
-  fake.setDevices([SCENE_DEVICE]);
-  await hub.configure({ apiUrl: fake.apiUrl, accessToken: fake.token });
-  await vi.waitFor(() => expect(hub.status).toBe("online"));
-
-  const control = new HubControl();
-  const action = fakeAction("ctx-scene");
-  const settings = { target: "scene" as const, value: "9" };
-
-  await control.onKeyUp({ action, payload: { settings } } as never);
-
-  expect(fake.requests.some((r) => r.includes("/devices/9/on"))).toBe(true);
-  expect(fake.requests.some((r) => r.includes("/modes/"))).toBe(false);
-  expect(fake.requests.some((r) => r.includes("/hsm/"))).toBe(false);
-  expect(action.showOk).toHaveBeenCalledTimes(1);
-});
-
 it("alerts instead of sending anything when target or value is missing", async () => {
   const control = new HubControl();
   const action = fakeAction("ctx-empty");
@@ -124,54 +97,28 @@ it("guards against an unknown/removed mode id: alerts without ever contacting th
   expect(action.showOk).not.toHaveBeenCalled();
 });
 
-it("CRITICAL regression: a value left over from switching target away from Mode must not actuate a device", async () => {
+it("CRITICAL regression: a value left over from switching target away from Mode must not actuate the wrong endpoint", async () => {
   // Reproduces the exact scenario from review: key configured as Mode ->
-  // "Day" (value "2"), Control switched to Scene without picking a new "Set
+  // "Day" (value "2"), Control switched to HSM without picking a new "Set
   // To" yet, then pressed. If onKeyUp trusted `value` just because it and
-  // `target` were both non-empty, this would fire hub.send("2", "on") and
-  // silently turn on whatever device id "2" happens to be (a real, unrelated
-  // device: SAMPLE_DEVICES' id "2" is the front door lock).
+  // `target` were both non-empty, this would fire hub.hsm("2") against a
+  // value that was never a valid hsm state.
   fake = await startFakeHub();
   await hub.configure({ apiUrl: fake.apiUrl, accessToken: fake.token });
   await vi.waitFor(() => expect(hub.status).toBe("online"));
 
   const control = new HubControl();
   const action = fakeAction("ctx-stale-switch");
-  // Settings as they'd be mid-edit: target already switched to "scene", but
+  // Settings as they'd be mid-edit: target already switched to "hsm", but
   // value is still "2" from when target was "mode".
-  const settings = { target: "scene" as const, value: "2" };
+  const settings = { target: "hsm" as const, value: "2" };
   const requestsBefore = fake.requests.length;
 
   await control.onKeyUp({ action, payload: { settings } } as never);
 
   expect(fake.requests.length).toBe(requestsBefore); // no request reached the hub at all
-  expect(fake.requests.some((r) => r.includes("/devices/2"))).toBe(false);
   expect(action.showAlert).toHaveBeenCalledTimes(1);
   expect(action.showOk).not.toHaveBeenCalled();
-});
-
-it("lets a scene value through while the device store is still loading (status \"connecting\"), leaving the hub as the authority", async () => {
-  // Right after configure() returns, status is synchronously "connecting"
-  // and the device store is still empty (populated only once the first
-  // refresh() resolves). A scene guard that rejected every id in that
-  // window would break a correctly-configured key purely on timing — worse
-  // than the pre-guard behaviour, which sent it straight through.
-  fake = await startFakeHub();
-  fake.setDevices([SCENE_DEVICE]);
-  const configuring = hub.configure({ apiUrl: fake.apiUrl, accessToken: fake.token });
-  expect(hub.status).toBe("connecting");
-
-  const control = new HubControl();
-  const action = fakeAction("ctx-connecting-scene");
-  const settings = { target: "scene" as const, value: "9" };
-
-  await control.onKeyUp({ action, payload: { settings } } as never);
-
-  expect(fake.requests.some((r) => r.includes("/devices/9/on"))).toBe(true);
-  expect(action.showAlert).not.toHaveBeenCalled();
-
-  await configuring;
-  await vi.waitFor(() => expect(hub.status).toBe("online"));
 });
 
 it("alerts when the hub rejects the access token (unauthorized)", async () => {
@@ -189,9 +136,9 @@ it("alerts when the hub rejects the access token (unauthorized)", async () => {
   expect(action.showOk).not.toHaveBeenCalled();
 });
 
-// --- Icon: a stale hsm/scene value must not render as fully configured
+// --- Icon: a stale hsm value must not render as fully configured
 // ("ok", green) — pressing it is the only way to find out today for mode,
-// but hsm/scene can be caught for free since both checks are synchronous.
+// but hsm can be caught for free since the check is synchronous.
 
 function decode(dataUri: string): string {
   expect(dataUri.startsWith("data:image/svg+xml;base64,")).toBe(true);
@@ -214,47 +161,12 @@ it("renders the missing badge for an hsm value that isn't one of HSM_STATES", as
   expect(svg).toContain(">?<");
 });
 
-it("renders the missing badge for a scene value that isn't a real scene device, once the store has loaded", async () => {
-  fake = await startFakeHub(); // SAMPLE_DEVICES id "2" is a lock, not a scene
-  await hub.configure({ apiUrl: fake.apiUrl, accessToken: fake.token });
-  await vi.waitFor(() => expect(hub.status).toBe("online"));
-
-  const control = new HubControl();
-  const action = fakeAction("ctx-icon-scene");
-  control.onWillAppear({ action, payload: { settings: { target: "scene", value: "2" } } } as never);
-
-  const svg = decode(action.setImage.mock.calls.at(-1)?.[0] as string);
-  expect(svg).toContain(">?<");
-});
-
-it("does not flag a scene value as missing while the device store is still loading", async () => {
-  fake = await startFakeHub();
-  fake.setDevices([SCENE_DEVICE]);
-  const configuring = hub.configure({ apiUrl: fake.apiUrl, accessToken: fake.token });
-  expect(hub.status).toBe("connecting");
-
-  const control = new HubControl();
-  const action = fakeAction("ctx-icon-connecting");
-  control.onWillAppear({ action, payload: { settings: { target: "scene", value: "9" } } } as never);
-
-  const svg = decode(action.setImage.mock.calls.at(-1)?.[0] as string);
-  expect(svg).not.toContain(">?<");
-
-  await configuring;
-  await vi.waitFor(() => expect(hub.status).toBe("online"));
-});
-
-// --- onSendToPlugin: the PI's mode/hsm/scene payload, distinct and correct.
-// Proves all three option lists are fetched and kept apart; the contents of
+// --- onSendToPlugin: the PI's mode/hsm payload, distinct and correct.
+// Proves both option lists are fetched and kept apart; the contents of
 // each are target.test.ts' business.
 
-it("getTargets replies with distinct mode/hsm/scene option lists, scene filtered to actual scene devices", async () => {
+it("getTargets replies with distinct mode/hsm option lists", async () => {
   fake = await startFakeHub();
-  // "2" (lock) must NOT show up under scene; "9" (Scene Activator) must.
-  fake.setDevices([
-    { id: "2", name: "Generic Z-Wave Lock", label: "Front Door", capabilities: ["Lock"], commands: [{ command: "lock" }], attributes: [] },
-    SCENE_DEVICE,
-  ]);
   await hub.configure({ apiUrl: fake.apiUrl, accessToken: fake.token });
   await vi.waitFor(() => expect(hub.status).toBe("online"));
 
@@ -272,7 +184,6 @@ it("getTargets replies with distinct mode/hsm/scene option lists, scene filtered
     status: string;
     mode: Array<{ value: string; label: string }>;
     hsm: typeof HSM_STATES;
-    scene: Array<{ value: string; label: string }>;
   };
   expect(payload.event).toBe("targets");
   expect(payload.status).toBe("online");
@@ -281,7 +192,6 @@ it("getTargets replies with distinct mode/hsm/scene option lists, scene filtered
     { value: "2", label: "Night" },
   ]);
   expect(payload.hsm).toBe(HSM_STATES);
-  expect(payload.scene).toEqual([{ value: "9", label: "Movie Night" }]);
 
   sendToPI.mockRestore();
 });
@@ -292,7 +202,6 @@ it("getTargets replies with distinct mode/hsm/scene option lists, scene filtered
 // options, and its own target-switch handling never runs.
 it("pushes the option lists and the new settings when the panel changes a setting", async () => {
   fake = await startFakeHub();
-  fake.setDevices([SCENE_DEVICE]);
   await hub.configure({ apiUrl: fake.apiUrl, accessToken: fake.token });
   await vi.waitFor(() => expect(hub.status).toBe("online"));
 
@@ -301,13 +210,12 @@ it("pushes the option lists and the new settings when the panel changes a settin
 
   control.onDidReceiveSettings({
     action: { id: "ctx", setImage: async () => {} },
-    payload: { settings: { target: "scene" } },
+    payload: { settings: { target: "hsm" } },
   } as never);
 
   await vi.waitFor(() => expect(sendToPI).toHaveBeenCalledTimes(1));
-  const payload = sendToPI.mock.calls[0][0] as { settings: { target: string }; scene: unknown[] };
-  expect(payload.settings).toEqual({ target: "scene" });
-  expect(payload.scene).toEqual([{ value: "9", label: "Movie Night" }]);
+  const payload = sendToPI.mock.calls[0][0] as { settings: { target: string } };
+  expect(payload.settings).toEqual({ target: "hsm" });
 
   sendToPI.mockRestore();
 });

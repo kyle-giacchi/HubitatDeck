@@ -41,10 +41,20 @@
     {
       "UUID": "com.hubitatdeck.plugin.hub-control",
       "Name": "Hub Control",
-      "Tooltip": "Set hub Mode, arm or disarm Hubitat Safety Monitor, or activate a Scene.",
+      "Tooltip": "Set hub Mode or arm/disarm Hubitat Safety Monitor.",
       "Icon": "imgs/actions/hub-control",
       "Controllers": ["Keypad"],
       "PropertyInspectorPath": "ui/hub-control.html",
+      "SupportedInMultiActions": true,
+      "States": [{ "Image": "imgs/actions/key-unknown", "TitleAlignment": "bottom", "FontSize": 12 }]
+    },
+    {
+      "UUID": "com.hubitatdeck.plugin.activate-scene",
+      "Name": "Activate Scene",
+      "Tooltip": "Fire a Hubitat scene.",
+      "Icon": "imgs/actions/activate-scene",
+      "Controllers": ["Keypad"],
+      "PropertyInspectorPath": "ui/activate-scene.html",
       "SupportedInMultiActions": true,
       "States": [{ "Image": "imgs/actions/key-unknown", "TitleAlignment": "bottom", "FontSize": 12 }]
     }

@@ -1,5 +1,6 @@
 import streamDeck from "@elgato/streamdeck";
 
+import { ActivateScene } from "./actions/activate-scene";
 import { DeviceControl } from "./actions/device-control";
 import { DeviceStatus } from "./actions/device-status";
 import { HubControl } from "./actions/hub-control";
@@ -23,6 +24,7 @@ process.on("uncaughtException", (error) => {
 streamDeck.actions.registerAction(new DeviceControl());
 streamDeck.actions.registerAction(new DeviceStatus());
 streamDeck.actions.registerAction(new HubControl());
+streamDeck.actions.registerAction(new ActivateScene());
 
 // The property inspector asks for devices the moment global settings land, but
 // configure() is still connecting then and has nothing to give. Nudge it to ask
