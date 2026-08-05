@@ -1,4 +1,4 @@
-import {
+import streamDeck, {
   SingletonAction,
   type DidReceiveSettingsEvent,
   type SendToPluginEvent,
@@ -9,6 +9,32 @@ import {
 import type { JsonObject } from "@elgato/utils";
 
 import { hub } from "../hubitat/hub";
+import type { Device } from "../hubitat/types";
+import { deviceIconState, renderIcon, type IconOptions } from "../render/icon";
+
+/** The settings every key shares: what it points at, and how it is drawn.
+ *  Each action's own type extends this with the fields only it uses. */
+export type KeySettings = {
+  deviceId?: string;
+  customIcon?: string;
+  iconStyle?: string;
+  accentStyle?: string;
+  accentColor?: string;
+  gaugeStyle?: string;
+  textStyle?: string;
+  textSize?: number;
+};
+
+/** The panel's own name for "send me my option lists". Two names for one
+ *  request, because two generations of panel markup ask for it. */
+const OPTION_REQUESTS = ["getDevices", "getTargets", "refresh"];
+
+/** The part of a Stream Deck action `sendOptions` is allowed to touch: read the
+ *  settings, and prune a stale one. */
+export type PanelAction<S> = {
+  getSettings(): Promise<S>;
+  setSettings(settings: S): Promise<void>;
+};
 
 /**
  * A key whose image reflects live state.
@@ -50,6 +76,9 @@ export abstract class RenderedAction<S extends JsonObject> extends SingletonActi
 
   override onDidReceiveSettings(ev: DidReceiveSettingsEvent<S>): void {
     this.#rebind(ev.action.id, ev.payload.settings, (image) => void ev.action.setImage(image));
+    // The panel never sees its own setSettings, so a select whose contents
+    // depend on another select can only be refreshed from here.
+    void this.sendOptions?.(ev.action, ev.payload.settings);
   }
 
   /** Fires on appear as well as on edit, so this is also how the title is first
@@ -67,30 +96,64 @@ export abstract class RenderedAction<S extends JsonObject> extends SingletonActi
   }
 
   /**
-   * The panel events every action answers the same way, because they come from
-   * the shared first-run block (`ui/setup.js`) that all three panels inject.
+   * The option lists this action's panel needs, pushed with `push`.
    *
-   * Subclasses handling their own events must call `super` first: "refresh"
-   * changes what their options push should contain.
+   * Called on every settings change and on the panel's own request — the base
+   * class owns both, so an action states only what it sends. Leave it
+   * undefined for a key whose panel asks for nothing.
+   */
+  protected sendOptions?(action: PanelAction<S>, settings: S): Promise<void>;
+
+  /**
+   * The panel events every action answers the same way, because they come from
+   * the shared first-run block (`ui/setup.js`) that all panels inject.
    */
   override async onSendToPlugin(ev: SendToPluginEvent<{ event?: string }, S>): Promise<void> {
-    switch (ev.payload?.event) {
-      case "refresh":
-        await hub.refresh();
-        break;
-      case "clearIcon": {
-        // Has to be the plugin's write, not the panel's: a property inspector
-        // never sees its own setSettings, so a panel-side clear would leave
-        // sdpi-file still displaying the file it just discarded.
-        const settings = await ev.action.getSettings();
-        // "" rather than undefined so the component receives an explicit empty
-        // value and falls back to its placeholder. Every settings type this
-        // base class serves carries customIcon; the cast is the price of not
-        // constraining S to spell that out.
-        await ev.action.setSettings({ ...settings, customIcon: "" } as S);
-        break;
-      }
+    const event = ev.payload?.event ?? "";
+
+    if (event === "clearIcon") {
+      // Has to be the plugin's write, not the panel's: a property inspector
+      // never sees its own setSettings, so a panel-side clear would leave
+      // sdpi-file still displaying the file it just discarded.
+      const settings = await ev.action.getSettings();
+      // "" rather than undefined so the component receives an explicit empty
+      // value and falls back to its placeholder. The write comes back as
+      // didReceiveSettings, which re-pushes the options.
+      // Every settings type this base class serves carries customIcon; the cast
+      // is the price of not constraining S to spell that out.
+      await ev.action.setSettings({ ...settings, customIcon: "" } as S);
+      return;
     }
+
+    if (!OPTION_REQUESTS.includes(event)) return;
+    if (event === "refresh") await hub.refresh();
+    await this.sendOptions?.(ev.action, await ev.action.getSettings());
+  }
+
+  /**
+   * Send the panel its option lists, with the three keys every panel reads
+   * — status, the settings it can't see itself, and the key's own preview —
+   * filled in here rather than at each call site.
+   */
+  protected async push(settings: S, payload: JsonObject): Promise<void> {
+    await streamDeck.ui.sendToPropertyInspector({
+      status: hub.status,
+      settings,
+      preview: this.preview(settings),
+      ...payload,
+    });
+  }
+
+  /**
+   * The one press-feedback rule: a checkmark when the hub took it, the alert
+   * when it didn't. Decided here because four actions each deciding it is how
+   * two of them ended up silent on success.
+   */
+  protected async feedback(
+    action: { showOk(): Promise<void>; showAlert(): Promise<void> },
+    ok: boolean,
+  ): Promise<void> {
+    await (ok ? action.showOk() : action.showAlert());
   }
 
   /**
@@ -126,5 +189,64 @@ export abstract class RenderedAction<S extends JsonObject> extends SingletonActi
       setImage(image);
     };
     this.#subscriptions.set(id, this.bind(settings, dedupe, this.#titles.get(id) ?? ""));
+  }
+}
+
+/**
+ * A key that draws one device and follows it.
+ *
+ * Four actions did this identically and drifted: they disagreed on whether the
+ * key captions itself and on what an unconfigured key is allowed to be styled
+ * with. Those rules live here now, so a fifth action is a `sendOptions` and, at
+ * most, an `iconOptions` override.
+ */
+export abstract class DeviceKey<S extends KeySettings & JsonObject> extends RenderedAction<S> {
+  /**
+   * How this key's settings map to draw options. The default is the styling
+   * every device key offers; override to add the fields only one action has
+   * (`attribute`) or to change a default (`iconStyle`), calling `super` for the
+   * rest.
+   */
+  protected iconOptions(settings: S, title: string): IconOptions {
+    return {
+      // The user's title wins the bottom strip when they've typed one — the
+      // caption would draw over it.
+      showName: title.trim() === "",
+      customIcon: settings.customIcon,
+      iconStyle: settings.iconStyle,
+      accentStyle: settings.accentStyle,
+      accentColor: settings.accentColor,
+      gaugeStyle: settings.gaugeStyle,
+      textStyle: settings.textStyle,
+      // Coerced once: the panel writes strings, and a blank box must mean
+      // "default", not 0.
+      textSize: Number(settings.textSize) || undefined,
+    };
+  }
+
+  /** What makes this key configured, beyond having a device. Device Status
+   *  needs an attribute too; the rest need nothing more. */
+  protected configured(settings: S): boolean {
+    return Boolean(settings.deviceId);
+  }
+
+  protected override bind(
+    settings: S,
+    setImage: (image: string) => void,
+    title = "",
+  ): () => void {
+    const options = this.iconOptions(settings, title);
+
+    if (!settings.deviceId || !this.configured(settings)) {
+      setImage(renderIcon(deviceIconState(undefined, "unconfigured", options)));
+      return () => {};
+    }
+
+    const draw = (device: Device | undefined, status = hub.status) =>
+      setImage(renderIcon(deviceIconState(device, status, options)));
+
+    const unsubscribe = hub.subscribe(settings.deviceId, draw);
+    draw(hub.device(settings.deviceId));
+    return unsubscribe;
   }
 }

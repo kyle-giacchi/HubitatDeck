@@ -1,16 +1,13 @@
-import streamDeck, {
+import {
   action,
-  type DidReceiveSettingsEvent,
   type KeyDownEvent,
   type KeyUpEvent,
-  type SendToPluginEvent,
   type WillDisappearEvent,
 } from "@elgato/streamdeck";
 
 import { hub } from "../hubitat/hub";
 import { byLabel } from "../hubitat/store";
 import type { Device } from "../hubitat/types";
-import { deviceIconState, renderIcon } from "../render/icon";
 import { createPressTimer } from "../render/press-timer";
 import {
   attributeForCommand,
@@ -20,10 +17,9 @@ import {
   nextCycleValue,
   toggleCommand,
 } from "./base";
-import { RenderedAction } from "./rendered-action";
+import { DeviceKey, type KeySettings, type PanelAction } from "./rendered-action";
 
-export type DeviceControlSettings = {
-  deviceId?: string;
+export type DeviceControlSettings = KeySettings & {
   command?: string;
   value?: string | number;
   tapBehavior?: "toggle" | "set" | "cycle";
@@ -31,12 +27,6 @@ export type DeviceControlSettings = {
   cycleValues?: string;
   longPressCommand?: string;
   longPressValue?: string | number;
-  customIcon?: string;
-  iconStyle?: string;
-  accentStyle?: string;
-  accentColor?: string;
-  gaugeStyle?: string;
-  textSize?: number;
 };
 
 /** Clamps to whatever range base.ts says the command accepts — the same table
@@ -95,7 +85,7 @@ export function resolvePress(
 }
 
 @action({ UUID: "com.hubitatdeck.plugin.device-control" })
-export class DeviceControl extends RenderedAction<DeviceControlSettings> {
+export class DeviceControl extends DeviceKey<DeviceControlSettings> {
   readonly #timers = new Map<string, ReturnType<typeof createPressTimer>>();
 
   /** The only action with a press, so the only one with a timer to release
@@ -120,27 +110,15 @@ export class DeviceControl extends RenderedAction<DeviceControlSettings> {
     this.#timers.get(ev.action.id)?.up();
   }
 
-  /** The property inspector asks for the device list; the plugin already has
-   *  it. "refresh" is the same request with a re-read of the hub first. */
-  override async onSendToPlugin(
-    ev: SendToPluginEvent<{ event?: string }, DeviceControlSettings>,
+  protected override async sendOptions(
+    panel: PanelAction<DeviceControlSettings>,
+    settings: DeviceControlSettings,
   ): Promise<void> {
-    await super.onSendToPlugin(ev);
-    const event = ev.payload?.event;
-    if (event !== "getDevices" && event !== "refresh") return;
-    await this.#sendOptions(ev.action, await ev.action.getSettings());
-  }
-
-  /** The command list depends on the device just picked, and Stream Deck does
-   *  not echo the panel's own setSettings back to it — only here. So the panel
-   *  cannot re-request; the plugin has to push. */
-  override onDidReceiveSettings(ev: DidReceiveSettingsEvent<DeviceControlSettings>): void {
-    super.onDidReceiveSettings(ev);
-    void this.#sendOptions(ev.action, ev.payload.settings);
+    await this.#sendOptions(panel, settings);
   }
 
   async #sendOptions(
-    action: { setSettings(settings: DeviceControlSettings): Promise<void> },
+    panel: PanelAction<DeviceControlSettings>,
     settings: DeviceControlSettings,
     /** False on the follow-up push, so a refine cannot schedule another one.
      *  hub.deviceDetails caches a failure, but cachedDeviceDetails reports
@@ -185,15 +163,11 @@ export class DeviceControl extends RenderedAction<DeviceControlSettings> {
 
     if (stale.length) {
       settings = { ...settings, ...Object.fromEntries(stale.map((key) => [key, undefined])) };
-      await action.setSettings(settings);
+      await panel.setSettings(settings);
     }
 
-    await streamDeck.ui.sendToPropertyInspector({
+    await this.push(settings, {
       event: "devices",
-      status: hub.status,
-      // The panel never sees its own writes, so this is also how it learns
-      // which fields the chosen press behaviour should show.
-      settings,
       devices: hub
         .devices()
         .filter((d) => commandsFor(d).length > 0)
@@ -212,41 +186,14 @@ export class DeviceControl extends RenderedAction<DeviceControlSettings> {
       // user finds out before the key misbehaves. Sorted because that is the
       // order nextCycleValue walks, not the order they were typed.
       cycle: parseCycleValues(settings.cycleValues).sort((a, b) => a - b),
-      preview: this.preview(settings),
     });
 
     // The panel renders immediately from bulk data; the arg boxes narrow from
     // free text to a real range or enum when the per-device fetch lands.
     if (refine && selected && !details) {
       const pushed = settings;
-      void hub.deviceDetails(selected.id).then(() => this.#sendOptions(action, pushed, false));
+      void hub.deviceDetails(selected.id).then(() => this.#sendOptions(panel, pushed, false));
     }
-  }
-
-  protected override bind(
-    settings: DeviceControlSettings,
-    setImage: (image: string) => void,
-  ): () => void {
-    const options = {
-      customIcon: settings.customIcon,
-      iconStyle: settings.iconStyle,
-      accentStyle: settings.accentStyle,
-      accentColor: settings.accentColor,
-      gaugeStyle: settings.gaugeStyle,
-      textSize: Number(settings.textSize) || undefined,
-    };
-
-    if (!settings.deviceId) {
-      setImage(renderIcon(deviceIconState(undefined, "unconfigured", options)));
-      return () => {};
-    }
-
-    const draw = (device: Device | undefined, status = hub.status) =>
-      setImage(renderIcon(deviceIconState(device, status, options)));
-
-    const unsubscribe = hub.subscribe(settings.deviceId, draw);
-    draw(hub.device(settings.deviceId));
-    return unsubscribe;
   }
 
   async #press(
@@ -275,7 +222,6 @@ export class DeviceControl extends RenderedAction<DeviceControlSettings> {
       return;
     }
 
-    const ok = await hub.send(settings.deviceId, press.command, press.value);
-    if (!ok) await ev.action.showAlert();
+    await this.feedback(ev.action, await hub.send(settings.deviceId, press.command, press.value));
   }
 }

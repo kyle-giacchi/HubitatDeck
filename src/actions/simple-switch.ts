@@ -1,24 +1,15 @@
-import streamDeck, {
-  action,
-  type DidReceiveSettingsEvent,
-  type KeyUpEvent,
-  type SendToPluginEvent,
-} from "@elgato/streamdeck";
+import { action, type KeyUpEvent } from "@elgato/streamdeck";
 
 import { hub } from "../hubitat/hub";
 import { byLabel } from "../hubitat/store";
 import type { Device } from "../hubitat/types";
-import { deviceIconState, renderIcon } from "../render/icon";
 import { toggleCommand } from "./base";
-import { RenderedAction } from "./rendered-action";
+import { DeviceKey, type KeySettings, type PanelAction } from "./rendered-action";
 
-export type SimpleSwitchSettings = {
-  deviceId?: string;
-  customIcon?: string;
-  iconStyle?: string;
-  accentStyle?: string;
-  accentColor?: string;
-};
+export type SimpleSwitchSettings = Pick<
+  KeySettings,
+  "deviceId" | "customIcon" | "iconStyle" | "accentStyle" | "accentColor"
+>;
 
 /** A pure button (no Switch/Lock) — grouped above everything else in the
  *  device picker, per the "button type first" sort the action promises. */
@@ -30,8 +21,11 @@ function isButtonType(device: Device): boolean {
   );
 }
 
+/** Automatic styling already does the right thing here: glyphFor's
+ *  BY_CAPABILITY table picks switchOff/On or lock for Switch/Lock devices and
+ *  falls to "button" for a pure PushableButton — so no iconOptions override. */
 @action({ UUID: "com.hubitatdeck.plugin.simple-switch" })
-export class SimpleSwitch extends RenderedAction<SimpleSwitchSettings> {
+export class SimpleSwitch extends DeviceKey<SimpleSwitchSettings> {
   override async onKeyUp(ev: KeyUpEvent<SimpleSwitchSettings>): Promise<void> {
     const { deviceId } = ev.payload.settings;
     const device = deviceId ? hub.device(deviceId) : undefined;
@@ -42,67 +36,24 @@ export class SimpleSwitch extends RenderedAction<SimpleSwitchSettings> {
       return;
     }
 
-    const ok = await hub.send(deviceId, command);
-    if (!ok) await ev.action.showAlert();
+    await this.feedback(ev.action, await hub.send(deviceId, command));
   }
 
-  /** The property inspector asks for the device list; the plugin already has
-   *  it. "refresh" is the same request with a re-read of the hub first. */
-  override async onSendToPlugin(
-    ev: SendToPluginEvent<{ event?: string }, SimpleSwitchSettings>,
+  protected override async sendOptions(
+    _action: PanelAction<SimpleSwitchSettings>,
+    settings: SimpleSwitchSettings,
   ): Promise<void> {
-    await super.onSendToPlugin(ev);
-    const event = ev.payload?.event;
-    if (event !== "getDevices" && event !== "refresh") return;
-    await this.#sendOptions(await ev.action.getSettings());
-  }
-
-  override onDidReceiveSettings(ev: DidReceiveSettingsEvent<SimpleSwitchSettings>): void {
-    super.onDidReceiveSettings(ev);
-    void this.#sendOptions(ev.payload.settings);
-  }
-
-  async #sendOptions(settings: SimpleSwitchSettings): Promise<void> {
-    await streamDeck.ui.sendToPropertyInspector({
+    await this.push(settings, {
       event: "devices",
-      status: hub.status,
-      settings,
       devices: hub
         .devices()
         .filter((d) => toggleCommand(d) !== undefined)
-        .map((d) => ({ value: d.id, label: d.label, group: isButtonType(d) ? "Buttons" : "On / Off" }))
+        .map((d) => ({
+          value: d.id,
+          label: d.label,
+          group: isButtonType(d) ? "Buttons" : "On / Off",
+        }))
         .sort(byLabel),
-      preview: this.preview(settings),
     });
-  }
-
-  protected override bind(
-    settings: SimpleSwitchSettings,
-    setImage: (image: string) => void,
-    title = "",
-  ): () => void {
-    if (!settings.deviceId) {
-      setImage(
-        renderIcon(deviceIconState(undefined, "unconfigured", { customIcon: settings.customIcon })),
-      );
-      return () => {};
-    }
-
-    const options = {
-      customIcon: settings.customIcon,
-      // Automatic already does the right thing here: glyphFor's BY_CAPABILITY
-      // table picks switchOff/On or lock for Switch/Lock devices and falls to
-      // "button" for a pure PushableButton — no forced default needed.
-      iconStyle: settings.iconStyle,
-      accentStyle: settings.accentStyle,
-      accentColor: settings.accentColor,
-      showName: title.trim() === "",
-    };
-    const draw = (device: Device | undefined, status = hub.status) =>
-      setImage(renderIcon(deviceIconState(device, status, options)));
-
-    const unsubscribe = hub.subscribe(settings.deviceId, draw);
-    draw(hub.device(settings.deviceId));
-    return unsubscribe;
   }
 }

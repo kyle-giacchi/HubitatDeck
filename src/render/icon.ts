@@ -267,30 +267,34 @@ export function statusIconState(
   return undefined;
 }
 
+/** Everything a key's settings can say about how it should be drawn. Named so
+ *  the actions that build one can be checked against it. */
+export type IconOptions = {
+  attribute?: string;
+  decimals?: number;
+  customIcon?: string;
+  /** "" auto, "none", or a glyph name. */
+  iconStyle?: string;
+  /** "" auto, "none", or "custom" with accentColor. */
+  accentStyle?: string;
+  accentColor?: string;
+  /** "" auto, or "off". */
+  gaugeStyle?: string;
+  /** "" auto (numbers only), "on" always, "off" never. */
+  textStyle?: string;
+  /** Point size for the reading. Out of range or unparseable falls back to
+   *  the default: settings can be hand-edited, and a 400px key is a blank
+   *  one. */
+  textSize?: number;
+  /** Caption the key with the device's own name. Off when the key has a
+   *  title: that occupies the same strip. */
+  showName?: boolean;
+};
+
 export function deviceIconState(
   device: Device | undefined,
   status: ConnectionStatus,
-  opts: {
-    attribute?: string;
-    decimals?: number;
-    customIcon?: string;
-    /** "" auto, "none", or a glyph name. */
-    iconStyle?: string;
-    /** "" auto, "none", or "custom" with accentColor. */
-    accentStyle?: string;
-    accentColor?: string;
-    /** "" auto, or "off". */
-    gaugeStyle?: string;
-    /** "" auto (numbers only), "on" always, "off" never. */
-    textStyle?: string;
-    /** Point size for the reading. Out of range or unparseable falls back to
-     *  the default: settings can be hand-edited, and a 400px key is a blank
-     *  one. */
-    textSize?: number;
-    /** Caption the key with the device's own name. Off when the key has a
-     *  title: that occupies the same strip. */
-    showName?: boolean;
-  } = {},
+  opts: IconOptions = {},
 ): IconState {
   const customIcon = opts.customIcon;
 

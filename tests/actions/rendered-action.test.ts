@@ -1,5 +1,6 @@
 import { expect, it, vi } from "vitest";
-import { RenderedAction } from "../../src/actions/rendered-action";
+import { DeviceKey, RenderedAction } from "../../src/actions/rendered-action";
+import type { IconOptions } from "../../src/render/icon";
 
 type Settings = { label?: string };
 
@@ -10,6 +11,16 @@ class Probe extends RenderedAction<Settings> {
   readonly titles: string[] = [];
   /** Stands in for the store notifying a live key. */
   redraw: (image: string) => void = () => {};
+  pushed = 0;
+
+  protected override async sendOptions(): Promise<void> {
+    this.pushed += 1;
+  }
+
+  /** `feedback` is protected; every action reaches it the same way. */
+  send(action: { showOk(): Promise<void>; showAlert(): Promise<void> }, ok: boolean) {
+    return this.feedback(action, ok);
+  }
 
   protected override bind(
     settings: Settings,
@@ -158,6 +169,78 @@ it("ignores panel events it does not own", async () => {
   await probe.onSendToPlugin({ action, payload: {} } as never);
 
   expect(action.setSettings).not.toHaveBeenCalled();
+});
+
+it("pushes the panel's options on a settings change and on its own request", async () => {
+  const probe = new Probe();
+  const action = panelAction({ label: "a" });
+
+  probe.onDidReceiveSettings({ action, payload: { settings: { label: "a" } } } as never);
+  await probe.onSendToPlugin({ action, payload: { event: "getDevices" } } as never);
+  await probe.onSendToPlugin({ action, payload: { event: "getTargets" } } as never);
+  await probe.onSendToPlugin({ action, payload: { event: "refresh" } } as never);
+  // Not an options request, and not this action's business.
+  await probe.onSendToPlugin({ action, payload: { event: "nonsense" } } as never);
+
+  expect(probe.pushed).toBe(4);
+});
+
+it("shows ok on success and alerts on failure, for every action", async () => {
+  const probe = new Probe();
+  const action = { showOk: vi.fn(async () => {}), showAlert: vi.fn(async () => {}) };
+
+  await probe.send(action, true);
+  expect(action.showOk).toHaveBeenCalledTimes(1);
+  expect(action.showAlert).not.toHaveBeenCalled();
+
+  await probe.send(action, false);
+  expect(action.showAlert).toHaveBeenCalledTimes(1);
+  expect(action.showOk).toHaveBeenCalledTimes(1);
+});
+
+// --- DeviceKey: the bind four actions used to each own a copy of. ---
+
+type KeyProbeSettings = { deviceId?: string; iconStyle?: string; textSize?: number };
+
+class KeyProbe extends DeviceKey<KeyProbeSettings> {
+  options: IconOptions | undefined;
+
+  protected override iconOptions(settings: KeyProbeSettings, title: string): IconOptions {
+    this.options = super.iconOptions(settings, title);
+    return this.options;
+  }
+}
+
+function drawnOptions(settings: KeyProbeSettings, title = ""): IconOptions {
+  const probe = new KeyProbe();
+  probe.onTitleParametersDidChange({
+    action: { id: "ctx-1", setImage: vi.fn(async () => {}) },
+    payload: { settings, title },
+  } as never);
+  return probe.options as IconOptions;
+}
+
+it("captions the key with the device name only when the user has not titled it", () => {
+  // One rule, not four: Device Control used to silently skip this.
+  expect(drawnOptions({ deviceId: "1" }).showName).toBe(true);
+  expect(drawnOptions({ deviceId: "1" }, "Porch").showName).toBe(false);
+  expect(drawnOptions({ deviceId: "1" }, "   ").showName).toBe(true);
+});
+
+it("coerces textSize once, in the base class rather than at four call sites", () => {
+  expect(drawnOptions({ deviceId: "1", textSize: 24 }).textSize).toBe(24);
+  // A blank box means "default", not 0.
+  expect(drawnOptions({ deviceId: "1", textSize: "" as never }).textSize).toBeUndefined();
+});
+
+it("draws an unconfigured key with its styling, not stripped down to the icon", () => {
+  const probe = new KeyProbe();
+  const action = { id: "ctx-1", setImage: vi.fn(async () => {}) };
+  probe.onWillAppear({ action, payload: { settings: { iconStyle: "scene" } } } as never);
+
+  // No device: still one draw, and the style the user chose still applies.
+  expect(action.setImage).toHaveBeenCalledTimes(1);
+  expect(probe.options?.iconStyle).toBe("scene");
 });
 
 it("hands the key's title to bind, and rebinds only when it actually changes", () => {

@@ -147,6 +147,7 @@ function fakeAction(id: string) {
     setImage: vi.fn(async () => {}),
     getSettings: vi.fn(async () => ({})),
     showAlert: vi.fn(async () => {}),
+    showOk: vi.fn(async () => {}),
   };
 }
 

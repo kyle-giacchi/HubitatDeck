@@ -1,27 +1,15 @@
-import streamDeck, {
-  action,
-  type DidReceiveSettingsEvent,
-  type SendToPluginEvent,
-} from "@elgato/streamdeck";
+import { action } from "@elgato/streamdeck";
 
 import { hub } from "../hubitat/hub";
 import { byLabel } from "../hubitat/store";
 import type { Device } from "../hubitat/types";
-import { deviceIconState, renderIcon } from "../render/icon";
+import type { IconOptions } from "../render/icon";
 import { ATTRIBUTE_STYLES } from "../render/style";
-import { RenderedAction } from "./rendered-action";
+import { DeviceKey, type KeySettings, type PanelAction } from "./rendered-action";
 
-export type DeviceStatusSettings = {
-  deviceId?: string;
+export type DeviceStatusSettings = KeySettings & {
   attribute?: string;
   decimals?: number;
-  customIcon?: string;
-  iconStyle?: string;
-  accentStyle?: string;
-  accentColor?: string;
-  gaugeStyle?: string;
-  textStyle?: string;
-  textSize?: number;
 };
 
 /** Attributes we know how to style (temperature, humidity, switch, ...) first,
@@ -36,30 +24,25 @@ export function attributesFor(device: Device): string[] {
 }
 
 @action({ UUID: "com.hubitatdeck.plugin.device-status" })
-export class DeviceStatus extends RenderedAction<DeviceStatusSettings> {
+export class DeviceStatus extends DeviceKey<DeviceStatusSettings> {
   // Read-only by design: no onKeyDown, no onKeyUp, no hub.send anywhere here.
 
-  /** The property inspector asks for the device list; the plugin already has
-   *  it. "refresh" is the same request with a re-read of the hub first. */
-  override async onSendToPlugin(
-    ev: SendToPluginEvent<{ event?: string }, DeviceStatusSettings>,
-  ): Promise<void> {
-    await super.onSendToPlugin(ev);
-    const event = ev.payload?.event;
-    if (event !== "getDevices" && event !== "refresh") return;
-    await this.#sendOptions(ev.action, await ev.action.getSettings());
+  /** The attribute is what this key exists to show, so a device alone is not a
+   *  configured key. */
+  protected override configured(settings: DeviceStatusSettings): boolean {
+    return Boolean(settings.deviceId && settings.attribute);
   }
 
-  /** The attribute list depends on the device just picked, and Stream Deck does
-   *  not echo the panel's own setSettings back to it — only here. So the panel
-   *  cannot re-request; the plugin has to push. */
-  override onDidReceiveSettings(ev: DidReceiveSettingsEvent<DeviceStatusSettings>): void {
-    super.onDidReceiveSettings(ev);
-    void this.#sendOptions(ev.action, ev.payload.settings);
+  protected override iconOptions(settings: DeviceStatusSettings, title: string): IconOptions {
+    return {
+      ...super.iconOptions(settings, title),
+      attribute: settings.attribute,
+      decimals: Number(settings.decimals) || 0,
+    };
   }
 
-  async #sendOptions(
-    action: { setSettings(settings: DeviceStatusSettings): Promise<void> },
+  protected override async sendOptions(
+    panel: PanelAction<DeviceStatusSettings>,
     settings: DeviceStatusSettings,
   ): Promise<void> {
     const selected = settings.deviceId ? hub.device(settings.deviceId) : undefined;
@@ -71,7 +54,7 @@ export class DeviceStatus extends RenderedAction<DeviceStatusSettings> {
     // empties the store and must not wipe a working key.
     if (selected && settings.attribute && !attributes.includes(settings.attribute)) {
       settings = { ...settings, attribute: undefined };
-      await action.setSettings(settings);
+      await panel.setSettings(settings);
     }
 
     // The reading behind the chosen attribute, so the panel can confirm the
@@ -79,48 +62,14 @@ export class DeviceStatus extends RenderedAction<DeviceStatusSettings> {
     const current =
       selected && settings.attribute ? (selected.attributes[settings.attribute] ?? null) : null;
 
-    await streamDeck.ui.sendToPropertyInspector({
+    await this.push(settings, {
       event: "devices",
-      status: hub.status,
-      settings,
       devices: hub
         .devices()
         .map((d) => ({ value: d.id, label: d.label, group: d.room }))
         .sort(byLabel),
       attributes: attributes.map((a) => ({ value: a, label: a })),
       current: current === null ? "" : String(current),
-      preview: this.preview(settings),
     });
-  }
-
-  protected override bind(
-    settings: DeviceStatusSettings,
-    setImage: (image: string) => void,
-    title = "",
-  ): () => void {
-    if (!settings.deviceId || !settings.attribute) {
-      setImage(renderIcon(deviceIconState(undefined, "unconfigured", { customIcon: settings.customIcon })));
-      return () => {};
-    }
-
-    const options = {
-      attribute: settings.attribute,
-      decimals: Number(settings.decimals) || 0,
-      customIcon: settings.customIcon,
-      iconStyle: settings.iconStyle,
-      accentStyle: settings.accentStyle,
-      accentColor: settings.accentColor,
-      gaugeStyle: settings.gaugeStyle,
-      textStyle: settings.textStyle,
-      textSize: Number(settings.textSize) || undefined,
-      // The user's title wins the bottom strip when they've typed one.
-      showName: title.trim() === "",
-    };
-    const draw = (device: Device | undefined, status = hub.status) =>
-      setImage(renderIcon(deviceIconState(device, status, options)));
-
-    const unsubscribe = hub.subscribe(settings.deviceId, draw);
-    draw(hub.device(settings.deviceId));
-    return unsubscribe;
   }
 }
