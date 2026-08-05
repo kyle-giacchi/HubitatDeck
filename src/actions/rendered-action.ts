@@ -10,6 +10,7 @@ import type { JsonObject } from "@elgato/utils";
 
 import { hub } from "../hubitat/hub";
 import type { Device } from "../hubitat/types";
+import { GLYPH_OPTIONS } from "../render/glyph";
 import { deviceIconState, renderIcon, type IconOptions } from "../render/icon";
 import { CLEAR_ICON, OPTION_REQUESTS, type PanelBody } from "./panel";
 
@@ -137,6 +138,9 @@ export abstract class RenderedAction<S extends JsonObject> extends SingletonActi
       status: hub.status,
       settings,
       preview: this.preview(settings),
+      // The picker's option list, not the payload's own devices — every
+      // "devices" event carries it so the three Icon pickers stay generated.
+      ...(payload.event === "devices" ? { glyphs: GLYPH_OPTIONS } : {}),
       ...payload,
     });
   }

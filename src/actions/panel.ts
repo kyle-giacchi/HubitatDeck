@@ -13,6 +13,9 @@ export type DevicesPayload = PanelCommon & {
   event: "devices";
   devices: DeviceOption[];
   attributes?: DeviceOption[];
+  /** Appended by `RenderedAction.push` for every "devices" event — the same
+   *  table `glyphFor` reads, so a new glyph never needs an HTML edit. */
+  glyphs?: DeviceOption[];
   current?: string;
   commands?: CommandOption[];
   arg?: CommandArg | null;

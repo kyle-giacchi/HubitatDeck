@@ -54,6 +54,12 @@
       });
   }
 
+  // The Icon picker is the same select in all three panels, filled from the
+  // plugin's glyph table plus the two fixed entries a glyph table doesn't have.
+  window.setGlyphOptions = (id, glyphs, automaticLabel) => {
+    setOptions(id, [{ value: "", label: automaticLabel }, { value: "none", label: "None" }, ...(glyphs ?? [])]);
+  };
+
   window.setOptions = (id, options, placeholder, groupOrder) => {
     const el = document.getElementById(id);
     if (!el) {

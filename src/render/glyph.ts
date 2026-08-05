@@ -96,6 +96,47 @@ export type GlyphName = keyof typeof GLYPHS;
 /** In table order, for the property inspector's option list. */
 export const GLYPH_NAMES = Object.keys(GLYPHS) as GlyphName[];
 
+/** Human labels for the same table, in the same order — what the property
+ *  inspector's "Icon" picker actually renders. Kept next to `GLYPHS` so a new
+ *  glyph ships with its label instead of a picker edit three files away. */
+const GLYPH_LABELS: Record<GlyphName, string> = {
+  bulb: "Bulb (off)",
+  bulbOn: "Bulb (on)",
+  switchOff: "Switch (off)",
+  switchOn: "Switch (on)",
+  lock: "Lock (locked)",
+  lockOpen: "Lock (unlocked)",
+  contact: "Door / window (closed)",
+  contactOpen: "Door / window (open)",
+  motion: "Motion (still)",
+  motionActive: "Motion (moving)",
+  water: "Leak (dry)",
+  waterWet: "Leak (wet)",
+  presence: "Presence (away)",
+  presenceHome: "Presence (home)",
+  thermostat: "Thermostat (idle)",
+  thermostatHeat: "Thermostat (heating)",
+  thermostatCool: "Thermostat (cooling)",
+  fan: "Fan (off)",
+  fanOn: "Fan (on)",
+  blind: "Blind (open)",
+  blindMid: "Blind (part open)",
+  blindClosed: "Blind (closed)",
+  shade: "Shade (open)",
+  shadeMid: "Shade (part open)",
+  shadeClosed: "Shade (closed)",
+  battery: "Battery",
+  button: "Button",
+  scene: "Scene",
+};
+
+/** The picker's option list, built from the same table `glyphFor` reads —
+ *  a new glyph appears in every panel without an HTML edit. */
+export const GLYPH_OPTIONS: Array<{ value: GlyphName; label: string }> = GLYPH_NAMES.map((name) => ({
+  value: name,
+  label: GLYPH_LABELS[name],
+}));
+
 /**
  * Capability → glyph, **first match wins**.
  *

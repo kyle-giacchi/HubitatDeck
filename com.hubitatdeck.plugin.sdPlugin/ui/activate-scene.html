@@ -18,36 +18,7 @@
 
     <div class="grp">Appearance</div>
     <sdpi-item label="Icon">
-      <sdpi-select setting="iconStyle" id="iconStyle" default="">
-        <option value="">Automatic (scene icon)</option>
-        <option value="none">None</option>
-        <option value="bulb">Bulb (off)</option>
-        <option value="bulbOn">Bulb (on)</option>
-        <option value="switchOff">Switch (off)</option>
-        <option value="switchOn">Switch (on)</option>
-        <option value="lock">Lock (locked)</option>
-        <option value="lockOpen">Lock (unlocked)</option>
-        <option value="contact">Door / window (closed)</option>
-        <option value="contactOpen">Door / window (open)</option>
-        <option value="motion">Motion (still)</option>
-        <option value="motionActive">Motion (moving)</option>
-        <option value="water">Leak (dry)</option>
-        <option value="waterWet">Leak (wet)</option>
-        <option value="presence">Presence (away)</option>
-        <option value="presenceHome">Presence (home)</option>
-        <option value="thermostat">Thermostat (idle)</option>
-        <option value="thermostatHeat">Thermostat (heating)</option>
-        <option value="thermostatCool">Thermostat (cooling)</option>
-        <option value="fan">Fan (off)</option>
-        <option value="fanOn">Fan (on)</option>
-        <option value="shade">Shade (open)</option>
-        <option value="shadeMid">Shade (part open)</option>
-        <option value="shadeClosed">Shade (closed)</option>
-        <option value="blind">Blind (open)</option>
-        <option value="blindMid">Blind (part open)</option>
-        <option value="blindClosed">Blind (closed)</option>
-        <option value="battery">Battery</option>
-      </sdpi-select>
+      <sdpi-select setting="iconStyle" id="iconStyle" default=""></sdpi-select>
     </sdpi-item>
 
     <sdpi-item label="Ring">
@@ -76,6 +47,7 @@
         if (payload?.event !== "devices") return;
         // Why the list is empty is the Hub status line's job to explain.
         setOptions("deviceId", payload.devices, "No scenes — see Hub above");
+        setGlyphOptions("iconStyle", payload.glyphs, "Automatic (scene icon)");
 
         // Only meaningful once "Fixed colour" is chosen; a colour well the key
         // ignores reads as a broken setting.
