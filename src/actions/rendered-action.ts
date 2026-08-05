@@ -250,15 +250,17 @@ export abstract class DeviceKey<S extends KeySettings & JsonObject> extends Rend
     setImage: (image: string) => void,
     title = "",
   ): () => void {
-    const options = this.iconOptions(settings, title);
-
     if (!settings.deviceId || !this.configured(settings)) {
-      setImage(renderIcon(deviceIconState(undefined, "unconfigured", options)));
+      setImage(renderIcon(deviceIconState(undefined, "unconfigured", this.iconOptions(settings, title))));
       return () => {};
     }
 
+    // Recomputed on every draw, not captured once: `defaultAccentColor` comes
+    // from the hub and can change under an already-bound key (see hub's
+    // accent-colour listeners) without settings changing, so a stale closure
+    // here would keep drawing yesterday's colour until the key next appears.
     const draw = (device: Device | undefined, status = hub.status) =>
-      setImage(renderIcon(deviceIconState(device, status, options)));
+      setImage(renderIcon(deviceIconState(device, status, this.iconOptions(settings, title))));
 
     const unsubscribe = hub.subscribe(settings.deviceId, draw);
     draw(hub.device(settings.deviceId));

@@ -39,6 +39,7 @@ export class Hub {
   #defaultOnStateAccentColor: string | undefined;
   #modes: { at: number; value: Mode[] } | undefined;
   readonly #store = new DeviceStore();
+  readonly #accentColorListeners = new Set<() => void>();
   /** Per-device command/enum metadata. `null` records a failed fetch: this is
    *  read on every property-inspector settings change, and the panel writes
    *  settings as the user types, so an uncached failure means two requests per
@@ -58,7 +59,13 @@ export class Hub {
     const { apiUrl, accessToken, defaultOnStateAccentColor } = settings;
     // Read regardless of whether the credentials dedupe below returns early —
     // a colour-only save must not need a no-op credential re-save to land.
-    this.#defaultOnStateAccentColor = defaultOnStateAccentColor;
+    // Every bound key already has its options baked in from its own last
+    // bind, so a colour-only save needs its own push to reach them — device
+    // and status events don't fire for it.
+    if (defaultOnStateAccentColor !== this.#defaultOnStateAccentColor) {
+      this.#defaultOnStateAccentColor = defaultOnStateAccentColor;
+      for (const listener of this.#accentColorListeners) listener();
+    }
 
     // Stream Deck broadcasts didReceiveGlobalSettings on every write, and the
     // property inspector writes as the user types. Reconfiguring drops the
@@ -204,9 +211,12 @@ export class Hub {
   ): () => void {
     const unsubDevice = this.#store.subscribe(id, (device) => listener(device, this.#status));
     const unsubStatus = this.onStatus((status) => listener(this.#store.get(id), status));
+    const redraw = () => listener(this.#store.get(id), this.#status);
+    this.#accentColorListeners.add(redraw);
     return () => {
       unsubDevice();
       unsubStatus();
+      this.#accentColorListeners.delete(redraw);
     };
   }
 

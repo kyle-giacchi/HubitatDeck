@@ -111,6 +111,22 @@ it("pushes socket events through to subscribers", async () => {
   expect(hub.device("1")?.attributes.switch).toBe("on");
 });
 
+it("notifies subscribers when the global default accent colour changes, not just on device/status events", async () => {
+  fake = await startFakeHub();
+  hub = new Hub();
+  await hub.configure({ apiUrl: fake.apiUrl, accessToken: fake.token, defaultOnStateAccentColor: "#111111" });
+  await vi.waitFor(() => expect(hub.status).toBe("online"));
+
+  const listener = vi.fn();
+  hub.subscribe("1", listener);
+  listener.mockClear();
+
+  await hub.configure({ apiUrl: fake.apiUrl, accessToken: fake.token, defaultOnStateAccentColor: "#222222" });
+
+  expect(listener).toHaveBeenCalled();
+  expect(hub.defaultOnStateAccentColor).toBe("#222222");
+});
+
 it("applies a command optimistically so the key does not lag the hub", async () => {
   fake = await startFakeHub();
   hub = new Hub();
