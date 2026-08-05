@@ -76,8 +76,6 @@ export const GLYPHS = {
   // inside it. Drawing the window in the same direction as the shell made it
   // a solid brick: same winding unions, it does not subtract.
   battery: "M4 8h14v8H4zM6 10v4h10v-4zM6 10h5v4H6zM18 10h3v4h-3z",
-  sensor:
-    "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm0 2a7 7 0 1 1 0 14 7 7 0 0 1 0-14zm0 4a3 3 0 1 1 0 6 3 3 0 0 1 0-6z",
 } as const;
 
 export type GlyphName = keyof typeof GLYPHS;
@@ -152,7 +150,7 @@ const VARIANTS: Partial<Record<GlyphName, [string, Partial<Record<string, GlyphN
 /** `undefined` for a device none of the capabilities above matched — a sensor
  *  that only relays a number (weather, pressure, energy). The generic circle
  *  said nothing the reading did not, and it crowded the reading to make room
- *  for itself. `sensor` stays in the table so it can still be chosen by hand. */
+ *  for itself. */
 export function glyphFor(device: Device): string | undefined {
   for (const [capability, name] of BY_CAPABILITY) {
     if (!device.capabilities.includes(capability)) continue;

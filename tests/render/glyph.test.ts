@@ -23,8 +23,6 @@ it("draws nothing for a device that only relays a number", () => {
   expect(glyphFor(device([]))).toBeUndefined();
   expect(glyphFor(device(["PressureMeasurement"]))).toBeUndefined();
   expect(glyphFor(device(["TemperatureMeasurement"]))).toBeUndefined();
-  // Still selectable by hand, which is the only way it can appear now.
-  expect(glyphByName("sensor")).toBe(GLYPHS.sensor);
 });
 
 it("maps each sensor capability to its own glyph", () => {
