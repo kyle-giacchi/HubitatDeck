@@ -15,7 +15,7 @@ until marked.
    textfield implemented once in `setOptions()` (`ui/setup.js`) fixes all five
    panels at once.
 
-2. **Human-readable command names** (S)
+2. **Human-readable command names** (S) — *done 2026-08-05*
    The On Press dropdown shows raw driver camelCase (`setColorTemperature`,
    `setHeatingSetpoint`). Curated label map for the ~20 known commands in
    `src/actions/base.ts` (`commandOptions`, label at line ~105), falling back
@@ -27,7 +27,7 @@ until marked.
    Swap in a color input in `ui/device-control.html`'s `valueField`, convert
    to Hubitat's 0–100 hue JSON in the plugin.
 
-4. **Keys flash red↔normal while the hub is down** (S)
+4. **Keys flash red↔normal while the hub is down** (S) — *done 2026-08-05*
    `src/hubitat/events.ts:70` emits `"connecting"` on every retry;
    `icon.ts:260-268` renders that as healthy, so the deck strobes
    offline→ok→offline every 2–30s during an outage. Fix: don't downgrade
@@ -79,7 +79,7 @@ until marked.
 
 ### Top tier
 
-12. **Hub failures are invisible in the log** (S/M)
+12. **Hub failures are invisible in the log** (S/M) — *done 2026-08-05*
     Every failure path either swallows the error — `hub.ts:157-168`
     (`#refresh`), `241-250` (`send`), `201` (`deviceDetails`), `271`, `286`
     (`modes`/`hsm`) — or uses `console.error`
@@ -96,13 +96,13 @@ until marked.
     -NoProfile -File scripts/reload.ps1"`, failing loudly if a fresh PID
     never appears.
 
-14. **Type-check tests** (S)
+14. **Type-check tests** (S) — *done 2026-08-05*
     `tsconfig.json` includes `src/**/*.ts` only; vitest transpiles without
     checking. Add `tests/**/*.ts` to include and scope Rollup's
     `typescript()` plugin to `src/**` — no second tsconfig. Add a
     `"typecheck"` script.
 
-15. **Pre-commit gate** (S)
+15. **Pre-commit gate** (S) — *done 2026-08-05*
     No remote, no CI, commit-every-change workflow — nothing runs the suite
     automatically. Tracked `.githooks/pre-commit` running
     `tsc --noEmit && vitest run` + `git config core.hooksPath .githooks`.
@@ -167,9 +167,8 @@ until marked.
 
 ## Recommended first batch
 
-#12 (logging), #4 (offline flashing), #2 (command labels), #13 (reload
-script), #14 + #15 (typecheck tests + pre-commit hook) — five small changes
-that make failures debuggable, the deck calmer during outages, the most-used
-dropdown readable, and the dev loop trustworthy. #1 (device filter) and #3
+#12, #4, #2, #14 and #15 are done (2026-08-05). #13 (reload script) was left:
+the CLAUDE.md recipe works and nothing has been paged by it twice yet. #10
+(README drift) was already fixed by the docs pass in `bed0ed3`/`9ddc7ef`. #1 (device filter) and #3
 (color picker) are the biggest configuration wins but M-sized — worth their
 own pass.

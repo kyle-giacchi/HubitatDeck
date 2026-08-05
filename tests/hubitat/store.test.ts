@@ -3,7 +3,7 @@ import { byLabel, DeviceStore } from "../../src/hubitat/store";
 import type { Device } from "../../src/hubitat/types";
 
 function device(id: string, attributes: Device["attributes"] = {}): Device {
-  return { id, name: "Driver", label: `Device ${id}`, capabilities: ["Switch"], commands: ["on"], attributes };
+  return { id, name: "Driver", label: `Device ${id}`, room: "", capabilities: ["Switch"], commands: ["on"], attributes };
 }
 
 it("stores and retrieves devices", () => {

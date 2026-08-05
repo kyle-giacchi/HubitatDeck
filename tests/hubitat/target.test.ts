@@ -12,7 +12,7 @@ import type { Device } from "../../src/hubitat/types";
 import { startFakeHub, type FakeHub } from "../fixtures/fake-hub";
 
 function device(name: string, capabilities: string[], commands: string[]): Device {
-  return { id: "1", name, label: "Movie Night", capabilities, commands, attributes: {} };
+  return { id: "1", name, label: "Movie Night", room: "", capabilities, commands, attributes: {} };
 }
 
 const LOCK_DEVICE = {

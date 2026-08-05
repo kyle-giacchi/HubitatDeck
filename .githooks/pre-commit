@@ -1,0 +1,10 @@
+#!/bin/sh
+# Enable with: git config core.hooksPath .githooks
+#
+# No CI and a commit-after-every-change workflow means this is the only thing
+# that runs the suite. Both are fast (a few seconds); if that stops being true,
+# drop the tests here and keep the type-check rather than skipping the gate.
+set -e
+
+npm run typecheck
+npm test

@@ -8,14 +8,16 @@ the code already there.
 
 ```
 npm install
+git config core.hooksPath .githooks   # pre-commit: typecheck + tests
 npm test              # vitest run — the full suite
-npx tsc --noEmit      # type-check
+npm run typecheck     # tsc --noEmit over src and tests
 npm run build         # rollup -> com.hubitatdeck.plugin.sdPlugin/bin/plugin.js
 npm run watch         # rebuild on change
 ```
 
 Node 24 (what `manifest.json` declares) and Stream Deck software 7.1+. There
-is no lint step; `tsc` and the tests are the gate.
+is no lint step; `tsc` and the tests are the gate, and `.githooks/pre-commit`
+runs both so a red commit takes deliberate effort (`--no-verify`).
 
 You need a real Hubitat hub with the Maker API enabled to exercise anything
 end to end. See the setup steps in [README.md](README.md). Tests run without
@@ -68,9 +70,9 @@ one-subscription-per-key lifecycle. Don't re-implement `onWillAppear` /
 `tests/`. New behaviour needs a test that fails without it. Two things worth
 knowing:
 
-- `tsconfig.json` covers `src/**/*.ts` only, and vitest transpiles without
-  type-checking, so **a type error in a test file fails neither command**.
-  Read your test carefully.
+- Vitest transpiles without type-checking, so `npm test` alone will not catch
+  a type error in a test. `npm run typecheck` covers `src/**` and `tests/**`
+  and is what the pre-commit hook runs.
 - The Maker API returns device `attributes` in two different shapes — an
   object map from `/devices/all`, an array from `/devices/{id}`. `parseDevice`
   handles both, but the fake hub only serves the array shape. If you touch

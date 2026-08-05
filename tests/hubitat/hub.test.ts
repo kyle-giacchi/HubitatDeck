@@ -356,10 +356,10 @@ it("a superseded configure() cannot resurrect after a later one wins (generation
 
   // Only B's socket is live and tracked; A's must not be an orphaned, untracked survivor.
   await vi.waitFor(() => expect(fake.connectionCount).toBe(0));
-  await vi.waitFor(() => expect(fake2.connectionCount).toBe(1));
+  await vi.waitFor(() => expect(fake2?.connectionCount).toBe(1));
 
   hub.dispose();
-  await vi.waitFor(() => expect(fake2.connectionCount).toBe(0));
+  await vi.waitFor(() => expect(fake2?.connectionCount).toBe(0));
 });
 
 it("retries the initial load until the hub answers, with no second configure()", async () => {

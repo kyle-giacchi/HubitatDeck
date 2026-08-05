@@ -101,7 +101,11 @@ it("never spends red on a device reading: red belongs to connection faults alone
   // Only icon.ts draws ACCENT.error, and only for offline/unauthorized/missing.
   for (const [attribute, style] of Object.entries(ATTRIBUTE_STYLES)) {
     for (const value of [...Object.keys(style.labels ?? {}), 0, 1, 19, 50, 100]) {
-      expect(style.accent?.(value), `${attribute}=${value}`).not.toBe(ACCENT.error);
+      // Both scales: a Celsius reading takes a different branch of the
+      // temperature accent than the same number in Fahrenheit.
+      for (const unit of ["F", "C"] as const) {
+        expect(style.accent?.(value, unit), `${attribute}=${value}${unit}`).not.toBe(ACCENT.error);
+      }
     }
   }
 });

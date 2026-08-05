@@ -28,6 +28,9 @@ const config = {
 			},
 		},
 		typescript({
+			// tsconfig includes tests/ so `tsc --noEmit` checks them; the bundle
+			// must not try to compile them in.
+			include: ["src/**/*.ts"],
 			mapRoot: isWatching ? "./" : undefined
 		}),
 		nodeResolve({

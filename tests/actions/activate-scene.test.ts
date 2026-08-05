@@ -17,7 +17,7 @@ const SCENE_DEVICE = {
 function fakeAction(id: string) {
   return {
     id,
-    setImage: vi.fn(async () => {}),
+    setImage: vi.fn(async (_image: string) => {}),
     showAlert: vi.fn(async () => {}),
     showOk: vi.fn(async () => {}),
   };

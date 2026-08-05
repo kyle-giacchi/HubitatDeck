@@ -20,7 +20,7 @@ function decode(dataUri: string): string {
 }
 
 function device(attributes: Device["attributes"], capabilities: string[] = ["Switch"]): Device {
-  return { id: "1", name: "Driver", label: "Kitchen Light", capabilities, commands: [], attributes };
+  return { id: "1", name: "Driver", label: "Kitchen Light", room: "", capabilities, commands: [], attributes };
 }
 
 it("renders a base64 svg data uri at 144x144", () => {
@@ -634,7 +634,7 @@ it("still overrides on a key that has no attribute, which is Device Control's ca
 
 it("clamps negative decimals instead of throwing", () => {
   const sensor: Device = {
-    id: "1", name: "D", label: "L",
+    id: "1", name: "D", label: "L", room: "",
     capabilities: ["TemperatureMeasurement"], commands: [],
     attributes: { temperature: 71.6 },
   };
@@ -646,13 +646,14 @@ it("captions the key with the device's name only when asked", () => {
     id: "1",
     name: "n",
     label: "Porch Light",
+    room: "",
     capabilities: ["Switch"],
     commands: [],
     attributes: { switch: "on" },
   };
 
-  expect(deviceIconState(dev, "connected", { attribute: "switch" }).name).toBeUndefined();
-  expect(deviceIconState(dev, "connected", { attribute: "switch", showName: true }).name).toBe(
+  expect(deviceIconState(dev, "online", { attribute: "switch" }).name).toBeUndefined();
+  expect(deviceIconState(dev, "online", { attribute: "switch", showName: true }).name).toBe(
     "Porch Light",
   );
 

@@ -3,7 +3,7 @@ import { GLYPH_NAMES, GLYPHS, glyphByName, glyphFor } from "../../src/render/gly
 import type { Device } from "../../src/hubitat/types";
 
 function device(capabilities: string[]): Device {
-  return { id: "1", name: "Driver", label: "Thing", capabilities, commands: [], attributes: {} };
+  return { id: "1", name: "Driver", label: "Thing", room: "", capabilities, commands: [], attributes: {} };
 }
 
 it("picks the most specific glyph when a device declares several capabilities", () => {

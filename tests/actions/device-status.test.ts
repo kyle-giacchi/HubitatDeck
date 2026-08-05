@@ -6,7 +6,7 @@ import type { Device } from "../../src/hubitat/types";
 import { startFakeHub, type FakeHub } from "../fixtures/fake-hub";
 
 function device(attributes: Device["attributes"]): Device {
-  return { id: "1", name: "D", label: "L", capabilities: [], commands: [], attributes };
+  return { id: "1", name: "D", label: "L", room: "", capabilities: [], commands: [], attributes };
 }
 
 it("lists the device's attributes in a stable order", () => {
@@ -46,7 +46,7 @@ function text(svg: string): string {
 function fakeAction(id: string) {
   return {
     id,
-    setImage: vi.fn(async () => {}),
+    setImage: vi.fn(async (_image: string) => {}),
     getSettings: vi.fn(async () => ({})),
     setSettings: vi.fn(async () => {}),
   };

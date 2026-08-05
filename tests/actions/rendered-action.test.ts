@@ -37,7 +37,7 @@ class Probe extends RenderedAction<Settings> {
 }
 
 function fakeAction(id: string) {
-  return { id, setImage: vi.fn(async () => {}) };
+  return { id, setImage: vi.fn(async (_image: string) => {}) };
 }
 
 function appear(probe: Probe, action: ReturnType<typeof fakeAction>, settings: Settings): void {
@@ -143,7 +143,7 @@ it("is safe to disappear twice, or without ever having appeared", () => {
 function panelAction(settings: Settings & { customIcon?: string }) {
   return {
     id: "ctx-1",
-    setImage: vi.fn(async () => {}),
+    setImage: vi.fn(async (_image: string) => {}),
     getSettings: vi.fn(async () => settings),
     setSettings: vi.fn(async () => {}),
   };
@@ -214,7 +214,7 @@ class KeyProbe extends DeviceKey<KeyProbeSettings> {
 function drawnOptions(settings: KeyProbeSettings, title = ""): IconOptions {
   const probe = new KeyProbe();
   probe.onTitleParametersDidChange({
-    action: { id: "ctx-1", setImage: vi.fn(async () => {}) },
+    action: { id: "ctx-1", setImage: vi.fn(async (_image: string) => {}) },
     payload: { settings, title },
   } as never);
   return probe.options as IconOptions;
@@ -235,7 +235,7 @@ it("coerces textSize once, in the base class rather than at four call sites", ()
 
 it("draws an unconfigured key with its styling, not stripped down to the icon", () => {
   const probe = new KeyProbe();
-  const action = { id: "ctx-1", setImage: vi.fn(async () => {}) };
+  const action = { id: "ctx-1", setImage: vi.fn(async (_image: string) => {}) };
   probe.onWillAppear({ action, payload: { settings: { iconStyle: "scene" } } } as never);
 
   // No device: still one draw, and the style the user chose still applies.
