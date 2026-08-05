@@ -1,6 +1,6 @@
 import streamDeck from "@elgato/streamdeck";
 import { afterEach, expect, it, vi } from "vitest";
-import { attributesFor, DeviceStatus } from "../../src/actions/device-status";
+import { attributesFor, DeviceControl } from "../../src/actions/device-control";
 import { hub } from "../../src/hubitat/hub";
 import type { Device } from "../../src/hubitat/types";
 import { startFakeHub, type FakeHub } from "../fixtures/fake-hub";
@@ -28,7 +28,7 @@ it("puts styled attributes ahead of unstyled ones from a chatty driver", () => {
 });
 
 // --- Rendering through the real action against a real (fake) hub. ---
-// DeviceStatus talks to the Stream Deck only through `ev.action`, so a
+// DeviceControl talks to the Stream Deck only through `ev.action`, so a
 // minimal duck-typed fake stands in for the real SDK objects.
 
 function decode(dataUri: string): string {
@@ -78,7 +78,7 @@ async function bound(settings: Record<string, unknown>): Promise<string> {
   await hub.configure({ apiUrl: fake.apiUrl, accessToken: fake.token });
   await vi.waitFor(() => expect(hub.status).toBe("online"));
 
-  const status = new DeviceStatus();
+  const status = new DeviceControl();
   const action = fakeAction("ctx");
   status.onWillAppear({ action, payload: { settings } } as never);
 
@@ -102,7 +102,7 @@ it("rounds a numeric attribute up at a non-zero decimals setting", async () => {
   await hub.configure({ apiUrl: fake.apiUrl, accessToken: fake.token });
   await vi.waitFor(() => expect(hub.status).toBe("online"));
 
-  const status = new DeviceStatus();
+  const status = new DeviceControl();
   const action = fakeAction("ctx");
   status.onWillAppear({
     action,
@@ -133,7 +133,7 @@ it("shows the unconfigured badge when no device/attribute is chosen", async () =
   await hub.configure({ apiUrl: fake.apiUrl, accessToken: fake.token });
   await vi.waitFor(() => expect(hub.status).toBe("online"));
 
-  const status = new DeviceStatus();
+  const status = new DeviceControl();
   const action = fakeAction("ctx");
   status.onWillAppear({ action, payload: { settings: {} } } as never);
 
@@ -143,7 +143,7 @@ it("shows the unconfigured badge when no device/attribute is chosen", async () =
 
 it("shows the auth-rejected badge when the hub is unauthorized", async () => {
   fake = await startFakeHub({ token: "real-token" });
-  const status = new DeviceStatus();
+  const status = new DeviceControl();
   const action = fakeAction("ctx");
   status.onWillAppear({
     action,
@@ -163,7 +163,7 @@ it("shows the offline badge (slash) when the hub cannot be reached", async () =>
   const errorLog = vi.spyOn(console, "error").mockImplementation(() => {});
   fake = await startFakeHub();
   fake.setDevices([SENSOR_DEVICE]);
-  const status = new DeviceStatus();
+  const status = new DeviceControl();
   const action = fakeAction("ctx");
   status.onWillAppear({
     action,
@@ -191,7 +191,7 @@ it("stops redrawing after onWillDisappear (store subscription is released)", asy
   await hub.configure({ apiUrl: fake.apiUrl, accessToken: fake.token });
   await vi.waitFor(() => expect(hub.status).toBe("online"));
 
-  const status = new DeviceStatus();
+  const status = new DeviceControl();
   const action = fakeAction("ctx-1");
   const settings = { deviceId: "1", attribute: "temperature" };
 
@@ -222,7 +222,7 @@ it("pushes the attribute list of the newly picked device to the property inspect
   await vi.waitFor(() => expect(hub.status).toBe("online"));
 
   const sendToPI = vi.spyOn(streamDeck.ui, "sendToPropertyInspector").mockResolvedValue(undefined);
-  const status = new DeviceStatus();
+  const status = new DeviceControl();
 
   status.onDidReceiveSettings({
     action: fakeAction("ctx"),
@@ -245,7 +245,7 @@ it("clears an attribute the newly picked device does not have, but not on a hub 
   await vi.waitFor(() => expect(hub.status).toBe("online"));
 
   const sendToPI = vi.spyOn(streamDeck.ui, "sendToPropertyInspector").mockResolvedValue(undefined);
-  const status = new DeviceStatus();
+  const status = new DeviceControl();
   const action = fakeAction("ctx");
 
   status.onDidReceiveSettings({

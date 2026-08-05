@@ -2,7 +2,6 @@ import streamDeck from "@elgato/streamdeck";
 
 import { ActivateScene } from "./actions/activate-scene";
 import { DeviceControl } from "./actions/device-control";
-import { DeviceStatus } from "./actions/device-status";
 import { HubControl } from "./actions/hub-control";
 import type { HubStatusPayload } from "./actions/panel";
 import { SimpleSwitch } from "./actions/simple-switch";
@@ -24,7 +23,6 @@ process.on("uncaughtException", (error) => {
 });
 
 streamDeck.actions.registerAction(new DeviceControl());
-streamDeck.actions.registerAction(new DeviceStatus());
 streamDeck.actions.registerAction(new HubControl());
 streamDeck.actions.registerAction(new ActivateScene());
 streamDeck.actions.registerAction(new SimpleSwitch());

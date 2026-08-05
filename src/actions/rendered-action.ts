@@ -300,8 +300,8 @@ export abstract class DeviceKey<S extends KeySettings & JsonObject> extends Rend
     };
   }
 
-  /** What makes this key configured, beyond having a device. Device Status
-   *  needs an attribute too; the rest need nothing more. */
+  /** What makes this key configured, beyond having a device. Nothing does at
+   *  present; override where a device alone is not enough. */
   protected configured(settings: S): boolean {
     return Boolean(settings.deviceId);
   }

@@ -46,15 +46,23 @@ it and prompt you to restart the app if needed.
 
 ## Actions
 
-### Device Control
+### Advanced Device Setup
 
-Send a command to a switch, dimmer, bulb, lock, thermostat, or similar
-device, and show its live state on the key. Configure:
+Show any Hubitat device on a key and, optionally, send a command when it is
+pressed. Both halves are optional: leave the command unset for a read-only
+temperature or battery key, leave the attribute unset for a plain switch key
+that draws the device's own on/off state. Configure:
 
 - **Device** — picked from the devices your Maker API app exposes.
-- **On Press** — Toggle (on/off or lock/unlock), send a specific command with
-  a value, or cycle through a list of values (e.g. brightness levels) each
-  press.
+- **Attribute** — which reading to draw. Leave it on Automatic to show the
+  device's own primary state (a bulb's on/off, a lock's locked/unlocked);
+  pick one to show a specific value instead — temperature, battery, a sensor
+  reading, or any of the dozens of fields a chatty driver reports.
+- **Currently** — the live reading behind the chosen attribute, so you can
+  confirm the pair without going to look at the key.
+- **On Press** — Nothing (a display-only key), Toggle (on/off or lock/unlock),
+  send a specific command with a value, or cycle through a list of values
+  (e.g. brightness levels) each press.
 - **On Long Press** — an optional second command, sent on a long press
   instead of a tap.
 - **Custom Icon** — an optional image shown on the key instead of the
@@ -74,23 +82,21 @@ Commands that take a fixed set of values — a thermostat mode, a fan speed —
 show a dropdown of the values the hub accepts rather than a text box. Commands
 that take no value show no Value field at all.
 
+Text over the icon is configured here too, alongside the shared Appearance
+options below:
+
+- **Show Attribute as text** — print the reading as text over the icon
+  (Automatic shows text only for a numeric reading; Icon only never prints
+  it).
+- **Text Size**, **Decimals**, **Unit** — shown only once text is guaranteed.
+  Decimals applies to a numeric reading only, and Unit only to temperature —
+  every other unit belongs to the attribute, not to you.
+
 ### Simple Switch
 
-A one-field version of Device Control for the common case: pick a button or
-on/off device and press the key to toggle it. No command list, no long
-press — just **Device** and the shared Appearance options below.
-
-### Device Status
-
-Display a single device attribute on a key — temperature, battery, a sensor
-reading, and so on. Read-only: pressing the key does nothing.
-
-- **Device**, **Attribute** — which value to show.
-- **Show Attribute as text** — print the reading as text over the icon
-  (Automatic shows text only for a non-numeric reading, e.g. "Open"; Icon
-  only never prints it).
-- **Text Size**, **Decimals** — shown only once text is guaranteed, i.e.
-  **Show Attribute as text** is set to "Always show".
+A one-field version for the common case: pick a button or on/off device and
+press the key to toggle it. No attribute, no command list, no long press —
+just **Device** and the shared Appearance options below.
 
 ### Hub Control
 

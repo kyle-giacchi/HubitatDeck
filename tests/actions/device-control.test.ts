@@ -55,6 +55,33 @@ it("returns undefined when unconfigured or the device is gone", () => {
   ).toBeUndefined();
 });
 
+it("sends nothing at all in \"none\" mode, whatever command is still saved", () => {
+  // The read-only key this action absorbed from Device Status. A command left
+  // over from an earlier configuration must not resurrect the press — "none"
+  // is checked before `command` is even read.
+  expect(resolvePress(dimmer({ switch: "on" }), { deviceId: "1", tapBehavior: "none" })).toBeUndefined();
+  expect(
+    resolvePress(dimmer({ switch: "on" }), { deviceId: "1", tapBehavior: "none", command: "setLevel", value: 50 }),
+  ).toBeUndefined();
+});
+
+it("stays silent on a tap with nothing to send, but still alerts on a long press", async () => {
+  // A thermometer key is a valid configuration now that one action does both
+  // jobs, so its tap must not flash the alert on every press. A long press is
+  // only ever set on purpose, so its failure is still worth reporting — that
+  // case is covered by the long-press test below.
+  const control = new DeviceControl();
+  const action = fakeAction("ctx-none");
+  const settings = { deviceId: "1", tapBehavior: "none" as const };
+
+  control.onKeyDown({ action, payload: { settings } } as never);
+  control.onKeyUp({ action, payload: { settings } } as never);
+  await new Promise((resolve) => setTimeout(resolve, 50));
+
+  expect(action.showAlert).not.toHaveBeenCalled();
+  expect(action.showOk).not.toHaveBeenCalled();
+});
+
 it("defaults to toggle when tapBehavior is unset, matching the property inspector's default", () => {
   // A completely unconfigured settings object must resolve the same way the
   // PI's own default ("toggle") does, not silently fall back to "set" with

@@ -406,7 +406,8 @@ export function deviceIconState(
   // "Clear", "Open") rather than a number no icon can express ("71°").
   let stateWord = false;
 
-  // An explicitly requested attribute wins: that is Device Status' whole job.
+  // An explicitly requested attribute wins: it is the whole reason the key's
+  // Attribute picker exists.
   if (opts.attribute) {
     const raw = attributes[opts.attribute];
     const label = labelFor(opts.attribute, raw);

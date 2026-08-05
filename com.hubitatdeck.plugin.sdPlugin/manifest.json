@@ -20,22 +20,12 @@
   "Actions": [
     {
       "UUID": "com.hubitatdeck.plugin.device-control",
-      "Name": "Device Control",
-      "Tooltip": "Send a command to a Hubitat device and show its live state.",
+      "Name": "Advanced Device Setup",
+      "Tooltip": "Show any Hubitat device reading, and send a command on press. Both optional.",
       "Icon": "imgs/actions/device-control",
       "Controllers": ["Keypad"],
       "PropertyInspectorPath": "ui/device-control.html",
       "SupportedInMultiActions": true,
-      "States": [{ "Image": "imgs/actions/key-unknown", "TitleAlignment": "bottom", "FontSize": 12 }]
-    },
-    {
-      "UUID": "com.hubitatdeck.plugin.device-status",
-      "Name": "Device Status",
-      "Tooltip": "Display a Hubitat device attribute. Read-only.",
-      "Icon": "imgs/actions/device-status",
-      "Controllers": ["Keypad"],
-      "PropertyInspectorPath": "ui/device-status.html",
-      "SupportedInMultiActions": false,
       "States": [{ "Image": "imgs/actions/key-unknown", "TitleAlignment": "bottom", "FontSize": 12 }]
     },
     {

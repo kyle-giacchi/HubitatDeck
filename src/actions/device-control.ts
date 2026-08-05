@@ -8,8 +8,9 @@ import {
 import { hub } from "../hubitat/hub";
 import { byLabel } from "../hubitat/store";
 import type { Device } from "../hubitat/types";
-import { hexToHsv, hsvToHex } from "../render/icon";
+import { hexToHsv, hsvToHex, type IconOptions } from "../render/icon";
 import { createPressTimer } from "../render/press-timer";
+import { ATTRIBUTE_STYLES } from "../render/style";
 import {
   attributeForCommand,
   commandArg,
@@ -22,14 +23,34 @@ import {
 import { DeviceKey, type KeySettings, type PanelAction } from "./rendered-action";
 
 export type DeviceControlSettings = KeySettings & {
+  /** Which reading the key draws. Absent means the device's own primary state
+   *  — a bulb's on/off, a lock's locked/unlocked — which is what a key built
+   *  purely to press wants. */
+  attribute?: string;
+  decimals?: number;
+  /** "" auto, "deg", "F", or "C" — see `unitFor`. */
+  unitStyle?: string;
   command?: string;
   value?: string | number;
-  tapBehavior?: "toggle" | "set" | "cycle";
+  /** "none" is a key that only displays: a sensor has nothing to send, and a
+   *  user can choose it for anything else. */
+  tapBehavior?: "toggle" | "set" | "cycle" | "none";
   /** Comma-separated, e.g. "25, 50, 100". */
   cycleValues?: string;
   longPressCommand?: string;
   longPressValue?: string | number;
 };
+
+/** Attributes we know how to style (temperature, humidity, switch, ...) first,
+ *  alphabetically; everything else — a chatty driver's dozens of unstyled
+ *  fields — alphabetically after. A weather driver reports ~90 attributes;
+ *  without this the ones actually worth picking are buried under the rest. */
+export function attributesFor(device: Device): string[] {
+  const names = Object.keys(device.attributes);
+  const styled = names.filter((a) => a in ATTRIBUTE_STYLES).sort();
+  const rest = names.filter((a) => !(a in ATTRIBUTE_STYLES)).sort();
+  return [...styled, ...rest];
+}
 
 /** Clamps to whatever range base.ts says the command accepts — the same table
  *  the property inspector hints from, so what the panel promises and what the
@@ -115,6 +136,10 @@ export function resolvePress(
 
   const behavior = settings.tapBehavior ?? "toggle";
 
+  // A display-only key. Checked before `command`, which an earlier
+  // configuration may well have left saved.
+  if (behavior === "none") return undefined;
+
   if (behavior === "toggle") {
     const command = toggleCommand(device);
     return command ? { command } : undefined;
@@ -172,6 +197,15 @@ export class DeviceControl extends DeviceKey<DeviceControlSettings> {
     this.#timers.get(ev.action.id)?.up();
   }
 
+  protected override iconOptions(settings: DeviceControlSettings, title: string): IconOptions {
+    return {
+      ...super.iconOptions(settings, title),
+      attribute: settings.attribute,
+      decimals: Number(settings.decimals) || 0,
+      unitStyle: settings.unitStyle,
+    };
+  }
+
   protected override async sendOptions(
     panel: PanelAction<DeviceControlSettings>,
     settings: DeviceControlSettings,
@@ -191,17 +225,22 @@ export class DeviceControl extends DeviceKey<DeviceControlSettings> {
     const selected = settings.deviceId ? hub.device(settings.deviceId) : undefined;
     const details = selected ? hub.cachedDeviceDetails(selected.id) : undefined;
     const commands = selected ? commandsFor(selected) : [];
+    const attributes = selected ? attributesFor(selected) : [];
 
     // Picking a new device leaves the old commands saved, and the selects
     // re-apply them — so the panel keeps showing commands the new device does
-    // not have. The same is true of a value that is no longer in the enum
-    // behind its command. Only prune when the device is actually known: a hub
-    // blip empties the store and must not wipe a working key.
+    // not have. The same is true of the attribute, and of a value that is no
+    // longer in the enum behind its command. Only prune when the device is
+    // actually known: a hub blip empties the store and must not wipe a working
+    // key.
     const stale: Array<keyof DeviceControlSettings> = selected
       ? (["command", "longPressCommand"] as const).filter(
           (key) => settings[key] && !commands.includes(settings[key] as string),
         )
       : [];
+    if (selected && settings.attribute && !attributes.includes(settings.attribute)) {
+      stale.push("attribute");
+    }
 
     // Read off the *pruned* commands: an arg for a command that was just
     // cleared would draw a Value box belonging to nothing.
@@ -244,13 +283,34 @@ export class DeviceControl extends DeviceKey<DeviceControlSettings> {
       await panel.setSettings(settings);
     }
 
+    // The reading behind the chosen attribute, so the panel can confirm the
+    // device+attribute pair without the user going to look at the key.
+    const current =
+      selected && settings.attribute ? (selected.attributes[settings.attribute] ?? null) : null;
+
+    // Whether the key prints a number rather than a word — which is all
+    // Decimals and the unit suffix are for. The style table is the authority
+    // where it has an entry (`contact` prints "Open" whatever a driver
+    // reports), and the reading itself decides for the dozens of fields a
+    // weather driver invents. Nothing read yet stays numeric: the attribute
+    // could still turn out to be one, and hiding Decimals on a hunch is worse
+    // than offering it a moment early.
+    const style = settings.attribute ? ATTRIBUTE_STYLES[settings.attribute] : undefined;
+    const numeric = style?.labels
+      ? false
+      : current === null || current === "" || !Number.isNaN(Number(current));
+
     await this.push(settings, {
       event: "devices",
+      // Every device, not just the ones with commands: one action now serves
+      // the read-only key too, and a thermometer has to be pickable.
       devices: hub
         .devices()
-        .filter((d) => commandsFor(d).length > 0)
         .map((d) => ({ value: d.id, label: d.label, group: d.room }))
         .sort(byLabel),
+      attributes: attributes.map((a) => ({ value: a, label: a })),
+      current: current === null ? "" : String(current),
+      numeric,
       // Grouped Common / More / Advanced Options — nothing the hub reports is
       // hidden, it is only sorted by how likely it is to be wanted.
       commands: selected ? commandOptions(selected) : [],
@@ -303,7 +363,11 @@ export class DeviceControl extends DeviceKey<DeviceControlSettings> {
     );
 
     if (!press) {
-      await ev.action.showAlert();
+      // A tap with nothing to send is now a legitimate key — a thermometer, or
+      // "Nothing" chosen deliberately — so it stays silent. A long press is
+      // never configured by accident, so one that cannot resolve is still a
+      // mistake worth showing.
+      if (long) await ev.action.showAlert();
       return;
     }
 

@@ -16,6 +16,18 @@
       <sdpi-select setting="deviceId" id="deviceId" placeholder="Select a device"></sdpi-select>
     </sdpi-item>
 
+    <!-- Optional: left unset, the key draws the device's own primary state,
+         which is what a key built purely to press wants. -->
+    <sdpi-item label="Attribute">
+      <sdpi-select setting="attribute" id="attribute" placeholder="Automatic (device state)"></sdpi-select>
+    </sdpi-item>
+
+    <!-- The live reading: the fastest confirmation that this device+attribute
+         pair is the one the user meant. -->
+    <sdpi-item label="Currently" id="currentItem" style="display:none">
+      <div id="currentValue" style="font-size:9pt;line-height:1.4;color:#969696"></div>
+    </sdpi-item>
+
     <div class="grp">Press</div>
     <!-- One dropdown to everything a press can do: the synthetic "toggle"
          entry when the device has one, then every real command, grouped
@@ -74,8 +86,30 @@
       <sdpi-color setting="accentColor" default="#3ddc84"></sdpi-color>
     </sdpi-item>
 
-    <sdpi-item label="Text Size">
+    <sdpi-item label="Show Attribute as text">
+      <sdpi-select setting="textStyle" id="textStyle" default="">
+        <option value="">Automatic (numbers only)</option>
+        <option value="on">Always show</option>
+        <option value="off">Icon only</option>
+      </sdpi-select>
+    </sdpi-item>
+
+    <sdpi-item label="Text Size" id="textSizeItem" style="display:none">
       <sdpi-range setting="textSize" min="16" max="72" step="4" default="60" showlabels></sdpi-range>
+    </sdpi-item>
+
+    <sdpi-item label="Decimals" id="decimalsItem" style="display:none">
+      <sdpi-range setting="decimals" min="0" max="2" step="1" default="0" showlabels></sdpi-range>
+    </sdpi-item>
+
+    <!-- Temperature only: every other unit is fixed by the attribute. -->
+    <sdpi-item label="Unit" id="unitStyleItem" style="display:none">
+      <sdpi-select setting="unitStyle" id="unitStyle" default="">
+        <option value="">Automatic (as reported)</option>
+        <option value="deg">Degrees only (72°)</option>
+        <option value="F">Fahrenheit (72°F)</option>
+        <option value="C">Celsius (22°C)</option>
+      </sdpi-select>
     </sdpi-item>
 
     <sdpi-item label="Gauge Ring" id="gaugeStyleItem" style="display:none">
@@ -110,6 +144,12 @@
       let accentByValue;
       // The colour the selected bulb is showing now, for an unset swatch.
       let colorSeed;
+      // Whether the chosen attribute reads as a number rather than a state
+      // word. The plugin decides it (see sendOptions) — the panel used to guess
+      // from the reading, which cannot tell "72" the temperature from "72" the
+      // driver's own name for a state.
+      let numeric = true;
+      let isTemperature = false;
 
       // The settings most recently delivered, so a write from this panel (the
       // merged command select, the cycle checkbox — neither carries `setting`,
@@ -129,6 +169,7 @@
       // completely fresh key (neither set), whatever the plugin says a fresh
       // key should default to.
       function commandValue(settings) {
+        if (settings.tapBehavior === "none") return "";
         if (settings.tapBehavior === "toggle") return "toggle";
         if (settings.command) return settings.command;
         return settings.tapBehavior === undefined ? (defaultCommand ?? "") : "";
@@ -238,7 +279,25 @@
         document.getElementById("accentColorItem").style.display =
           currentSettings.accentStyle === "custom" ? "" : "none";
         setAccentDefaultLabel(accentByValue);
+
+        applyTextVisibility();
       }
+
+      // Everything below "Show Attribute as text" describes text, so none of it
+      // belongs on a key that draws none. "Automatic" draws it for a number
+      // only, which is exactly what `numeric` already says.
+      function applyTextVisibility() {
+        const style = document.getElementById("textStyle").value;
+        const drawn = style === "on" || (style === "" && numeric);
+        document.getElementById("textSizeItem").style.display = drawn ? "" : "none";
+        // A word has no decimals and no unit: the key prints "Open" verbatim.
+        document.getElementById("decimalsItem").style.display = drawn && numeric ? "" : "none";
+        // Only temperature has a suffix worth arguing about — "%" and "W" are
+        // the attribute's own and not the user's to override.
+        document.getElementById("unitStyleItem").style.display =
+          drawn && isTemperature ? "" : "none";
+      }
+      document.getElementById("textStyle").addEventListener("change", applyTextVisibility);
 
       // Neither control carries `setting`: picking a command has to write
       // tapBehavior alongside it in one settings object, and the checkbox has
@@ -247,7 +306,10 @@
       document.getElementById("command").addEventListener("change", (e) => {
         streamDeckClient.setSettings({
           ...currentSettings,
-          tapBehavior: "set",
+          // "Nothing" is a real choice now that this action also serves keys
+          // that only display — it has to be distinguishable from a key whose
+          // command was never picked, which still defaults to toggle.
+          tapBehavior: e.target.value ? "set" : "none",
           command: e.target.value || undefined,
         });
       });
@@ -277,8 +339,31 @@
         colorSeed = payload.colorSeed;
         // Why the list is empty is the Hub status line's job to explain.
         setOptions("deviceId", payload.devices, "No devices — see Hub above");
-        setOptions("command", payload.commands, "Select a device first", COMMAND_GROUPS);
         setGlyphOptions("iconStyle", payload.glyphs, "Automatic (by device type)");
+        // "" is a real entry, not the placeholder: unset means "draw whatever
+        // the device's own state is", which is the right default for a key
+        // built to press and the only way back once an attribute is picked.
+        setOptions(
+          "attribute",
+          payload.attributes.length
+            ? [{ value: "", label: "Automatic (device state)" }, ...payload.attributes]
+            : [],
+          "Select a device first",
+        );
+        // Same dead end the "Nothing" entry avoids for Long Press: a select's
+        // placeholder is disabled and hidden, so without an explicit entry
+        // there is no way back to a key that does nothing on tap.
+        const pressPlaceholder = payload.settings?.deviceId
+          ? "This device takes no commands"
+          : "Select a device first";
+        setOptions(
+          "command",
+          payload.commands.length
+            ? [{ value: "", label: "Nothing", group: "Common" }, ...payload.commands]
+            : [],
+          pressPlaceholder,
+          COMMAND_GROUPS,
+        );
         // A select's placeholder option is disabled and hidden, so without an
         // explicit entry there is no way back to "no long press" once one is
         // picked — same dead end the Clear icon button exists to avoid.
@@ -287,9 +372,20 @@
           payload.commands.length
             ? [{ value: "", label: "Nothing", group: "Common" }, ...payload.commands]
             : [],
-          "Select a device first",
+          pressPlaceholder,
           COMMAND_GROUPS,
         );
+
+        // An attribute the hub has never reported reads as null, which is a
+        // real state worth showing rather than an empty row.
+        document.getElementById("currentItem").style.display = payload.settings?.attribute
+          ? ""
+          : "none";
+        document.getElementById("currentValue").textContent =
+          payload.current === "" ? "no reading yet" : payload.current;
+        numeric = payload.numeric !== false;
+        isTemperature = payload.settings?.attribute === "temperature";
+
         // No arc is possible for this device, so the control that turns one off
         // has nothing to turn off — see hasGauge.
         document.getElementById("gaugeStyleItem").style.display = payload.gauge ? "" : "none";

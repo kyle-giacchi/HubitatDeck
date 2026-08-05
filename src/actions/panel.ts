@@ -34,7 +34,7 @@ export type DevicesPayload = PanelCommon & {
    *  See `hasGauge`. */
   gauge?: boolean;
   /** Whether the key prints a number rather than a state word, which is what
-   *  Decimals and the unit suffix are for. Device Status only. */
+   *  Decimals and the unit suffix are for. */
   numeric?: boolean;
   current?: string;
   commands?: CommandOption[];
