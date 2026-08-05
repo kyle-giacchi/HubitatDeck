@@ -108,7 +108,9 @@ it("swaps each glyph for the form its own state is in", () => {
 it("reads a battery's percentage into near-empty, half, mid, and full glyphs", () => {
   const b = (pct: string) => glyphFor(sensing(["Battery"], { battery: pct }));
   expect(b("5")).toBe(GLYPHS.batteryLow);
-  // 20 is the same reading the ring turns amber at — glyph and colour agree.
+  // These are the Threshold Ladder's stages now, not a bucket function of their
+  // own: 20 is where the ring turns amber and 50 where it turns yellow, so the
+  // shape and the colour cannot change at different readings.
   expect(b("20")).toBe(GLYPHS.batteryLow);
   expect(b("21")).toBe(GLYPHS.batteryHalf);
   expect(b("50")).toBe(GLYPHS.batteryHalf);

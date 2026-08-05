@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { accentFor, ACCENT, ATTRIBUTE_STYLES, gaugeFor, hasAccentSignal, labelFor, RESTING_ACCENT, temperatureUnitFrom, unitFor } from "../../src/render/style";
+import { accentFor, ACCENT, ATTRIBUTE_STYLES, gaugeFor, hasAccentSignal, labelFor, RESTING_ACCENT, temperatureUnitFrom, thresholdFor, unitFor } from "../../src/render/style";
 
 it("carries the units that used to live in icon.ts", () => {
   expect(unitFor("temperature")).toBe("°");
@@ -30,17 +30,35 @@ it("titles the binary sensor states the hub reports in lower case", () => {
   expect(labelFor("pressure", "1013")).toBeUndefined();
 });
 
-it("colours a battery by how alarming it is", () => {
-  expect(accentFor("battery", 90)).toBe(RESTING_ACCENT);
-  expect(accentFor("battery", 50)).toBe(RESTING_ACCENT);
-  // Amber only at the 20% the glyph goes near-empty at: a cell at 45% is
-  // ordinary, and amber on ordinary teaches you to ignore amber.
-  expect(accentFor("battery", 21)).toBe(RESTING_ACCENT);
+it("climbs a battery's ladder a stage at a time, amber only at the bottom", () => {
+  expect(accentFor("battery", 95)).toBe(RESTING_ACCENT);
+  expect(accentFor("battery", 51)).toBe(RESTING_ACCENT);
+  // Yellow, then amber: the softer stage is what makes the amber one mean
+  // something. Both bounds are inclusive.
+  expect(accentFor("battery", 50)).toBe(ACCENT.caution);
+  expect(accentFor("battery", 21)).toBe(ACCENT.caution);
   expect(accentFor("battery", 20)).toBe(ACCENT.warn);
   expect(accentFor("battery", 1)).toBe(ACCENT.warn);
+  // A stage that carries only a glyph leaves the colour to fall through.
+  expect(accentFor("battery", 90)).toBe(RESTING_ACCENT);
   // Declared but never reported. Number(null) is 0, which would ring amber.
   expect(accentFor("battery", null)).toBeUndefined();
   expect(accentFor("battery", undefined)).toBeUndefined();
+});
+
+it("reads a ladder from the severe end, and only for a real number", () => {
+  expect(thresholdFor("battery", 5)).toMatchObject({ at: 20, glyph: "batteryLow" });
+  // 5 is below 50 as well; most severe first means the 20 stage answers.
+  expect(thresholdFor("battery", 40)).toMatchObject({ at: 50, glyph: "batteryHalf" });
+  expect(thresholdFor("battery", 100)).toMatchObject({ at: 90, glyph: "batteryFull" });
+  expect(thresholdFor("battery", 70)).toBeUndefined();
+  // Number("") and Number(null) are both 0 — past every "below" stage, so an
+  // unreported cell would ring the worst colour the ladder has.
+  for (const empty of [null, undefined, "", "unknown"]) {
+    expect(thresholdFor("battery", empty), String(empty)).toBeUndefined();
+  }
+  // An attribute with no ladder is not an error, just no stages.
+  expect(thresholdFor("humidity", 40)).toBeUndefined();
 });
 
 it("colours a binary sensor by its state, alerting only on the notable one", () => {
@@ -143,10 +161,15 @@ it("never spends red on a device reading: red belongs to connection faults alone
   for (const [attribute, style] of Object.entries(ATTRIBUTE_STYLES)) {
     for (const value of [...Object.keys(style.labels ?? {}), 0, 1, 19, 50, 100]) {
       // Both scales: a Celsius reading takes a different branch of the
-      // temperature accent than the same number in Fahrenheit.
+      // temperature accent than the same number in Fahrenheit. Through
+      // `accentFor`, so a Threshold Ladder stage is covered as well as `accent`.
       for (const unit of ["F", "C"] as const) {
-        expect(style.accent?.(value, unit), `${attribute}=${value}${unit}`).not.toBe(ACCENT.error);
+        expect(accentFor(attribute, value, unit), `${attribute}=${value}${unit}`).not.toBe(ACCENT.error);
       }
+    }
+    // Nor may a ladder be configured with it, coloured stage or not.
+    for (const stage of style.thresholds ?? []) {
+      expect(stage.color, `${attribute}@${stage.at}`).not.toBe(ACCENT.error);
     }
   }
 });

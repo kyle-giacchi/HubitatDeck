@@ -1,4 +1,5 @@
 import type { Device } from "../hubitat/types";
+import { thresholdFor } from "./style";
 
 /**
  * Built-in key glyphs, as SVG path data on a 24x24 box.
@@ -299,12 +300,10 @@ const BY_CAPABILITY: CapabilityRow[] = [
  * is why every base here is the state a device is in most of the time.
  *
  * A map rather than a single value because a shade has three states, not two.
- * `battery` reads a percentage rather than an enum, so its entry is a bucket
- * function instead of a lookup table.
+ * Only for attributes that read as an enum: a numeric one swaps its glyph
+ * through its **Threshold Ladder** in `style.ts` instead — see `glyphFor`.
  */
-const VARIANTS: Partial<
-  Record<GlyphName, [string, Partial<Record<string, GlyphName>> | ((value: string) => GlyphName | undefined)]>
-> = {
+const VARIANTS: Partial<Record<GlyphName, [string, Partial<Record<string, GlyphName>>]>> = {
   bulbOff: ["switch", { on: "bulbOn" }],
   switchOff: ["switch", { on: "switchOn" }],
   lockLocked: ["lock", { unlocked: "lockOpen" }],
@@ -337,20 +336,8 @@ const VARIANTS: Partial<
   accelerationStill: ["acceleration", { active: "accelerationActive" }],
   shockStill: ["shock", { detected: "shockActive" }],
   tamperSecure: ["tamper", { detected: "tamperDetected" }],
-  // ponytail: fixed 20/50/90 cutoffs, not config values — nobody has asked for
-  // this to be tunable. 20 is also where the ring goes amber (style.ts), so the
-  // glyph and the colour change at the same reading.
-  batteryMid: [
-    "battery",
-    (value) => {
-      const pct = Number(value);
-      if (Number.isNaN(pct)) return undefined;
-      if (pct <= 20) return "batteryLow";
-      if (pct <= 50) return "batteryHalf";
-      if (pct >= 90) return "batteryFull";
-      return undefined;
-    },
-  ],
+  // No `batteryMid` entry: the 20/50/90 cutoffs are its Threshold Ladder now,
+  // so the glyph and the ring colour are stated once and change together.
 };
 
 /** `undefined` for a device none of the capabilities above matched — a sensor
@@ -358,15 +345,17 @@ const VARIANTS: Partial<
  *  said nothing the reading did not, and it crowded the reading to make room
  *  for itself. */
 export function glyphFor(device: Device): string | undefined {
-  for (const [capability, name] of BY_CAPABILITY) {
+  for (const [capability, name, attribute] of BY_CAPABILITY) {
     if (!device.capabilities.includes(capability)) continue;
     // A matched row with no glyph is an answer, not a miss: it stops the search
     // so a thermometer cannot fall through and draw the battery below it.
     if (!name) return undefined;
     const variant = VARIANTS[name];
-    const raw = variant && String(device.attributes[variant[0]]);
-    const chosen = variant && (typeof variant[1] === "function" ? variant[1](raw!) : variant[1][raw!]);
-    return GLYPHS[chosen ?? name];
+    const chosen = variant && variant[1][String(device.attributes[variant[0]])];
+    // A numeric Primary Attribute has no enum to key a VARIANTS map off, so its
+    // stages carry the glyph instead — the same ladder that colours the ring.
+    const staged = attribute ? thresholdFor(attribute, device.attributes[attribute])?.glyph : undefined;
+    return GLYPHS[chosen ?? staged ?? name];
   }
   return undefined;
 }

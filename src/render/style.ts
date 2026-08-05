@@ -8,6 +8,10 @@
  * disagree about what a reading means.
  */
 
+// Type-only, so this leaves no runtime edge back to `glyph.ts` — that module
+// imports the ladder from here, and the pair must not become a real cycle.
+import type { GlyphName } from "./glyph";
+
 /** The ring palette. Here rather than in `icon.ts` so there is one set of
  *  values and one import direction: `icon.ts` reads this, never the reverse. */
 export const ACCENT = {
@@ -18,8 +22,13 @@ export const ACCENT = {
    *  Light enough to stay legible as a glyph fill on the dark face, not only as
    *  a ring — an off key should read as dim, not as empty. */
   off: "#8a8a8a",
-  /** Worth noticing, not worth alarm: a door left open, motion just now. */
+  /** Worth noticing, not worth alarm: a door left open, motion just now. Also
+   *  the critical stage of every **Threshold Ladder**, by default. */
   warn: "#d6a145",
+  /** The softer stage below `warn`: worth knowing, a step short of a chore.
+   *  Yellow rather than a second amber, so a ladder that uses both reads as
+   *  rising severity instead of as two shades of the same thing. */
+  caution: "#d8c34a",
   /** Something is wrong: device missing, hub offline or refusing us, a battery
    *  about to strand a device. The only red — nothing else may use it. */
   error: "#d64545",
@@ -48,6 +57,24 @@ export const RESTING_ACCENT = "resting";
  *  does not need a second mechanism. */
 export type TemperatureUnit = "F" | "C";
 
+/** One stage of a **Threshold Ladder**: the reading that enters it, which side
+ *  of that reading counts, and what the stage changes.
+ *
+ *  The direction is explicit because the number alone cannot say it — a battery
+ *  gets worse going down and a temperature alarm gets worse going up. Both are
+ *  inclusive: `{ at: 20, direction: "below" }` includes 20 itself. */
+export type Threshold = {
+  at: number;
+  direction: "below" | "above";
+  /** Omitted for a stage that only swaps the glyph: a full battery is worth
+   *  drawing differently and not worth colouring. Never `ACCENT.error` — red
+   *  belongs to connection faults alone (ADR-0008). */
+  color?: string;
+  /** Swapped in place of the capability's resting glyph, so a stage's shape and
+   *  its colour can only ever change at the same reading. */
+  glyph?: GlyphName;
+};
+
 export type AttributeStyle = {
   /** Suffix for a numeric reading: "°", "%", "W". */
   unit?: string;
@@ -58,6 +85,10 @@ export type AttributeStyle = {
   /** Ring colour from the reading itself. `undefined` draws no ring — a
    *  resting sensor should not look like a state. */
   accent?: (value: number | string, unit: TemperatureUnit) => string | undefined;
+  /** Stages for a numeric reading, **most severe first** — first match wins, the
+   *  same rule as `BY_CAPABILITY`. A matched stage's colour outranks `accent`;
+   *  a matched stage without one falls back to it. */
+  thresholds?: Threshold[];
   /** Paint the printed reading with `accent` instead of the ring. For an
    *  attribute whose number *is* the key: a weather key is a coloured number,
    *  not a ringed one, and a ring around it says "state" when there is none. */
@@ -123,10 +154,18 @@ export const ATTRIBUTE_STYLES: Record<string, AttributeStyle> = {
   battery: {
     unit: "%",
     gauge: PERCENT,
-    // Amber, not red: a low battery is a chore, not a fault. And only at 20%,
-    // where the glyph drops to its near-empty form too — a cell at 45% is
-    // ordinary, and amber on ordinary is what teaches you to ignore amber.
-    accent: (v) => (Number(v) <= 20 ? ACCENT.warn : RESTING_ACCENT),
+    // Amber, not red: a low battery is a chore, not a fault. Yellow one stage
+    // earlier so the ladder reads as rising severity, and each stage carries the
+    // glyph that used to live in `glyph.ts` — 20/50/90 are the same cutoffs, now
+    // stated once so the shape and the colour cannot change at different
+    // readings. 90 up is a shape alone: a full cell is not news.
+    thresholds: [
+      { at: 20, direction: "below", color: ACCENT.warn, glyph: "batteryLow" },
+      { at: 50, direction: "below", color: ACCENT.caution, glyph: "batteryHalf" },
+      { at: 90, direction: "above", glyph: "batteryFull" },
+    ],
+    // Anything the ladder did not colour: a healthy cell is a resting state.
+    accent: () => RESTING_ACCENT,
   },
   level: { unit: "%", gauge: PERCENT },
   position: { unit: "%", gauge: PERCENT },
@@ -302,7 +341,26 @@ export function accentFor(
   unit: TemperatureUnit = "F",
 ): string | undefined {
   if (value === null || value === undefined) return undefined;
-  return ATTRIBUTE_STYLES[attribute]?.accent?.(value, unit);
+  return thresholdFor(attribute, value)?.color ?? ATTRIBUTE_STYLES[attribute]?.accent?.(value, unit);
+}
+
+/** The **Threshold Ladder** stage a reading is in, or `undefined` — past no
+ *  stage, or not a number at all. `glyph.ts` reads the same ladder for the glyph
+ *  a stage carries, which is what keeps a battery's shape and its ring colour
+ *  changing at one reading rather than at two. */
+export function thresholdFor(
+  attribute: string,
+  value: number | string | null | undefined,
+): Threshold | undefined {
+  // `Number(null)` and `Number("")` are both 0, which is past every "below"
+  // stage: an attribute the hub declares but has never reported would ring the
+  // most severe colour the ladder has.
+  if (value === null || value === undefined || value === "") return undefined;
+  const n = Number(value);
+  if (Number.isNaN(n)) return undefined;
+  return ATTRIBUTE_STYLES[attribute]?.thresholds?.find((t) =>
+    t.direction === "below" ? n <= t.at : n >= t.at,
+  );
 }
 
 /** A reading as a 0-100 arc fraction, or `undefined` when this attribute has no
