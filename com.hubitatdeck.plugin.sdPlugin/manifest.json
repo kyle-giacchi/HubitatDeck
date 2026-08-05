@@ -5,7 +5,7 @@
   "Version": "1.0.0.0",
   "Author": "hubitatdeck",
   "Description": "Control local Hubitat Elevation devices, with live state on your keys.",
-  "Category": "Hubitat",
+  "Category": "Hubitat Deck",
   "CategoryIcon": "imgs/plugin/category",
   "Icon": "imgs/plugin/marketplace",
   "URL": "https://github.com/YOURNAME/hubitatdeck",
