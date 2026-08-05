@@ -8,7 +8,7 @@
   "Category": "Hubitat Deck",
   "CategoryIcon": "imgs/plugin/category",
   "Icon": "imgs/plugin/marketplace",
-  "URL": "https://github.com/YOURNAME/hubitatdeck",
+  "URL": "https://github.com/kyle-giacchi/HubitatDeck",
   "CodePath": "bin/plugin.js",
   "Nodejs": { "Version": "24", "Debug": "enabled" },
   "SDKVersion": 2,
