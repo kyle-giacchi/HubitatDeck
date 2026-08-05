@@ -31,7 +31,8 @@ function decode(dataUri: string): string {
 }
 
 function text(svg: string): string {
-  const match = svg.match(/font-size="34"[^>]*>([^<]*)</);
+  // The centre reading, whatever size it ended up at — y="30" is the badge.
+  const match = svg.match(/<text [^>]*y="(?!30")[^>]*font-weight="600"[^>]*>([^<]*)</);
   if (!match) throw new Error("no centre text found in svg");
   return match[1];
 }

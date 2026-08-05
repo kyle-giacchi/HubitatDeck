@@ -179,12 +179,20 @@ function fontSize(svg: string): number {
 }
 
 it("shrinks long text to fit the key instead of running off it", () => {
-  // ~0.6em per glyph at 144px wide: anything past ~7 characters overflowed at
-  // the old fixed 34px, and "Unlocked" is one of our own strings.
-  expect(fontSize(decode(renderIcon({ kind: "ok", text: "72°" })))).toBe(34);
-  const long = fontSize(decode(renderIcon({ kind: "ok", text: "Unlocked" })));
-  expect(long).toBeLessThan(34);
-  expect(long * "Unlocked".length * 0.6).toBeLessThanOrEqual(144);
+  // ~0.6em per glyph at 144px wide: anything past ~7 characters overflows, and
+  // "Unlocked" is one of our own strings.
+  for (const text of ["Unlocked", "Part Open", "1013.25"]) {
+    const size = fontSize(decode(renderIcon({ kind: "ok", text })));
+    expect(size * text.length * 0.6, text).toBeLessThanOrEqual(144);
+  }
+});
+
+it("gives the whole key to a reading that is the only thing on it", () => {
+  // A weather key is its number. At 34px it read as a footnote.
+  expect(fontSize(decode(renderIcon({ kind: "ok", text: "72°" })))).toBe(61);
+  // Above a glyph it keeps the old ceiling — any bigger and the two collide.
+  expect(fontSize(decode(renderIcon({ kind: "ok", text: "72°", glyph: GLYPHS.bulb })))).toBe(34);
+  expect(fontSize(decode(renderIcon({ kind: "ok", text: "72°", customIcon: "data:x" })))).toBe(34);
 });
 
 it("moves the badge clear of the bottom title strip", () => {

@@ -188,10 +188,16 @@ function draw(state: IconState): string {
   }
 
   if (state.text) {
-    // A fixed 34px ran off the key at anything past ~7 characters, which
+    // A fixed size ran off the key at anything past ~7 characters, which
     // "Unlocked" and any reading with a unit both are. sans-serif averages
     // ~0.6em per glyph, so ~120px of usable width fits 200/length.
-    const fontSize = Math.min(34, Math.round(200 / state.text.length));
+    //
+    // A reading with nothing else on the key gets the key: 61px is as tall as
+    // "72°" can be and still clear the title strip, and at 34 it read as a
+    // footnote on a device whose whole point is the number. With a glyph
+    // above it the old ceiling stands — bigger and the two collide.
+    const alone = !state.glyph && !state.customIcon;
+    const fontSize = Math.min(alone ? 61 : 34, Math.round((alone ? 220 : 200) / state.text.length));
     // A fault has flooded the face red; a tinted reading on it is unreadable.
     const fill = state.kind === "ok" && state.textColor ? escapeXml(state.textColor) : COLORS.text;
     parts.push(
