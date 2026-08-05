@@ -33,7 +33,10 @@ it("titles the binary sensor states the hub reports in lower case", () => {
 it("colours a battery by how alarming it is", () => {
   expect(accentFor("battery", 90)).toBe(ACCENT.on);
   expect(accentFor("battery", 50)).toBe(ACCENT.on);
-  expect(accentFor("battery", 49)).toBe(ACCENT.warn);
+  // Amber only at the 20% the glyph goes near-empty at: a cell at 45% is
+  // ordinary, and amber on ordinary teaches you to ignore amber.
+  expect(accentFor("battery", 21)).toBe(ACCENT.on);
+  expect(accentFor("battery", 20)).toBe(ACCENT.warn);
   expect(accentFor("battery", 1)).toBe(ACCENT.warn);
   // Declared but never reported. Number(null) is 0, which would ring amber.
   expect(accentFor("battery", null)).toBeUndefined();

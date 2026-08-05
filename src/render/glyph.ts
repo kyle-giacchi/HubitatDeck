@@ -80,7 +80,9 @@ export const GLYPHS = {
   // Shell, then the window as a reversed (hole) subpath, then the charge bar
   // inside it. Drawing the window in the same direction as the shell made it
   // a solid brick: same winding unions, it does not subtract.
-  batteryMid: "M4 8h14v8H4zM6 10v4h10v-4zM6 10h5v4H6zM18 10h3v4h-3z",
+  batteryMid: "M4 8h14v8H4zM6 10v4h10v-4zM6 10h8v4H6zM18 10h3v4h-3z",
+  /** Bar at half the window, so 21-50% is visibly emptier than 51-89%. */
+  batteryHalf: "M4 8h14v8H4zM6 10v4h10v-4zM6 10h5v4H6zM18 10h3v4h-3z",
   /** Same shell and window, bar shrunk to a sliver against the left wall. */
   batteryLow: "M4 8h14v8H4zM6 10v4h10v-4zM6 10h2v4H6zM18 10h3v4h-3z",
   /** Same shell and window, bar filling the window edge to edge. */
@@ -130,6 +132,13 @@ export const GLYPHS = {
   valveClosed: "M1 11h6v2H1zM17 11h6v2H17zM12 7a5 5 0 1 1 0 10 5 5 0 0 1 0-10zM11 2h2v5h-2z",
   /** Same body, lever swung down flush with the pipe — open. */
   valveOpen: "M1 11h6v2H1zM17 11h6v2H17zM12 7a5 5 0 1 1 0 10 5 5 0 0 1 0-10zM9.5 5h5v2h-5z",
+  // An interior door: frame, panel filling it, knob punched out of the panel
+  // (wound against it, the same subtract trick as `batteryMid`'s window). A
+  // DoorControl device was drawing the garage door, which is a different thing
+  // in the same house.
+  doorClosed: "M4 3h16v18H4zM6 5v14h12V5zM6 5h12v14H6zM9.2 11.4v2.2h-1.6v-2.2z",
+  /** The same door swung open into the room, knob on the swinging edge. */
+  doorOpen: "M4 3h16v18H4zM6 5v14h12V5zM6 5L13 7.2V16.8L6 19zM12.1 11.6v2.2h-1.4v-2.2z",
   // Frame plus panelled door filling it, same hole-and-fill construction as
   // `shadeOpen`/`blindOpen` above.
   garageDoorClosed: "M4 3h16v18H4zM6 5v14h12V5zM6 7h12v1H6zM6 10h12v1H6zM6 13h12v1H6zM6 16h12v1H6z",
@@ -172,6 +181,7 @@ const GLYPH_LABELS: Record<GlyphName, string> = {
   shadeMid: "Shade (part open)",
   shadeClosed: "Shade (closed)",
   batteryMid: "Battery (mid)",
+  batteryHalf: "Battery (half)",
   batteryLow: "Battery (near empty)",
   batteryFull: "Battery (full)",
   button: "Button",
@@ -190,6 +200,8 @@ const GLYPH_LABELS: Record<GlyphName, string> = {
   soundDetected: "Sound (detected)",
   valveClosed: "Valve (closed)",
   valveOpen: "Valve (open)",
+  doorClosed: "Door (closed)",
+  doorOpen: "Door (open)",
   garageDoorClosed: "Garage door (closed)",
   garageDoorOpen: "Garage door (open)",
 };
@@ -218,7 +230,7 @@ const BY_CAPABILITY: Array<[string, GlyphName]> = [
   // Garage operators and valve actuators sometimes expose a legacy Switch
   // too; the dedicated state is the more useful read.
   ["GarageDoorControl", "garageDoorClosed"],
-  ["DoorControl", "garageDoorClosed"],
+  ["DoorControl", "doorClosed"],
   ["Valve", "valveClosed"],
   ["ColorControl", "bulbOff"],
   ["ColorTemperature", "bulbOff"],
@@ -291,6 +303,7 @@ const VARIANTS: Partial<
   shadeOpen: ["windowShade", { "partially open": "shadeMid", closed: "shadeClosed" }],
   blindOpen: ["windowShade", { "partially open": "blindMid", closed: "blindClosed" }],
   garageDoorClosed: ["door", { open: "garageDoorOpen" }],
+  doorClosed: ["door", { open: "doorOpen" }],
   valveClosed: ["valve", { open: "valveOpen" }],
   smokeClear: ["smoke", { detected: "smokeDetected" }],
   carbonMonoxideClear: ["carbonMonoxide", { detected: "carbonMonoxideDetected" }],
@@ -298,14 +311,16 @@ const VARIANTS: Partial<
   accelerationStill: ["acceleration", { active: "accelerationActive" }],
   shockStill: ["shock", { detected: "shockActive" }],
   tamperSecure: ["tamper", { detected: "tamperDetected" }],
-  // ponytail: fixed 20/90 cutoffs, not a config value — nobody has asked for
-  // this to be tunable and a device usually spends most of its life mid-scale.
+  // ponytail: fixed 20/50/90 cutoffs, not config values — nobody has asked for
+  // this to be tunable. 20 is also where the ring goes amber (style.ts), so the
+  // glyph and the colour change at the same reading.
   batteryMid: [
     "battery",
     (value) => {
       const pct = Number(value);
       if (Number.isNaN(pct)) return undefined;
       if (pct <= 20) return "batteryLow";
+      if (pct <= 50) return "batteryHalf";
       if (pct >= 90) return "batteryFull";
       return undefined;
     },

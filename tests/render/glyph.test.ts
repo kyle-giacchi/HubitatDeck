@@ -44,7 +44,8 @@ it("maps each sensor capability to its own glyph", () => {
   expect(glyphFor(device(["SoundSensor"]))).toBe(GLYPHS.soundQuiet);
   expect(glyphFor(device(["Valve"]))).toBe(GLYPHS.valveClosed);
   expect(glyphFor(device(["GarageDoorControl"]))).toBe(GLYPHS.garageDoorClosed);
-  expect(glyphFor(device(["DoorControl"]))).toBe(GLYPHS.garageDoorClosed);
+  // An interior door is its own glyph, not the garage's.
+  expect(glyphFor(device(["DoorControl"]))).toBe(GLYPHS.doorClosed);
 });
 
 it("seats AccelerationSensor, ShockSensor, and TamperAlert below the primary sensor types", () => {
@@ -96,17 +97,22 @@ it("swaps each glyph for the form its own state is in", () => {
   expect(glyphFor(sensing(["GarageDoorControl"], { door: "open" }))).toBe(GLYPHS.garageDoorOpen);
   // Transient door states are neither: they keep the resting form.
   expect(glyphFor(sensing(["GarageDoorControl"], { door: "opening" }))).toBe(GLYPHS.garageDoorClosed);
+  // Same `door` attribute, its own pair of glyphs.
+  expect(glyphFor(sensing(["DoorControl"], { door: "open" }))).toBe(GLYPHS.doorOpen);
+  expect(glyphFor(sensing(["DoorControl"], { door: "closed" }))).toBe(GLYPHS.doorClosed);
   expect(glyphFor(sensing(["AccelerationSensor"], { acceleration: "active" }))).toBe(GLYPHS.accelerationActive);
   expect(glyphFor(sensing(["ShockSensor"], { shock: "detected" }))).toBe(GLYPHS.shockActive);
   expect(glyphFor(sensing(["TamperAlert"], { tamper: "detected" }))).toBe(GLYPHS.tamperDetected);
 });
 
-it("reads a battery's percentage into near-empty, mid, and full glyphs", () => {
+it("reads a battery's percentage into near-empty, half, mid, and full glyphs", () => {
   const b = (pct: string) => glyphFor(sensing(["Battery"], { battery: pct }));
   expect(b("5")).toBe(GLYPHS.batteryLow);
+  // 20 is the same reading the ring turns amber at — glyph and colour agree.
   expect(b("20")).toBe(GLYPHS.batteryLow);
-  expect(b("21")).toBe(GLYPHS.batteryMid);
-  expect(b("50")).toBe(GLYPHS.batteryMid);
+  expect(b("21")).toBe(GLYPHS.batteryHalf);
+  expect(b("50")).toBe(GLYPHS.batteryHalf);
+  expect(b("51")).toBe(GLYPHS.batteryMid);
   expect(b("89")).toBe(GLYPHS.batteryMid);
   expect(b("90")).toBe(GLYPHS.batteryFull);
   expect(b("100")).toBe(GLYPHS.batteryFull);

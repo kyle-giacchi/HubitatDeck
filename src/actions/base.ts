@@ -22,6 +22,10 @@ const CAPABILITY_COMMANDS: Array<{ capability: string; commands: string[] }> = [
   { capability: "ThermostatMode", commands: ["setThermostatMode"] },
   { capability: "ThermostatFanMode", commands: ["setThermostatFanMode"] },
   { capability: "WindowShade", commands: ["open", "close", "setPosition"] },
+  // A blind driver usually reports WindowShade too, but not always — without
+  // its own entry a WindowBlind-only device has an empty "Common" group.
+  // setTiltLevel is the one thing a blind has that a shade does not.
+  { capability: "WindowBlind", commands: ["open", "close", "setPosition", "setTiltLevel"] },
   { capability: "Valve", commands: ["open", "close"] },
   // Two of the three most common actuators after lights, and both landed under
   // "More" — the group that reads as "we don't know what this is".
@@ -55,6 +59,7 @@ const COMMAND_LABELS: Record<string, string> = {
   toggle: "Toggle",
   setLevel: "Set Brightness",
   setPosition: "Set Position",
+  setTiltLevel: "Set Tilt",
   setHue: "Set Hue",
   setSaturation: "Set Saturation",
   setColor: "Set Color",
@@ -107,6 +112,7 @@ const COMMAND_ARGS: Record<string, CommandArg> = {
   // Hubitat's percentage scale, hue and saturation included — not 0-360 / 0-1.
   setLevel: { min: 0, max: 100 },
   setPosition: { min: 0, max: 100 },
+  setTiltLevel: { min: 0, max: 100 },
   setHue: { min: 0, max: 100 },
   setSaturation: { min: 0, max: 100 },
   setColorTemperature: { min: 2000, max: 6500 },
