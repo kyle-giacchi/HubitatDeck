@@ -7,6 +7,8 @@ import {
   renderCacheSize,
   renderIcon,
   statusIconState,
+  TEXT_SIZE_DEFAULT,
+  TEXT_SIZE_RANGE,
 } from "../../src/render/icon";
 import type { Device } from "../../src/hubitat/types";
 import { ACCENT } from "../../src/render/style";
@@ -187,12 +189,31 @@ it("shrinks long text to fit the key instead of running off it", () => {
   }
 });
 
-it("gives the whole key to a reading that is the only thing on it", () => {
-  // A weather key is its number. At 34px it read as a footnote.
-  expect(fontSize(decode(renderIcon({ kind: "ok", text: "72°" })))).toBe(61);
-  // Above a glyph it keeps the old ceiling — any bigger and the two collide.
-  expect(fontSize(decode(renderIcon({ kind: "ok", text: "72°", glyph: GLYPHS.bulb })))).toBe(34);
-  expect(fontSize(decode(renderIcon({ kind: "ok", text: "72°", customIcon: "data:x" })))).toBe(34);
+it("draws a reading at the requested size, and at 60px when none is asked for", () => {
+  // A weather key is its number. At half this it read as a footnote.
+  expect(fontSize(decode(renderIcon({ kind: "ok", text: "72°" })))).toBe(TEXT_SIZE_DEFAULT);
+  expect(fontSize(decode(renderIcon({ kind: "ok", text: "72°", textSize: 24 })))).toBe(24);
+  // The same size whether or not it shares the key: the icon is what gives way.
+  expect(fontSize(decode(renderIcon({ kind: "ok", text: "72°", glyph: GLYPHS.bulb })))).toBe(
+    TEXT_SIZE_DEFAULT,
+  );
+  // Shrink-to-fit still outranks it — a size that runs off the key is no size.
+  expect(fontSize(decode(renderIcon({ kind: "ok", text: "Unlocked", textSize: 72 })))).toBeLessThan(72);
+});
+
+it("holds a hand-edited size to the range the inspector offers", () => {
+  const sized = (textSize: number) =>
+    deviceIconState(device({ temperature: 72 }, ["TemperatureMeasurement"]), "online", {
+      attribute: "temperature",
+      textSize,
+    }).textSize;
+
+  expect(sized(TEXT_SIZE_RANGE.max)).toBe(TEXT_SIZE_RANGE.max);
+  expect(sized(TEXT_SIZE_RANGE.min)).toBe(TEXT_SIZE_RANGE.min);
+  // Out of range falls back to the default rather than to a blank key.
+  expect(sized(400)).toBeUndefined();
+  expect(sized(0)).toBeUndefined();
+  expect(sized(NaN)).toBeUndefined();
 });
 
 it("moves the badge clear of the bottom title strip", () => {
@@ -451,9 +472,17 @@ it("draws a built-in glyph, and lets the user's own icon beat it", () => {
 it("gives a glyph the same slot a custom icon gets, text or no text", () => {
   const glyph = "M4 4h16v16H4z";
   // Scaled from the 24-unit box into the 80px slot when it has the key to
-  // itself, and into the 60px slot when a reading needs room beneath it.
+  // itself, and into the 60px slot when a small reading needs room beneath it.
   expect(decode(renderIcon({ kind: "ok", glyph }))).toContain(`scale(${80 / 24})`);
-  expect(decode(renderIcon({ kind: "ok", glyph, text: "72°" }))).toContain(`scale(${60 / 24})`);
+  expect(decode(renderIcon({ kind: "ok", glyph, text: "72°", textSize: 24 }))).toContain(
+    `scale(${60 / 24})`,
+  );
+
+  // A big reading takes the room from the glyph, not from the title strip.
+  const big = decode(renderIcon({ kind: "ok", glyph, text: "72°" }));
+  const size = Number(big.match(/scale\(([\d.]+)\)/)![1]) * 24;
+  expect(size).toBeLessThan(60);
+  expect(14 + size).toBeLessThanOrEqual(112 - fontSize(big));
 });
 
 it("keys the render cache on the glyph too", () => {

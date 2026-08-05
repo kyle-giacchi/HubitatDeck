@@ -36,6 +36,7 @@ export type DeviceControlSettings = {
   accentStyle?: string;
   accentColor?: string;
   gaugeStyle?: string;
+  textSize?: number;
 };
 
 /** Clamps to whatever range base.ts says the command accepts — the same table
@@ -232,6 +233,7 @@ export class DeviceControl extends RenderedAction<DeviceControlSettings> {
       accentStyle: settings.accentStyle,
       accentColor: settings.accentColor,
       gaugeStyle: settings.gaugeStyle,
+      textSize: Number(settings.textSize) || undefined,
     };
 
     if (!settings.deviceId) {

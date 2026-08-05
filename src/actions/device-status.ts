@@ -20,6 +20,7 @@ export type DeviceStatusSettings = {
   accentColor?: string;
   gaugeStyle?: string;
   textStyle?: string;
+  textSize?: number;
 };
 
 export function attributesFor(device: Device): string[] {
@@ -103,6 +104,7 @@ export class DeviceStatus extends RenderedAction<DeviceStatusSettings> {
       accentColor: settings.accentColor,
       gaugeStyle: settings.gaugeStyle,
       textStyle: settings.textStyle,
+      textSize: Number(settings.textSize) || undefined,
       // The user's title wins the bottom strip when they've typed one.
       showName: title.trim() === "",
     };

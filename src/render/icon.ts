@@ -9,6 +9,15 @@ const CENTRE = SIZE / 2;
 const ARC_RADIUS = 52;
 const ARC_CIRCUMFERENCE = 2 * Math.PI * ARC_RADIUS;
 
+/** Point size for the centre reading when nothing asks for another. As tall as
+ *  "72°" can be and still clear the bottom title strip — the number is the
+ *  point of the key, and at half this it read as a footnote. The property
+ *  inspectors expose it, so this and their `default` must agree. */
+export const TEXT_SIZE_DEFAULT = 60;
+/** What the inspector's slider allows, and what a hand-edited settings file is
+ *  held to. */
+export const TEXT_SIZE_RANGE = { min: 16, max: 72 } as const;
+
 const COLORS = {
   on: ACCENT.on,
   off: ACCENT.off,
@@ -37,6 +46,8 @@ export type IconState = {
   /** CSS colour for that text. White when absent. A reading that is the whole
    *  key — a temperature — carries its colour here rather than in the ring. */
   textColor?: string;
+  /** Point size for that text, before the shrink-to-fit for long strings. */
+  textSize?: number;
   /** Caption along the bottom, e.g. the device's name. Only ever set when the
    *  key has no title of its own — Stream Deck draws that in the same strip. */
   name?: string;
@@ -145,6 +156,16 @@ export function renderIcon(state: IconState): string {
   return rendered;
 }
 
+/** The point size the reading is drawn at: the requested size, shrunk to fit
+ *  when the string is long. A fixed size ran off the key at anything past ~7
+ *  characters, which "Unlocked" and any reading with a unit both are;
+ *  sans-serif averages ~0.6em per glyph, so ~130px of usable width fits
+ *  220/length. */
+function textSize(state: IconState): number {
+  if (!state.text) return 0;
+  return Math.min(state.textSize ?? TEXT_SIZE_DEFAULT, Math.round(220 / state.text.length));
+}
+
 function draw(state: IconState): string {
   const parts: string[] = [
     `<rect width="${SIZE}" height="${SIZE}" rx="18" fill="${background(state)}"/>`,
@@ -157,21 +178,30 @@ function draw(state: IconState): string {
     );
   }
 
+  // Sized first: the icon has to know how much room the reading is taking.
+  const fontSize = textSize(state);
+  // A reading sharing the key with an icon sits at the bottom of the drawable
+  // area rather than the middle, so the icon keeps the centre. 112 is the last
+  // baseline that clears the title strip.
+  const baseline = state.customIcon || state.glyph ? 112 : CENTRE + 12;
+
   if (state.customIcon || state.glyph) {
-    // Both centred, an icon and a reading printed straight over each other.
-    // With text to make room for, the icon shrinks and moves up.
-    const box = state.text ? { xy: 42, size: 60 } : { xy: 32, size: 80 };
-    const y = state.text ? 14 : box.xy;
+    // Both centred, the icon above the reading. It shrinks as the reading
+    // grows, so a 60px number never lands on top of it.
+    const room = baseline - fontSize - 16;
+    const size = state.text ? Math.min(60, Math.max(24, Math.round(room))) : 80;
+    const x = (SIZE - size) / 2;
+    const y = state.text ? 14 : x;
     parts.push(
       state.customIcon
-        ? `<image x="${box.xy}" y="${y}" width="${box.size}" height="${box.size}" preserveAspectRatio="xMidYMid meet" href="${escapeXml(state.customIcon)}"/>`
+        ? `<image x="${x}" y="${y}" width="${size}" height="${size}" preserveAspectRatio="xMidYMid meet" href="${escapeXml(state.customIcon)}"/>`
         : // Path data only ever comes from our own table (glyphByName rejects
           // anything else), so this is the one drawn value that is not escaped.
           // The glyph carries the state colour too, not just the ring: the icon
           // is what the eye lands on first, and a green bulb reads as on before
           // you have registered there is a border at all. White when the device
           // has no state to report (a sensor) or the face is already a fault.
-          `<g transform="translate(${box.xy} ${y}) scale(${box.size / 24})" fill="${ring ?? COLORS.text}"><path d="${state.glyph}"/></g>`,
+          `<g transform="translate(${x} ${y}) scale(${size / 24})" fill="${ring ?? COLORS.text}"><path d="${state.glyph}"/></g>`,
     );
   }
 
@@ -188,20 +218,10 @@ function draw(state: IconState): string {
   }
 
   if (state.text) {
-    // A fixed size ran off the key at anything past ~7 characters, which
-    // "Unlocked" and any reading with a unit both are. sans-serif averages
-    // ~0.6em per glyph, so ~120px of usable width fits 200/length.
-    //
-    // A reading with nothing else on the key gets the key: 61px is as tall as
-    // "72°" can be and still clear the title strip, and at 34 it read as a
-    // footnote on a device whose whole point is the number. With a glyph
-    // above it the old ceiling stands — bigger and the two collide.
-    const alone = !state.glyph && !state.customIcon;
-    const fontSize = Math.min(alone ? 61 : 34, Math.round((alone ? 220 : 200) / state.text.length));
     // A fault has flooded the face red; a tinted reading on it is unreadable.
     const fill = state.kind === "ok" && state.textColor ? escapeXml(state.textColor) : COLORS.text;
     parts.push(
-      `<text x="${CENTRE}" y="${state.customIcon ? 112 : CENTRE + 12}" font-family="sans-serif" font-size="${fontSize}" font-weight="600" fill="${fill}" text-anchor="middle">${escapeXml(state.text)}</text>`,
+      `<text x="${CENTRE}" y="${baseline}" font-family="sans-serif" font-size="${fontSize}" font-weight="600" fill="${fill}" text-anchor="middle">${escapeXml(state.text)}</text>`,
     );
   }
 
@@ -263,6 +283,10 @@ export function deviceIconState(
     gaugeStyle?: string;
     /** "" auto (numbers only), "on" always, "off" never. */
     textStyle?: string;
+    /** Point size for the reading. Out of range or unparseable falls back to
+     *  the default: settings can be hand-edited, and a 400px key is a blank
+     *  one. */
+    textSize?: number;
     /** Caption the key with the device's own name. Off when the key has a
      *  title: that occupies the same strip. */
     showName?: boolean;
@@ -275,6 +299,13 @@ export function deviceIconState(
   if (!device) return { kind: "missing", customIcon };
 
   const state: IconState = { kind: "ok", customIcon };
+  if (
+    opts.textSize !== undefined &&
+    opts.textSize >= TEXT_SIZE_RANGE.min &&
+    opts.textSize <= TEXT_SIZE_RANGE.max
+  ) {
+    state.textSize = Math.round(opts.textSize);
+  }
   if (opts.showName) state.name = device.label;
   const attributes = device.attributes;
 
