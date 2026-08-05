@@ -64,7 +64,7 @@
   };
 
   // The Ring select's default option means two different things depending on
-  // whether the selected device has any on/off signal (see hasAccentSignal in
+  // whether the selected device has any on/off signal (see keyControls in
   // style.ts) — the plugin decides which and pushes it with every "devices"
   // event, since only it knows the device's attributes/capabilities.
   window.setAccentDefaultLabel = (byValue) => {

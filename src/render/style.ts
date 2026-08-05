@@ -323,58 +323,77 @@ export function labelFor(attribute: string, value: unknown): string | undefined 
   return ATTRIBUTE_STYLES[attribute]?.labels?.[String(value)];
 }
 
-/** Whether this device's **Border** would change with its reading, rather than
- *  simply wearing the **Default Accent**.
+/** Which appearance controls mean anything for this key.
  *
- *  Every key gets a Border on "Default" now — a device with no signal at all
- *  wears the Default Accent statically. So this is no longer "is there a colour
- *  at all", it is only which of the two the select's default option should
- *  promise: "Default (By value)" or plain "Default". Promising the first on a
- *  bare button is a control that appears to do something and doesn't.
+ *  One answer rather than a predicate per row, because they are all the same
+ *  question — "would this control change the key?" — asked of the same device
+ *  and attribute, and answering them apart is how the panel ends up offering a
+ *  Gauge Ring switch for a key that has no arc. A control that cannot change
+ *  its key reads as broken.
  *
- *  Kept in step with the signals `deviceIconState` reads for `state.color` —
- *  every one of them, `door` and `valve` included, or their keys advertise a
- *  static Border while drawing a varying one. */
-export function hasAccentSignal(
-  device: { attributes: Record<string, string | number | null>; capabilities: string[] },
+ *  Kept in step with what `deviceIconState` actually draws. It cannot be
+ *  *derived* from a render: that says what the key looks like at this reading,
+ *  and every question here is about what it could look like at any reading —
+ *  a motion sensor rings amber only while it is firing, and the Border row must
+ *  not appear and disappear underneath the user. So this is hand-written, and
+ *  a new signal in `deviceIconState` has to be added here too.
+ *
+ *  `undefined` device is the pre-selection panel: no arc and no reading to
+ *  print yet, but the Border wording stays as it was rather than flickering. */
+export function keyControls(
+  device:
+    | { attributes: Record<string, string | number | null>; capabilities: string[] }
+    | undefined,
   attribute?: string,
-): boolean {
+): { accentByValue: boolean; gauge: boolean; numeric: boolean; temperature: boolean } {
+  const temperature = attribute === "temperature";
+  if (!device) return { accentByValue: true, gauge: false, numeric: true, temperature };
+
   const a = device.attributes;
   const style = attribute === undefined ? undefined : ATTRIBUTE_STYLES[attribute];
-  return (
-    typeof a.switch === "string" ||
-    typeof a.lock === "string" ||
-    typeof a.windowShade === "string" ||
-    typeof a.windowBlind === "string" ||
-    typeof a.door === "string" ||
-    typeof a.valve === "string" ||
-    (device.capabilities.includes("SwitchLevel") && a.level !== undefined && a.level !== null) ||
-    (a.position !== undefined && a.position !== null) ||
-    // A ladder counts on its own: an attribute could colour by stage alone,
-    // with no `accent` behind it.
-    style?.accent !== undefined ||
-    style?.thresholds !== undefined
-  );
-}
+  const dimmer =
+    device.capabilities.includes("SwitchLevel") && a.level !== undefined && a.level !== null;
+  const positioned = a.position !== undefined && a.position !== null;
+  const reading = attribute === undefined ? null : (a[attribute] ?? null);
 
-/** Whether this key can draw a **Gauge Ring** at all — an attribute with bounds,
- *  or a dimmer or shade whose arc `deviceIconState` draws from `level`/
- *  `position` whatever attribute was chosen. The panel hides the Gauge Ring row
- *  when this is false: a control that cannot change the key reads as broken.
- *
- *  Kept in step with the three places `deviceIconState` sets `state.level` — a
- *  new source of an arc has to be added here too, or the row that turns it off
- *  will not be there. */
-export function hasGauge(
-  device: { attributes: Record<string, string | number | null>; capabilities: string[] },
-  attribute?: string,
-): boolean {
-  const a = device.attributes;
-  return (
-    (device.capabilities.includes("SwitchLevel") && a.level !== undefined && a.level !== null) ||
-    (a.position !== undefined && a.position !== null) ||
-    (attribute !== undefined && ATTRIBUTE_STYLES[attribute]?.gauge !== undefined)
-  );
+  return {
+    // Every key gets a Border on "Default" — a device with no signal at all
+    // wears the Default Accent statically — so this is not "is there a colour",
+    // it is only which of the two the select's default option should promise:
+    // "Default (By value)" or plain "Default". Promising the first on a bare
+    // button is a control that appears to do something and doesn't. `door` and
+    // `valve` count: they write `state.color` too.
+    accentByValue:
+      typeof a.switch === "string" ||
+      typeof a.lock === "string" ||
+      typeof a.windowShade === "string" ||
+      typeof a.windowBlind === "string" ||
+      typeof a.door === "string" ||
+      typeof a.valve === "string" ||
+      dimmer ||
+      positioned ||
+      // A ladder counts on its own: an attribute could colour by stage alone,
+      // with no `accent` behind it.
+      style?.accent !== undefined ||
+      style?.thresholds !== undefined,
+
+    // An attribute with bounds, or a dimmer or shade whose arc
+    // `deviceIconState` draws from `level`/`position` whatever attribute was
+    // chosen — the three places it sets `state.level`.
+    gauge: dimmer || positioned || style?.gauge !== undefined,
+
+    // Whether the key prints a number rather than a word, which is all Decimals
+    // and the unit suffix are for. The style table is the authority where it
+    // has an entry (`contact` prints "Open" whatever a driver reports), and the
+    // reading itself decides for the dozens of fields a weather driver invents.
+    // Nothing read yet stays numeric: the attribute could still turn out to be
+    // one, and hiding Decimals on a hunch is worse than offering it early.
+    numeric: style?.labels ? false : reading === null || reading === "" || !Number.isNaN(Number(reading)),
+
+    // Only temperature has a suffix worth arguing about — "%" and "W" are the
+    // attribute's own and not the user's to override.
+    temperature,
+  };
 }
 
 /** `null` is a real reading: an attribute the hub declares but has never

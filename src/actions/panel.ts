@@ -25,17 +25,16 @@ export type DevicesPayload = PanelCommon & {
   /** Appended by `RenderedAction.push` for every "devices" event — the same
    *  table `glyphFor` reads, so a new glyph never needs an HTML edit. */
   glyphs?: DeviceOption[];
-  /** Whether the selected device has any on/off-style signal — decides
-   *  whether the Ring select's default option reads "Default (By value)" or
-   *  plain "Default". See `hasAccentSignal`. */
+  /** Which Appearance rows this key can use — all four appended by
+   *  `RenderedAction.push` from one `keyControls` call, never set by an action.
+   *
+   *  `accentByValue` decides whether the Border select's default option reads
+   *  "Default (By value)" or plain "Default"; `gauge` and `numeric` hide the
+   *  rows they name; `temperature` gates the unit suffix. */
   accentByValue?: boolean;
-  /** Whether a Gauge Ring is possible for this device and attribute at all —
-   *  appended by `RenderedAction.push`. The panel hides the row when it isn't.
-   *  See `hasGauge`. */
   gauge?: boolean;
-  /** Whether the key prints a number rather than a state word, which is what
-   *  Decimals and the unit suffix are for. */
   numeric?: boolean;
+  temperature?: boolean;
   current?: string;
   commands?: CommandOption[];
   /** What "On Press" should show selected on a fresh key, before any command

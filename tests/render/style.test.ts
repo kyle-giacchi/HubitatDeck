@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { accentFor, ACCENT, ATTRIBUTE_STYLES, gaugeFor, hasAccentSignal, hasGauge, labelFor, ladderFor, RESTING_ACCENT, setThresholdTuning, temperatureUnitFrom, thresholdFor, TUNABLE_LADDERS, unitFor } from "../../src/render/style";
+import { accentFor, ACCENT, ATTRIBUTE_STYLES, gaugeFor, keyControls, labelFor, ladderFor, RESTING_ACCENT, setThresholdTuning, temperatureUnitFrom, thresholdFor, TUNABLE_LADDERS, unitFor } from "../../src/render/style";
 
 it("carries the units that used to live in icon.ts", () => {
   expect(unitFor("temperature")).toBe("°");
@@ -224,30 +224,59 @@ it("scales temperature in Fahrenheit, cold to hot, onto the reading itself", () 
   expect(accentFor("temperature", "unknown")).toBeUndefined();
 });
 
+const byValue = (
+  device: Parameters<typeof keyControls>[0],
+  attribute?: string,
+): boolean => keyControls(device, attribute).accentByValue;
+
 it("flags a device as value-less only when nothing in it could ever key an accent", () => {
   // A bare button: no switch/lock/shade/level, and no attribute chosen.
-  expect(hasAccentSignal({ attributes: {}, capabilities: ["PushableButton"] })).toBe(false);
+  expect(byValue({ attributes: {}, capabilities: ["PushableButton"] })).toBe(false);
 
   // Each on/off-style signal alone is enough.
-  expect(hasAccentSignal({ attributes: { switch: "on" }, capabilities: [] })).toBe(true);
-  expect(hasAccentSignal({ attributes: { lock: "locked" }, capabilities: [] })).toBe(true);
-  expect(hasAccentSignal({ attributes: { windowShade: "open" }, capabilities: [] })).toBe(true);
-  expect(hasAccentSignal({ attributes: { windowBlind: "open" }, capabilities: [] })).toBe(true);
-  expect(hasAccentSignal({ attributes: { position: 40 }, capabilities: [] })).toBe(true);
+  expect(byValue({ attributes: { switch: "on" }, capabilities: [] })).toBe(true);
+  expect(byValue({ attributes: { lock: "locked" }, capabilities: [] })).toBe(true);
+  expect(byValue({ attributes: { windowShade: "open" }, capabilities: [] })).toBe(true);
+  expect(byValue({ attributes: { windowBlind: "open" }, capabilities: [] })).toBe(true);
+  expect(byValue({ attributes: { position: 40 }, capabilities: [] })).toBe(true);
 
   // A level reading only counts for an actual dimmer, not a plug that merely reports one.
-  expect(hasAccentSignal({ attributes: { level: 60 }, capabilities: ["Switch"] })).toBe(false);
-  expect(hasAccentSignal({ attributes: { level: 60 }, capabilities: ["SwitchLevel"] })).toBe(true);
+  expect(byValue({ attributes: { level: 60 }, capabilities: ["Switch"] })).toBe(false);
+  expect(byValue({ attributes: { level: 60 }, capabilities: ["SwitchLevel"] })).toBe(true);
 
   // The two actuators with their own vocabulary: deviceIconState colours both
   // straight from the attribute, so their keys' Borders do vary by value.
-  expect(hasAccentSignal({ attributes: { door: "open" }, capabilities: ["GarageDoorControl"] })).toBe(true);
-  expect(hasAccentSignal({ attributes: { valve: "closed" }, capabilities: ["Valve"] })).toBe(true);
+  expect(byValue({ attributes: { door: "open" }, capabilities: ["GarageDoorControl"] })).toBe(true);
+  expect(byValue({ attributes: { valve: "closed" }, capabilities: ["Valve"] })).toBe(true);
 
-  // Device Status: only an attribute this table can accent counts, and only when chosen.
-  expect(hasAccentSignal({ attributes: {}, capabilities: [] }, "battery")).toBe(true);
-  expect(hasAccentSignal({ attributes: {}, capabilities: [] }, "pressure")).toBe(false);
-  expect(hasAccentSignal({ attributes: { switch: "on" }, capabilities: [] })).toBe(true);
+  // Only an attribute this table can accent counts, and only when chosen.
+  expect(byValue({ attributes: {}, capabilities: [] }, "battery")).toBe(true);
+  expect(byValue({ attributes: {}, capabilities: [] }, "pressure")).toBe(false);
+
+  // No device yet: the Border wording stays as it was rather than flickering.
+  expect(byValue(undefined)).toBe(true);
+});
+
+it("offers Decimals and a unit suffix only for a reading that is a number", () => {
+  const device = (attributes: Record<string, string | number | null>) => ({
+    attributes,
+    capabilities: [],
+  });
+
+  // The style table is the authority where it has one: `contact` prints "Open"
+  // whatever a driver reports.
+  expect(keyControls(device({ contact: "open" }), "contact").numeric).toBe(false);
+  // And the reading decides for the fields a weather driver invents.
+  expect(keyControls(device({ pressure: 1013 }), "pressure").numeric).toBe(true);
+  expect(keyControls(device({ mode: "auto" }), "mode").numeric).toBe(false);
+  // Nothing read yet stays numeric — the attribute could still turn out to be
+  // one, and hiding Decimals on a hunch is worse than offering it early.
+  expect(keyControls(device({ pressure: null }), "pressure").numeric).toBe(true);
+  expect(keyControls(device({}), undefined).numeric).toBe(true);
+
+  // Only temperature has a suffix worth arguing about.
+  expect(keyControls(device({ temperature: 71 }), "temperature").temperature).toBe(true);
+  expect(keyControls(device({ humidity: 40 }), "humidity").temperature).toBe(false);
 });
 
 it("lets the user retune a ladder's cutoffs and colours, but not its shape", () => {
@@ -282,17 +311,24 @@ it("offers only the ladder stages that have a colour to pick", () => {
 });
 
 it("offers the Gauge Ring control only where an arc could actually be drawn", () => {
+  const gauge = (
+    device: Parameters<typeof keyControls>[0],
+    attribute?: string,
+  ): boolean => keyControls(device, attribute).gauge;
+
   // The three ways icon.ts sets state.level, in the order it tries them.
-  expect(hasGauge({ attributes: { level: 60 }, capabilities: ["SwitchLevel"] })).toBe(true);
-  expect(hasGauge({ attributes: { position: 40 }, capabilities: ["WindowShade"] })).toBe(true);
-  expect(hasGauge({ attributes: {}, capabilities: [] }, "battery")).toBe(true);
+  expect(gauge({ attributes: { level: 60 }, capabilities: ["SwitchLevel"] })).toBe(true);
+  expect(gauge({ attributes: { position: 40 }, capabilities: ["WindowShade"] })).toBe(true);
+  expect(gauge({ attributes: {}, capabilities: [] }, "battery")).toBe(true);
 
   // A plug that reports a level it cannot set draws no arc, and neither does a
   // dimmer the hub has not reported a level for yet.
-  expect(hasGauge({ attributes: { level: 60 }, capabilities: ["Switch"] })).toBe(false);
-  expect(hasGauge({ attributes: { level: null }, capabilities: ["SwitchLevel"] })).toBe(false);
+  expect(gauge({ attributes: { level: 60 }, capabilities: ["Switch"] })).toBe(false);
+  expect(gauge({ attributes: { level: null }, capabilities: ["SwitchLevel"] })).toBe(false);
 
   // An attribute with no gauge bounds, and a bare switch with no attribute.
-  expect(hasGauge({ attributes: {}, capabilities: [] }, "temperature")).toBe(false);
-  expect(hasGauge({ attributes: { switch: "on" }, capabilities: ["Switch"] })).toBe(false);
+  expect(gauge({ attributes: {}, capabilities: [] }, "temperature")).toBe(false);
+  expect(gauge({ attributes: { switch: "on" }, capabilities: ["Switch"] })).toBe(false);
+  // An empty panel should not offer a control for an arc that cannot exist.
+  expect(gauge(undefined)).toBe(false);
 });

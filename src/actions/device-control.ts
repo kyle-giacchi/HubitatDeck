@@ -288,18 +288,6 @@ export class DeviceControl extends DeviceKey<DeviceControlSettings> {
     const current =
       selected && settings.attribute ? (selected.attributes[settings.attribute] ?? null) : null;
 
-    // Whether the key prints a number rather than a word — which is all
-    // Decimals and the unit suffix are for. The style table is the authority
-    // where it has an entry (`contact` prints "Open" whatever a driver
-    // reports), and the reading itself decides for the dozens of fields a
-    // weather driver invents. Nothing read yet stays numeric: the attribute
-    // could still turn out to be one, and hiding Decimals on a hunch is worse
-    // than offering it a moment early.
-    const style = settings.attribute ? ATTRIBUTE_STYLES[settings.attribute] : undefined;
-    const numeric = style?.labels
-      ? false
-      : current === null || current === "" || !Number.isNaN(Number(current));
-
     await this.push(settings, {
       event: "devices",
       // Every device, not just the ones with commands: one action now serves
@@ -310,7 +298,6 @@ export class DeviceControl extends DeviceKey<DeviceControlSettings> {
         .sort(byLabel),
       attributes: attributes.map((a) => ({ value: a, label: a })),
       current: current === null ? "" : String(current),
-      numeric,
       // Grouped Common / More / Advanced Options — nothing the hub reports is
       // hidden, it is only sorted by how likely it is to be wanted.
       commands: selected ? commandOptions(selected) : [],

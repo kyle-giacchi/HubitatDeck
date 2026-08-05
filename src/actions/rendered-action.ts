@@ -12,7 +12,7 @@ import { hub } from "../hubitat/hub";
 import type { Device } from "../hubitat/types";
 import { GLYPH_OPTIONS } from "../render/glyph";
 import { deviceIconState, renderIcon, type IconOptions } from "../render/icon";
-import { hasAccentSignal, hasGauge, temperatureUnitFrom, TUNABLE_LADDERS } from "../render/style";
+import { keyControls, temperatureUnitFrom, TUNABLE_LADDERS } from "../render/style";
 import { CLEAR_ICON, OPTION_REQUESTS, type PanelBody } from "./panel";
 
 /** The settings every key shares: what it points at, and how it is drawn.
@@ -147,19 +147,12 @@ export abstract class RenderedAction<S extends JsonObject> extends SingletonActi
       ...(payload.event === "devices"
         ? {
             glyphs: GLYPH_OPTIONS,
-            // Which label the Ring select's default option should show — see
-            // hasAccentSignal. Defaults true (unchanged wording) before a
-            // device is even picked.
+            // Which Appearance rows this key can actually use — one answer for
+            // all of them, so the panel and the renderer cannot disagree row by
+            // row. See `keyControls`.
             ...(() => {
               const s = settings as KeySettings & { attribute?: string };
-              const device = s.deviceId ? hub.device(s.deviceId) : undefined;
-              return {
-                accentByValue: device ? hasAccentSignal(device, s.attribute) : true,
-                // Whether the Gauge Ring row has anything to turn off. False
-                // before a device is picked, unlike the label above: an empty
-                // panel should not offer a control for an arc that cannot exist.
-                gauge: device ? hasGauge(device, s.attribute) : false,
-              };
+              return keyControls(s.deviceId ? hub.device(s.deviceId) : undefined, s.attribute);
             })(),
           }
         : {}),
