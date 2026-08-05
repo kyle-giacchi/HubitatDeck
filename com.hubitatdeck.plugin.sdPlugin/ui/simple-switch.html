@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <!-- Vendored (see ui/lib): a CDN dependency would leave this token-bearing panel blank on any offline or DNS-filtered network. -->
+    <script src="lib/streamdeck-browser.js"></script>
+    <script src="lib/sdpi-components.js"></script>
+  </head>
+  <body>
+    <!-- Credentials + connection status; see ui/setup.js. -->
+    <div id="hubSetup"></div>
+    <script src="setup.js"></script>
+
+    <div class="grp">Device</div>
+    <sdpi-item label="Device">
+      <sdpi-select setting="deviceId" id="deviceId" placeholder="Select a button or switch"></sdpi-select>
+    </sdpi-item>
+
+    <div class="grp">Appearance</div>
+    <sdpi-item label="Ring">
+      <sdpi-select setting="accentStyle" id="accentStyle" default="">
+        <option value="">Automatic (by value)</option>
+        <option value="none">None</option>
+        <option value="custom">Fixed colour</option>
+      </sdpi-select>
+    </sdpi-item>
+
+    <sdpi-item label="Ring Colour" id="accentColorItem" style="display:none">
+      <sdpi-color setting="accentColor" default="#3ddc84"></sdpi-color>
+    </sdpi-item>
+
+    <sdpi-item label="Custom Icon">
+      <sdpi-file setting="customIcon" accept="image/png,image/svg+xml"></sdpi-file>
+    </sdpi-item>
+
+    <script>
+      const { streamDeckClient } = SDPIComponents;
+      const DEVICE_GROUPS = ["Buttons", "On / Off"];
+
+      streamDeckClient.didReceiveGlobalSettings.subscribe(() => requestData());
+      streamDeckClient.didReceiveSettings.subscribe(() => requestData());
+
+      streamDeckClient.sendToPropertyInspector.subscribe(({ payload }) => {
+        if (payload?.event !== "devices") return;
+        // Why the list is empty is the Hub status line's job to explain.
+        setOptions("deviceId", payload.devices, "No buttons or switches — see Hub above", DEVICE_GROUPS);
+
+        // Only meaningful once "Fixed colour" is chosen; a colour well the key
+        // ignores reads as a broken setting.
+        document.getElementById("accentColorItem").style.display =
+          payload.settings?.accentStyle === "custom" ? "" : "none";
+      });
+
+      function requestData() {
+        streamDeckClient.send("sendToPlugin", { event: "getDevices" });
+      }
+
+      requestData();
+    </script>
+  </body>
+</html>

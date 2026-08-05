@@ -57,6 +57,16 @@
       "PropertyInspectorPath": "ui/activate-scene.html",
       "SupportedInMultiActions": true,
       "States": [{ "Image": "imgs/actions/key-unknown", "TitleAlignment": "bottom", "FontSize": 12 }]
+    },
+    {
+      "UUID": "com.hubitatdeck.plugin.simple-switch",
+      "Name": "Simple Switch",
+      "Tooltip": "Quick one-field setup: pick a button or on/off device, tap to toggle it.",
+      "Icon": "imgs/actions/simple-switch",
+      "Controllers": ["Keypad"],
+      "PropertyInspectorPath": "ui/simple-switch.html",
+      "SupportedInMultiActions": true,
+      "States": [{ "Image": "imgs/actions/key-unknown", "TitleAlignment": "bottom", "FontSize": 12 }]
     }
   ]
 }

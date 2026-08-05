@@ -4,6 +4,7 @@ import { ActivateScene } from "./actions/activate-scene";
 import { DeviceControl } from "./actions/device-control";
 import { DeviceStatus } from "./actions/device-status";
 import { HubControl } from "./actions/hub-control";
+import { SimpleSwitch } from "./actions/simple-switch";
 import { hub } from "./hubitat/hub";
 import type { GlobalSettings } from "./hubitat/types";
 
@@ -25,6 +26,7 @@ streamDeck.actions.registerAction(new DeviceControl());
 streamDeck.actions.registerAction(new DeviceStatus());
 streamDeck.actions.registerAction(new HubControl());
 streamDeck.actions.registerAction(new ActivateScene());
+streamDeck.actions.registerAction(new SimpleSwitch());
 
 // The property inspector asks for devices the moment global settings land, but
 // configure() is still connecting then and has nothing to give. Nudge it to ask
