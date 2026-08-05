@@ -57,7 +57,10 @@
   // The Icon picker is the same select in all three panels, filled from the
   // plugin's glyph table plus the two fixed entries a glyph table doesn't have.
   window.setGlyphOptions = (id, glyphs, automaticLabel) => {
-    setOptions(id, [{ value: "", label: automaticLabel }, { value: "none", label: "None" }, ...(glyphs ?? [])]);
+    // "No Icon", not "None": in a picker whose other entries are all pictures,
+    // "None" reads as "no *choice* made" — the automatic entry's job — rather
+    // than as the deliberate choice of a key that is a number and nothing else.
+    setOptions(id, [{ value: "", label: automaticLabel }, { value: "none", label: "No Icon" }, ...(glyphs ?? [])]);
   };
 
   // The Ring select's default option means two different things depending on

@@ -254,14 +254,17 @@ it("clears an attribute the newly picked device does not have, but not on a hub 
   } as never);
   await vi.waitFor(() => expect(action.setSettings).toHaveBeenCalledWith({ deviceId: "1" }));
 
-  // A device that is not in the store yet must leave the setting alone.
-  action.setSettings.mockClear();
+  // A device that is not in the store yet must leave the setting alone. On a
+  // second key, because on this one changing deviceId is a device switch and
+  // resets it regardless (see DeviceKey) — a hub blip looks like a key whose
+  // saved device the store has never heard of, not like a user picking one.
+  const blipped = fakeAction("ctx-2");
   status.onDidReceiveSettings({
-    action,
+    action: blipped,
     payload: { settings: { deviceId: "999", attribute: "battery" } },
   } as never);
   await vi.waitFor(() => expect(sendToPI).toHaveBeenCalledTimes(2));
-  expect(action.setSettings).not.toHaveBeenCalled();
+  expect(blipped.setSettings).not.toHaveBeenCalled();
 
   sendToPI.mockRestore();
 });

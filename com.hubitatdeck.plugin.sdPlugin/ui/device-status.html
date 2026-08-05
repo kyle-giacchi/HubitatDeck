@@ -31,7 +31,7 @@
       <sdpi-select setting="iconStyle" id="iconStyle" default=""></sdpi-select>
     </sdpi-item>
 
-    <sdpi-item label="Border Color">
+    <sdpi-item label="Border">
       <sdpi-select setting="accentStyle" id="accentStyle" default="">
         <option value="" id="accentDefaultOption">Default (By value)</option>
         <option value="none">None</option>
@@ -39,7 +39,7 @@
       </sdpi-select>
     </sdpi-item>
 
-    <sdpi-item label="Ring Color" id="accentColorItem" style="display:none">
+    <sdpi-item label="Border Color" id="accentColorItem" style="display:none">
       <sdpi-color setting="accentColor" default="#3ddc84"></sdpi-color>
     </sdpi-item>
 
@@ -69,7 +69,7 @@
       </sdpi-select>
     </sdpi-item>
 
-    <sdpi-item label="Ring Gauge">
+    <sdpi-item label="Gauge Ring" id="gaugeStyleItem" style="display:none">
       <sdpi-select setting="gaugeStyle" id="gaugeStyle" default="">
         <option value="">Automatic (by value)</option>
         <option value="off">Off</option>
@@ -83,17 +83,26 @@
     <script>
       const { streamDeckClient } = SDPIComponents;
 
-      // Whether the current reading is non-numeric, so decimals stays hidden
-      // even if the user forces text on — re-applied on every payload and
-      // every local textStyle toggle.
-      let nonNumeric = false;
+      // Whether this attribute reads as a number rather than a state word. The
+      // plugin decides it (see sendOptions) — the panel used to guess from the
+      // reading, which cannot tell "72" the temperature from "72" the driver's
+      // own name for a state.
+      let numeric = true;
+      let isTemperature = false;
 
-      // Text Size and Decimals only matter once text is actually drawn.
-      // "Always show" guarantees it; the "Automatic"/"Icon only" cases don't.
+      // Everything below "Show Attribute as text" describes text, so none of it
+      // belongs on a key that draws none. "Automatic" draws it for a number
+      // only, which is exactly what `numeric` already says.
       function applyTextVisibility() {
-        const textOn = document.getElementById("textStyle").value === "on";
-        document.getElementById("textSizeItem").style.display = textOn ? "" : "none";
-        document.getElementById("decimalsItem").style.display = textOn && !nonNumeric ? "" : "none";
+        const style = document.getElementById("textStyle").value;
+        const drawn = style === "on" || (style === "" && numeric);
+        document.getElementById("textSizeItem").style.display = drawn ? "" : "none";
+        // A word has no decimals and no unit: the key prints "Open" verbatim.
+        document.getElementById("decimalsItem").style.display = drawn && numeric ? "" : "none";
+        // Only temperature has a suffix worth arguing about — "%" and "W" are
+        // the attribute's own and not the user's to override.
+        document.getElementById("unitStyleItem").style.display =
+          drawn && isTemperature ? "" : "none";
       }
       document.getElementById("textStyle").addEventListener("change", applyTextVisibility);
 
@@ -114,16 +123,13 @@
         document.getElementById("currentValue").textContent =
           payload.current === "" ? "no reading yet" : payload.current;
 
-        // Decimals only mean something for a number — the key prints "open" and
-        // "closed" verbatim. Hide it only on a reading that proves non-numeric:
-        // with nothing read yet the attribute could still turn out to be one.
-        nonNumeric = payload.current !== "" && Number.isNaN(Number(payload.current));
+        numeric = payload.numeric !== false;
+        isTemperature = payload.settings?.attribute === "temperature";
         applyTextVisibility();
 
-        // Only temperature has a suffix worth arguing about — "%" and "W" are
-        // the attribute's own and not the user's to override.
-        document.getElementById("unitStyleItem").style.display =
-          payload.settings?.attribute === "temperature" ? "" : "none";
+        // No arc is possible for this device and attribute, so the control that
+        // turns one off has nothing to turn off — see hasGauge.
+        document.getElementById("gaugeStyleItem").style.display = payload.gauge ? "" : "none";
 
         // Only meaningful once "Fixed colour" is chosen; a colour well the key
         // ignores reads as a broken setting.

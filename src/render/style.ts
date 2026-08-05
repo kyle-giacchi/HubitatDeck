@@ -345,6 +345,26 @@ export function hasAccentSignal(
   );
 }
 
+/** Whether this key can draw a **Gauge Ring** at all — an attribute with bounds,
+ *  or a dimmer or shade whose arc `deviceIconState` draws from `level`/
+ *  `position` whatever attribute was chosen. The panel hides the Gauge Ring row
+ *  when this is false: a control that cannot change the key reads as broken.
+ *
+ *  Kept in step with the three places `deviceIconState` sets `state.level` — a
+ *  new source of an arc has to be added here too, or the row that turns it off
+ *  will not be there. */
+export function hasGauge(
+  device: { attributes: Record<string, string | number | null>; capabilities: string[] },
+  attribute?: string,
+): boolean {
+  const a = device.attributes;
+  return (
+    (device.capabilities.includes("SwitchLevel") && a.level !== undefined && a.level !== null) ||
+    (a.position !== undefined && a.position !== null) ||
+    (attribute !== undefined && ATTRIBUTE_STYLES[attribute]?.gauge !== undefined)
+  );
+}
+
 /** `null` is a real reading: an attribute the hub declares but has never
  *  reported. It must not reach an accent, because `Number(null)` is `0` and a
  *  battery that has simply never checked in would ring bright red. */

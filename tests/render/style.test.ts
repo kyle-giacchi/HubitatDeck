@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { accentFor, ACCENT, ATTRIBUTE_STYLES, gaugeFor, hasAccentSignal, labelFor, RESTING_ACCENT, temperatureUnitFrom, thresholdFor, unitFor } from "../../src/render/style";
+import { accentFor, ACCENT, ATTRIBUTE_STYLES, gaugeFor, hasAccentSignal, hasGauge, labelFor, RESTING_ACCENT, temperatureUnitFrom, thresholdFor, unitFor } from "../../src/render/style";
 
 it("carries the units that used to live in icon.ts", () => {
   expect(unitFor("temperature")).toBe("°");
@@ -243,4 +243,20 @@ it("flags a device as value-less only when nothing in it could ever key an accen
   expect(hasAccentSignal({ attributes: {}, capabilities: [] }, "battery")).toBe(true);
   expect(hasAccentSignal({ attributes: {}, capabilities: [] }, "pressure")).toBe(false);
   expect(hasAccentSignal({ attributes: { switch: "on" }, capabilities: [] })).toBe(true);
+});
+
+it("offers the Gauge Ring control only where an arc could actually be drawn", () => {
+  // The three ways icon.ts sets state.level, in the order it tries them.
+  expect(hasGauge({ attributes: { level: 60 }, capabilities: ["SwitchLevel"] })).toBe(true);
+  expect(hasGauge({ attributes: { position: 40 }, capabilities: ["WindowShade"] })).toBe(true);
+  expect(hasGauge({ attributes: {}, capabilities: [] }, "battery")).toBe(true);
+
+  // A plug that reports a level it cannot set draws no arc, and neither does a
+  // dimmer the hub has not reported a level for yet.
+  expect(hasGauge({ attributes: { level: 60 }, capabilities: ["Switch"] })).toBe(false);
+  expect(hasGauge({ attributes: { level: null }, capabilities: ["SwitchLevel"] })).toBe(false);
+
+  // An attribute with no gauge bounds, and a bare switch with no attribute.
+  expect(hasGauge({ attributes: {}, capabilities: [] }, "temperature")).toBe(false);
+  expect(hasGauge({ attributes: { switch: "on" }, capabilities: ["Switch"] })).toBe(false);
 });

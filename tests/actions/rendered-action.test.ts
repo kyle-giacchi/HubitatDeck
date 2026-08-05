@@ -243,6 +243,47 @@ it("draws an unconfigured key with its styling, not stripped down to the icon", 
   expect(probe.options?.iconStyle).toBe("scene");
 });
 
+it("resets every other setting when the key is pointed at a different device", () => {
+  const probe = new KeyProbe();
+  const action = {
+    id: "ctx-1",
+    setImage: vi.fn(async (_image: string) => {}),
+    setSettings: vi.fn(async (_settings: KeyProbeSettings) => {}),
+  };
+  const appearWith = (settings: KeyProbeSettings) =>
+    probe.onWillAppear({ action, payload: { settings } } as never);
+  const changeTo = (settings: KeyProbeSettings) =>
+    probe.onDidReceiveSettings({ action, payload: { settings } } as never);
+
+  // A fresh key picking its first device keeps what it was configured with —
+  // there is no previous device whose styling could be left stranded.
+  appearWith({});
+  changeTo({ deviceId: "1", iconStyle: "scene" });
+  expect(action.setSettings).not.toHaveBeenCalled();
+
+  // Anything else changing on the same device is an ordinary edit.
+  changeTo({ deviceId: "1", iconStyle: "lock" });
+  expect(action.setSettings).not.toHaveBeenCalled();
+
+  // A new device: the glyph, the colours and the custom icon all described the
+  // old one, so they go rather than half-apply to the new one.
+  changeTo({ deviceId: "2", iconStyle: "lock" });
+  expect(action.setSettings).toHaveBeenCalledWith({ deviceId: "2" });
+
+  // Two keys, one action instance: switching this one must not reset that one.
+  const other = {
+    id: "ctx-2",
+    setImage: vi.fn(async (_image: string) => {}),
+    setSettings: vi.fn(async (_settings: KeyProbeSettings) => {}),
+  };
+  probe.onWillAppear({ action: other, payload: { settings: { deviceId: "9" } } } as never);
+  probe.onDidReceiveSettings({
+    action: other,
+    payload: { settings: { deviceId: "9", iconStyle: "scene" } },
+  } as never);
+  expect(other.setSettings).not.toHaveBeenCalled();
+});
+
 it("hands the key's title to bind, and rebinds only when it actually changes", () => {
   const probe = new Probe();
   const action = fakeAction("ctx-1");

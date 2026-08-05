@@ -20,6 +20,13 @@ export type DevicesPayload = PanelCommon & {
    *  whether the Ring select's default option reads "Default (By value)" or
    *  plain "Default". See `hasAccentSignal`. */
   accentByValue?: boolean;
+  /** Whether a Gauge Ring is possible for this device and attribute at all —
+   *  appended by `RenderedAction.push`. The panel hides the row when it isn't.
+   *  See `hasGauge`. */
+  gauge?: boolean;
+  /** Whether the key prints a number rather than a state word, which is what
+   *  Decimals and the unit suffix are for. Device Status only. */
+  numeric?: boolean;
   current?: string;
   commands?: CommandOption[];
   /** What "On Press" should show selected on a fresh key, before any command

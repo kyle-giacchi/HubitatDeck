@@ -12,7 +12,7 @@ import { hub } from "../hubitat/hub";
 import type { Device } from "../hubitat/types";
 import { GLYPH_OPTIONS } from "../render/glyph";
 import { deviceIconState, renderIcon, type IconOptions } from "../render/icon";
-import { hasAccentSignal, temperatureUnitFrom } from "../render/style";
+import { hasAccentSignal, hasGauge, temperatureUnitFrom } from "../render/style";
 import { CLEAR_ICON, OPTION_REQUESTS, type PanelBody } from "./panel";
 
 /** The settings every key shares: what it points at, and how it is drawn.
@@ -147,10 +147,16 @@ export abstract class RenderedAction<S extends JsonObject> extends SingletonActi
             // Which label the Ring select's default option should show — see
             // hasAccentSignal. Defaults true (unchanged wording) before a
             // device is even picked.
-            accentByValue: (() => {
+            ...(() => {
               const s = settings as KeySettings & { attribute?: string };
               const device = s.deviceId ? hub.device(s.deviceId) : undefined;
-              return device ? hasAccentSignal(device, s.attribute) : true;
+              return {
+                accentByValue: device ? hasAccentSignal(device, s.attribute) : true,
+                // Whether the Gauge Ring row has anything to turn off. False
+                // before a device is picked, unlike the label above: an empty
+                // panel should not offer a control for an arc that cannot exist.
+                gauge: device ? hasGauge(device, s.attribute) : false,
+              };
             })(),
           }
         : {}),
@@ -215,6 +221,49 @@ export abstract class RenderedAction<S extends JsonObject> extends SingletonActi
  * most, an `iconOptions` override.
  */
 export abstract class DeviceKey<S extends KeySettings & JsonObject> extends RenderedAction<S> {
+  /** The device each visible key was last pointed at, so that pointing it
+   *  somewhere else can be told apart from every other settings change. */
+  readonly #devices = new Map<string, string>();
+
+  override onWillAppear(ev: WillAppearEvent<S>): void {
+    this.#devices.set(ev.action.id, ev.payload.settings.deviceId ?? "");
+    super.onWillAppear(ev);
+  }
+
+  override onWillDisappear(ev: WillDisappearEvent<S>): void {
+    this.#devices.delete(ev.action.id);
+    super.onWillDisappear(ev);
+  }
+
+  /**
+   * Pointing a key at a different device resets everything else about it.
+   *
+   * Not a courtesy — the leftovers are wrong rather than merely stale. An
+   * attribute, a command, a command argument and a glyph all belong to the
+   * device they were chosen for, and a lock's "Unlocked" icon on a key now
+   * watching a thermometer is a setting no user would have picked. Keeping the
+   * device is the whole point; keeping anything else means the user has to find
+   * and undo it.
+   */
+  override onDidReceiveSettings(ev: DidReceiveSettingsEvent<S>): void {
+    const previous = this.#devices.get(ev.action.id);
+    const current = ev.payload.settings.deviceId ?? "";
+    this.#devices.set(ev.action.id, current);
+
+    // Only a real switch. `undefined` is a key we have not seen appear, and ""
+    // is a key being configured for the first time — neither has anything to
+    // clear, and clearing on the first pick would wipe a duplicated key.
+    if (previous !== undefined && previous !== "" && previous !== current) {
+      // The write returns as another didReceiveSettings, which rebinds and
+      // re-pushes: drawing the half-reset settings first would flash the old
+      // device's icon on the new device's key.
+      void ev.action.setSettings({ deviceId: current } as S);
+      return;
+    }
+
+    super.onDidReceiveSettings(ev);
+  }
+
   /**
    * How this key's settings map to draw options. The default is the styling
    * every device key offers; override to add the fields only one action has
