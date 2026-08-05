@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import {
   commandArg,
+  commandLabel,
   commandOptions,
   commandsFor,
   defaultPressCommand,
@@ -10,7 +11,7 @@ import {
 import type { Device, DeviceDetails } from "../../src/hubitat/types";
 
 function device(capabilities: string[], commands: string[], attributes: Device["attributes"] = {}): Device {
-  return { id: "1", name: "D", label: "L", capabilities, commands, attributes };
+  return { id: "1", name: "D", label: "L", room: "", capabilities, commands, attributes };
 }
 
 it("offers every command the device reports, plus the synthetic toggle", () => {
@@ -160,14 +161,22 @@ it("groups commands as Common, More, then Advanced Options", () => {
   expect(commandOptions(dimmer)).toEqual([
     // Common keeps CAPABILITY_COMMANDS' order (Switch declares on, off, toggle),
     // not the order commandsFor happens to emit them in.
-    { value: "on", label: "on", group: "Common" },
-    { value: "off", label: "off", group: "Common" },
-    { value: "toggle", label: "toggle", group: "Common" },
-    { value: "setLevel", label: "setLevel", group: "Common" },
-    { value: "startLevelChange", label: "startLevelChange", group: "More" },
-    { value: "configure", label: "configure", group: "Advanced Options" },
-    { value: "refresh", label: "refresh", group: "Advanced Options" },
+    { value: "on", label: "On", group: "Common" },
+    { value: "off", label: "Off", group: "Common" },
+    { value: "toggle", label: "Toggle", group: "Common" },
+    { value: "setLevel", label: "Set Brightness", group: "Common" },
+    { value: "startLevelChange", label: "Start Level Change", group: "More" },
+    { value: "configure", label: "Configure", group: "Advanced Options" },
+    { value: "refresh", label: "Refresh", group: "Advanced Options" },
   ]);
+});
+
+it("de-camelCases a command no label table anticipated", () => {
+  expect(commandLabel("setColorTemperature")).toBe("Set Color Temperature");
+  expect(commandLabel("startLevelChange")).toBe("Start Level Change");
+  expect(commandLabel("push")).toBe("Push Button");
+  // A driver-invented command still has to read as something.
+  expect(commandLabel("beepTwice2")).toBe("Beep Twice2");
 });
 
 it("puts a command outside the device's capabilities in More, not Common", () => {

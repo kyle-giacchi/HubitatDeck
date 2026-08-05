@@ -45,6 +45,50 @@ const GROUP_ORDER: CommandGroup[] = ["Common", "More", "Advanced Options"];
 
 export type CommandOption = { value: string; label: string; group: CommandGroup };
 
+/** Driver command names are the API's, not a user's: `setColorTemperature`,
+ *  `setThermostatFanMode`. Only the ones whose de-camelCased form still reads
+ *  badly, or that mean something a user would not guess, need an entry — the
+ *  fallback handles the rest. */
+const COMMAND_LABELS: Record<string, string> = {
+  on: "On",
+  off: "Off",
+  toggle: "Toggle",
+  setLevel: "Set Brightness",
+  setPosition: "Set Position",
+  setHue: "Set Hue",
+  setSaturation: "Set Saturation",
+  setColor: "Set Color",
+  setColorTemperature: "Set Color Temperature",
+  setHeatingSetpoint: "Set Heating Setpoint",
+  setCoolingSetpoint: "Set Cooling Setpoint",
+  setThermostatMode: "Set Thermostat Mode",
+  setThermostatFanMode: "Set Fan Mode",
+  setSpeed: "Set Fan Speed",
+  cycleSpeed: "Cycle Fan Speed",
+  setVolume: "Set Volume",
+  volumeUp: "Volume Up",
+  volumeDown: "Volume Down",
+  nextTrack: "Next Track",
+  previousTrack: "Previous Track",
+  push: "Push Button",
+  // Plumbing: keep the driver's own word, so a user matching this against
+  // Hubitat's device page finds the same name.
+  configure: "Configure",
+  refresh: "Refresh",
+  ping: "Ping",
+  initialize: "Initialize",
+  poll: "Poll",
+};
+
+/** `setFooBar` -> `Set Foo Bar`. Every driver command is camelCase, so this is
+ *  a decent answer for the ones no table can anticipate. */
+export function commandLabel(command: string): string {
+  const known = COMMAND_LABELS[command];
+  if (known) return known;
+  const spaced = command.replace(/([a-z0-9])([A-Z])/g, "$1 $2");
+  return spaced.charAt(0).toUpperCase() + spaced.slice(1);
+}
+
 /** What the Value field means for a command.
  *
  *  `{min,max}` is ours and only ours: `/devices/{id}/commands` reports argument
@@ -119,13 +163,13 @@ export function commandOptions(device: Device): CommandOption[] {
     common.includes(command) ? "Common" : ADVANCED.includes(command) ? "Advanced Options" : "More";
 
   return commandsFor(device)
-    .map((command) => ({ value: command, label: command, group: groupOf(command) }))
+    .map((command) => ({ value: command, label: commandLabel(command), group: groupOf(command) }))
     .sort((a, b) => {
       if (a.group !== b.group) return GROUP_ORDER.indexOf(a.group) - GROUP_ORDER.indexOf(b.group);
       // Common keeps the curated order; the rest have no meaningful one.
       return a.group === "Common"
         ? common.indexOf(a.value) - common.indexOf(b.value)
-        : a.value.localeCompare(b.value);
+        : a.label.localeCompare(b.label);
     });
 }
 

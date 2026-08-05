@@ -6,7 +6,7 @@ import type { Device } from "../../src/hubitat/types";
 import { startFakeHub, type FakeHub } from "../fixtures/fake-hub";
 
 function device(capabilities: string[], commands: string[], attributes: Device["attributes"] = {}): Device {
-  return { id: "1", name: "D", label: "L", capabilities, commands, attributes };
+  return { id: "1", name: "D", label: "L", room: "", capabilities, commands, attributes };
 }
 
 const dimmer = (attributes: Device["attributes"]) =>
@@ -144,7 +144,7 @@ it("rejects toggle for a device with neither Switch nor Lock", () => {
 function fakeAction(id: string) {
   return {
     id,
-    setImage: vi.fn(async () => {}),
+    setImage: vi.fn(async (_image: string) => {}),
     getSettings: vi.fn(async () => ({})),
     showAlert: vi.fn(async () => {}),
     showOk: vi.fn(async () => {}),
@@ -318,7 +318,7 @@ it("pushes grouped commands, then refines the arg once details land", async () =
     // First push: bulk data only. No details yet, so no enum.
     expect(pushes[0].commands).toContainEqual({
       value: "setThermostatMode",
-      label: "setThermostatMode",
+      label: "Set Thermostat Mode",
       group: "Common",
     });
     expect(pushes[0].arg).toBeNull();
