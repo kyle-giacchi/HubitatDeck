@@ -74,13 +74,23 @@ Commands that take a fixed set of values — a thermostat mode, a fan speed —
 show a dropdown of the values the hub accepts rather than a text box. Commands
 that take no value show no Value field at all.
 
+### Simple Switch
+
+A one-field version of Device Control for the common case: pick a button or
+on/off device and press the key to toggle it. No command list, no long
+press — just **Device** and the shared Appearance options below.
+
 ### Device Status
 
 Display a single device attribute on a key — temperature, battery, a sensor
 reading, and so on. Read-only: pressing the key does nothing.
 
 - **Device**, **Attribute** — which value to show.
-- **Decimals** — how many decimal places for a numeric reading.
+- **Show Attribute as text** — print the reading as text over the icon
+  (Automatic shows text only for a non-numeric reading, e.g. "Open"; Icon
+  only never prints it).
+- **Text Size**, **Decimals** — shown only once text is guaranteed, i.e.
+  **Show Attribute as text** is set to "Always show".
 
 ### Hub Control
 
@@ -116,9 +126,14 @@ white at 70°, orange at 90° and up. That scale is Fahrenheit — the hub does 
 reliably report which it means, so a Celsius hub reads every room as freezing.
 
 All of it can be overruled per key, under **Appearance**: **Icon** picks a
-specific glyph or none, **Ring** fixes a colour or turns the ring off, **Gauge**
-turns the arc off, and **Reading Size** sets the size of the number (60px by
-default; long readings still shrink to fit). Every one defaults to Automatic.
+specific glyph or none, **Border Color** fixes a colour or turns the ring off,
+**Ring Gauge** turns the arc off, and **Text Size** sets the size of the number
+(60px by default; long readings still shrink to fit). Every one defaults to
+Automatic.
+
+The hub's global settings (next to the API URL and access token) include a
+**Default On Accent Color** — the colour "Automatic" and "Default" border
+colours use for any device that is on, in place of the built-in green.
 
 Keys are labelled with the Stream Deck's own title field (right-click the key
 → *Title*), which is drawn along the bottom of the image, so nothing the plugin
