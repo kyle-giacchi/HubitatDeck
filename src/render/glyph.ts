@@ -89,6 +89,47 @@ export const GLYPHS = {
    *  never goes through BY_CAPABILITY below, so it never has to out-rank
    *  Switch for a scene activator device. */
   scene: "M13 2L3 14H12L11 22L21 10H12Z",
+  // A ceiling-mounted puck seen from below, grille lines across it.
+  smoke: "M5 13a7 7 0 1 1 0 14 7 7 0 0 1 0-14zM7 10h10v1.2H7zM7 12.9h10v1.2H7zM7 15.8h10v1.2H7z",
+  /** Two smooth wisps rising off the puck. */
+  smokeDetected:
+    "M5 13a7 7 0 1 1 0 14 7 7 0 0 1 0-14zM7 10h10v1.2H7zM7 12.9h10v1.2H7zM7 15.8h10v1.2H7zM10 8.5c1.8-1.4-1.2-2.6.5-4.4C12 2.6 12.7 1.3 12.2 0c1 1 1.6 2.2.9 3.4-1.5 1.8 1.4 3-.4 4.7-.8.7-1.3 1.2-1.7 1.7zM13.2 8c1.4-1.6-1-2.4 1-4C15 3.2 15.5 2 15 0.8c.9.8 1.4 1.9.7 3-1.3 1.5 1 2.5-.7 4.1-.6.6-1 .9-1.8 1.1z",
+  // A hexagonal gas-detector body — distinct silhouette from the round smoke
+  // puck, since combo smoke+CO alarms report both capabilities.
+  carbonMonoxide: "M12 5L19 9V17L12 21L5 17V9ZM7 11h10v1.2H7zM7 13.4h10v1.2H7zM7 15.8h10v1.2H7z",
+  /** An 8-point spark badge at the shoulder — the same badge as `tamperDetected`. */
+  carbonMonoxideDetected:
+    "M12 5L19 9V17L12 21L5 17V9ZM7 11h10v1.2H7zM7 13.4h10v1.2H7zM7 15.8h10v1.2H7zM16.5 1.5h5v5h-5zM19 0.5L22.5 4L19 7.5L15.5 4Z",
+  // A plain sensor puck: no shape of its own until it moves.
+  acceleration: "M6 6h12v12H6z",
+  /** The puck flying apart at all four corners. */
+  accelerationActive:
+    "M6 6h12v12H6zM0 0h3v3H0zM21 0h3v3H21zM0 21h3v3H0zM21 21h3v3H21zM0.9 3.9L3.9 0.9 5.6 2.6 2.6 5.6zM20.4 2.6L22.1 0.9 23.1 3.9 20.4 5.6zM0.9 20.1L2.6 18.4 5.6 21.4 3.9 23.1zM18.4 21.4L21.4 18.4 23.1 20.1 20.1 23.1z",
+  /** Same puck, same corner-burst construction as `acceleration` — a
+   *  separate glyph because Hubitat's ShockSensor reports its own `shock`
+   *  attribute rather than `acceleration`, and VARIANTS is keyed one
+   *  attribute per glyph. */
+  shock: "M6 6h12v12H6z",
+  shockActive:
+    "M6 6h12v12H6zM0 0h3v3H0zM21 0h3v3H21zM0 21h3v3H0zM21 21h3v3H21zM0.9 3.9L3.9 0.9 5.6 2.6 2.6 5.6zM20.4 2.6L22.1 0.9 23.1 3.9 20.4 5.6zM0.9 20.1L2.6 18.4 5.6 21.4 3.9 23.1zM18.4 21.4L21.4 18.4 23.1 20.1 20.1 23.1z",
+  tamper: "M12 2L20 5V11C20 16 16.5 20 12 22C7.5 20 4 16 4 11V5Z",
+  /** The same 8-point spark badge as `carbonMonoxideDetected`, at the shoulder. */
+  tamperDetected:
+    "M12 3L19 5.6V11C19 15.5 16 19 12 21C8 19 5 15.5 5 11V5.6ZM17.5 1h5v5h-5zM20 0L23.5 3.5L20 7L16.5 3.5Z",
+  // A speaker cone, silent.
+  sound: "M4 9h4l6-5v16l-6-5H4z",
+  /** The same cone with a sound wave banded off its corner. */
+  soundDetected:
+    "M4 9h4l6-5v16l-6-5H4zM15.5 4.5a8.5 8.5 0 0 1 0 15l-1.4-1.9a6.2 6.2 0 0 0 0-11.2zM17.8 6.5c2.3 1.9 2.3 9.1 0 11z",
+  // A pipe with its handle crossways — shut.
+  valve: "M2 11h20v2H2zM11 4h2v16h-2z",
+  /** The same handle swung parallel to the pipe. */
+  valveOpen: "M2 11h20v2H2zM4 6h16v2H4z",
+  // Frame plus panelled door filling it, same hole-and-fill construction as
+  // `shade`/`blind` above.
+  garageDoor: "M4 3h16v18H4zM6 5v14h12V5zM6 7h12v1H6zM6 10h12v1H6zM6 13h12v1H6zM6 16h12v1H6z",
+  /** The door drawn up into the top of the frame. */
+  garageDoorOpen: "M4 3h16v18H4zM6 5v14h12V5zM6 5h12v3H6z",
 } as const;
 
 export type GlyphName = keyof typeof GLYPHS;
@@ -128,6 +169,22 @@ const GLYPH_LABELS: Record<GlyphName, string> = {
   battery: "Battery",
   button: "Button",
   scene: "Scene",
+  smoke: "Smoke (clear)",
+  smokeDetected: "Smoke (detected)",
+  carbonMonoxide: "Carbon monoxide (clear)",
+  carbonMonoxideDetected: "Carbon monoxide (detected)",
+  acceleration: "Vibration (still)",
+  accelerationActive: "Vibration (shaking)",
+  shock: "Shock (still)",
+  shockActive: "Shock (detected)",
+  tamper: "Tamper (secure)",
+  tamperDetected: "Tamper (detected)",
+  sound: "Sound (quiet)",
+  soundDetected: "Sound (detected)",
+  valve: "Valve (closed)",
+  valveOpen: "Valve (open)",
+  garageDoor: "Garage door (closed)",
+  garageDoorOpen: "Garage door (open)",
 };
 
 /** The picker's option list, built from the same table `glyphFor` reads —
@@ -151,6 +208,11 @@ const BY_CAPABILITY: Array<[string, GlyphName]> = [
   // position, and a blind reports WindowShade as well as WindowBlind.
   ["WindowBlind", "blind"],
   ["WindowShade", "shade"],
+  // Garage operators and valve actuators sometimes expose a legacy Switch
+  // too; the dedicated state is the more useful read.
+  ["GarageDoorControl", "garageDoor"],
+  ["DoorControl", "garageDoor"],
+  ["Valve", "valve"],
   ["ColorControl", "bulb"],
   ["ColorTemperature", "bulb"],
   ["SwitchLevel", "bulb"],
@@ -162,10 +224,23 @@ const BY_CAPABILITY: Array<[string, GlyphName]> = [
   ["PresenceSensor", "presence"],
   ["MotionSensor", "motion"],
   ["WaterSensor", "water"],
+  // A combo smoke+CO alarm reports both; there is no real "more specific"
+  // side to that pair, so this is just a pick, not a specificity ranking.
+  ["SmokeDetector", "smoke"],
+  ["CarbonMonoxideDetector", "carbonMonoxide"],
+  ["SoundSensor", "sound"],
   ["Switch", "switchOff"],
   // Below Switch: a Scene Activator reports PushableButton too, and its
   // switch state is the more useful thing to show.
   ["PushableButton", "button"],
+  // Below the sensor types above: a contact or motion multi-sensor commonly
+  // adds AccelerationSensor/TamperAlert as a secondary flag, and the primary
+  // reading it was bought for must not lose its icon to that flag. Only a
+  // device with no more specific capability falls through to these — the
+  // same reasoning that seats Battery last.
+  ["AccelerationSensor", "acceleration"],
+  ["ShockSensor", "shock"],
+  ["TamperAlert", "tamper"],
   ["Battery", "battery"],
 ];
 
@@ -204,6 +279,14 @@ const VARIANTS: Partial<Record<GlyphName, [string, Partial<Record<string, GlyphN
   // shade vocabulary too, and this way the two entries cannot drift apart.
   shade: ["windowShade", { "partially open": "shadeMid", closed: "shadeClosed" }],
   blind: ["windowShade", { "partially open": "blindMid", closed: "blindClosed" }],
+  garageDoor: ["door", { open: "garageDoorOpen" }],
+  valve: ["valve", { open: "valveOpen" }],
+  smoke: ["smoke", { detected: "smokeDetected" }],
+  carbonMonoxide: ["carbonMonoxide", { detected: "carbonMonoxideDetected" }],
+  sound: ["sound", { detected: "soundDetected" }],
+  acceleration: ["acceleration", { active: "accelerationActive" }],
+  shock: ["shock", { detected: "shockActive" }],
+  tamper: ["tamper", { detected: "tamperDetected" }],
 };
 
 /** `undefined` for a device none of the capabilities above matched — a sensor

@@ -1,0 +1,15 @@
+- generic [active] [ref=f1e1]:
+  - generic [ref=f1e2]: smoke
+  - generic [ref=f1e6]: smokeDetected
+  - generic [ref=f1e10]: co
+  - generic [ref=f1e14]: coDetected
+  - generic [ref=f1e18]: accel
+  - generic [ref=f1e22]: accelActive
+  - generic [ref=f1e26]: tamper
+  - generic [ref=f1e30]: tamperDetected
+  - generic [ref=f1e34]: sound
+  - generic [ref=f1e38]: soundDetected
+  - generic [ref=f1e42]: valve
+  - generic [ref=f1e46]: valveOpen
+  - generic [ref=f1e50]: garage
+  - generic [ref=f1e54]: garageOpen

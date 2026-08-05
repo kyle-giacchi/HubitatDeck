@@ -39,6 +39,23 @@ it("maps each sensor capability to its own glyph", () => {
   expect(glyphFor(device(["Battery"]))).toBe(GLYPHS.battery);
   // A presence sensor that also reports MotionSensor must still draw presence.
   expect(glyphFor(device(["MotionSensor", "PresenceSensor"]))).toBe(GLYPHS.presence);
+  expect(glyphFor(device(["SmokeDetector"]))).toBe(GLYPHS.smoke);
+  expect(glyphFor(device(["CarbonMonoxideDetector"]))).toBe(GLYPHS.carbonMonoxide);
+  expect(glyphFor(device(["SoundSensor"]))).toBe(GLYPHS.sound);
+  expect(glyphFor(device(["Valve"]))).toBe(GLYPHS.valve);
+  expect(glyphFor(device(["GarageDoorControl"]))).toBe(GLYPHS.garageDoor);
+  expect(glyphFor(device(["DoorControl"]))).toBe(GLYPHS.garageDoor);
+});
+
+it("seats AccelerationSensor, ShockSensor, and TamperAlert below the primary sensor types", () => {
+  // A multipurpose sensor reports Contact plus Acceleration and Tamper as
+  // secondary flags — the reading it was bought for must not lose its icon.
+  expect(glyphFor(device(["ContactSensor", "AccelerationSensor", "TamperAlert"]))).toBe(GLYPHS.contact);
+  expect(glyphFor(device(["MotionSensor", "ShockSensor"]))).toBe(GLYPHS.motion);
+  // A device with only the secondary capability still gets its own glyph.
+  expect(glyphFor(device(["AccelerationSensor"]))).toBe(GLYPHS.acceleration);
+  expect(glyphFor(device(["ShockSensor"]))).toBe(GLYPHS.shock);
+  expect(glyphFor(device(["TamperAlert"]))).toBe(GLYPHS.tamper);
 });
 
 it("draws a button for a pure PushableButton device, not its Battery", () => {
@@ -68,6 +85,20 @@ it("swaps each glyph for the form its own state is in", () => {
   expect(glyphFor(sensing(["ContactSensor"], { contact: "open" }))).toBe(GLYPHS.contactOpen);
   expect(glyphFor(sensing(["WaterSensor"], { water: "wet" }))).toBe(GLYPHS.waterWet);
   expect(glyphFor(sensing(["FanControl"], { switch: "on" }))).toBe(GLYPHS.fanOn);
+  expect(glyphFor(sensing(["SmokeDetector"], { smoke: "detected" }))).toBe(GLYPHS.smokeDetected);
+  expect(glyphFor(sensing(["SmokeDetector"], { smoke: "clear" }))).toBe(GLYPHS.smoke);
+  expect(glyphFor(sensing(["CarbonMonoxideDetector"], { carbonMonoxide: "detected" }))).toBe(
+    GLYPHS.carbonMonoxideDetected,
+  );
+  expect(glyphFor(sensing(["SoundSensor"], { sound: "detected" }))).toBe(GLYPHS.soundDetected);
+  expect(glyphFor(sensing(["Valve"], { valve: "open" }))).toBe(GLYPHS.valveOpen);
+  expect(glyphFor(sensing(["Valve"], { valve: "closed" }))).toBe(GLYPHS.valve);
+  expect(glyphFor(sensing(["GarageDoorControl"], { door: "open" }))).toBe(GLYPHS.garageDoorOpen);
+  // Transient door states are neither: they keep the resting form.
+  expect(glyphFor(sensing(["GarageDoorControl"], { door: "opening" }))).toBe(GLYPHS.garageDoor);
+  expect(glyphFor(sensing(["AccelerationSensor"], { acceleration: "active" }))).toBe(GLYPHS.accelerationActive);
+  expect(glyphFor(sensing(["ShockSensor"], { shock: "detected" }))).toBe(GLYPHS.shockActive);
+  expect(glyphFor(sensing(["TamperAlert"], { tamper: "detected" }))).toBe(GLYPHS.tamperDetected);
 });
 
 it("gives a shade and a blind three states, not two", () => {
