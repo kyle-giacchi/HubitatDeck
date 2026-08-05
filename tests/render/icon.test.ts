@@ -79,6 +79,34 @@ it("maps colour temperature to warm and cool", () => {
   expect(kelvinToCss(2000)).not.toBe(kelvinToCss(6500));
 });
 
+it("rings and captions the two actuators that speak neither switch nor shade", () => {
+  // A Device Control key on a garage door or a valve passes no attribute, so
+  // before this the key drew its glyph and nothing else.
+  const garage = deviceIconState(device({ door: "open" }, ["GarageDoorControl"]), "online");
+  expect(garage.color).toBe(ACCENT.warn);
+  expect(garage.text).toBe("Open");
+
+  const valve = deviceIconState(device({ valve: "closed" }, ["Valve"]), "online");
+  expect(valve.color).toBe(ACCENT.off);
+  expect(valve.text).toBe("Closed");
+
+  // An explicitly chosen attribute still wins, the same as everywhere else.
+  const chosen = deviceIconState(device({ door: "open", battery: 90 }, ["GarageDoorControl"]), "online", {
+    attribute: "battery",
+  });
+  expect(chosen.text).toBe("90%");
+});
+
+it("reads a temperature on the unit it is given", () => {
+  const d = device({ temperature: 21 }, ["TemperatureMeasurement"]);
+  const asC = deviceIconState(d, "online", { attribute: "temperature", temperatureUnit: "C" });
+  const asF = deviceIconState(d, "online", { attribute: "temperature" });
+  // Same reading, same printed text — only the tint knows 21°C is a warm room
+  // and 21°F is a freezing one.
+  expect(asC.text).toBe(asF.text);
+  expect(asC.textColor).not.toBe(asF.textColor);
+});
+
 it("derives each of the four failure states", () => {
   const d = device({ switch: "on" });
   expect(deviceIconState(d, "unconfigured").kind).toBe("unconfigured");

@@ -12,6 +12,11 @@ export type Device = {
   capabilities: string[];
   commands: string[];
   attributes: Record<string, string | number | null>;
+  /** Attribute name -> the unit the *hub* declared for it, e.g.
+   *  `{ temperature: "°C" }`. Only the event socket carries units — the REST
+   *  device list has none — so this fills in as a device reports, is empty on a
+   *  cloud connection, and is never a substitute for the global override. */
+  units?: Record<string, string>;
 };
 
 /** One declared argument of a Hubitat command, from `/devices/{id}/commands`.
@@ -35,6 +40,9 @@ export type HubEvent = {
   name: string;
   value: string;
   deviceId?: DeviceId;
+  /** What the hub says this value is measured in, e.g. "°F", "%". Absent on
+   *  most events and on every event a locally-applied optimistic update fakes. */
+  unit?: string;
 };
 
 export type ConnectionStatus =
@@ -51,4 +59,8 @@ export type GlobalSettings = {
    *  e.g. a bare button) whose Ring setting is left on "Default". Devices with
    *  a real signal keep their own per-attribute colours regardless of this. */
   defaultOnStateAccentColor?: string;
+  /** Overrides the unit the hub reports, for the hubs and drivers that report
+   *  none. "" (or absent) means take the hub's word for it and fall back to
+   *  Fahrenheit — the scale every reading was read as before this existed. */
+  temperatureUnit?: "" | "F" | "C";
 };

@@ -17,8 +17,16 @@ export class DeviceStore {
   readonly #listeners = new Map<DeviceId, Set<Listener>>();
 
   replaceAll(devices: Device[]): void {
+    // Units are learned from the event socket and the REST list carries none,
+    // so a plain replace would forget them on every reconnect and cloud poll —
+    // and a Celsius thermostat would read as freezing again until its next
+    // report, minutes later.
+    const units = new Map([...this.#devices].map(([id, d]) => [id, d.units]));
     this.#devices.clear();
-    for (const device of devices) this.#devices.set(device.id, device);
+    for (const device of devices) {
+      const known = units.get(device.id);
+      this.#devices.set(device.id, known ? { ...device, units: known } : device);
+    }
     for (const id of this.#listeners.keys()) this.#notify(id);
   }
 
@@ -41,6 +49,7 @@ export class DeviceStore {
     const value = event.value !== "" && !Number.isNaN(asNumber) ? asNumber : event.value;
 
     device.attributes = { ...device.attributes, [event.name]: value };
+    if (event.unit) device.units = { ...device.units, [event.name]: event.unit };
     this.#notify(event.deviceId);
     return true;
   }

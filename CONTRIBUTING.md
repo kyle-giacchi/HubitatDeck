@@ -129,6 +129,21 @@ constraints that bite people:
   not bind time — a value captured in `bind` goes stale when the user changes
   it, because no settings event reaches an already-bound key. The hub notifies
   accent-colour listeners so bound keys redraw.
+- A glyph without an `ATTRIBUTE_STYLES` entry is half a feature. `glyph.ts`
+  decides the *shape*, `style.ts` decides the ring colour and the printed word.
+  Adding a glyph family to `VARIANTS` without a matching entry in
+  `ATTRIBUTE_STYLES` gets you a key that changes shape and rings nothing, which
+  is exactly what happened to the eight alarm sensors. Add both.
+- **Red is only ever a fault**, and `tests/render/style.test.ts` enforces it
+  over the whole table. No attribute accent may return `ACCENT.error` — not a
+  flat battery, not a firing smoke alarm. Red means "this key cannot tell you
+  anything"; a key that is red for an outage and red for a fire says neither.
+- **Only the event socket reports units.** `HubEvent.unit` is where
+  `Device.units` comes from; the REST device list carries none, so units fill in
+  as devices report and never arrive at all on a cloud connection.
+  `DeviceStore.replaceAll` deliberately carries them across a re-read — dropping
+  them would reset a Celsius hub to Fahrenheit on every reconnect and cloud
+  poll. The user's global `temperatureUnit` overrides all of it.
 - Glyph path data is the one drawn value not passed through `escapeXml`. It is
   safe only because `glyphByName` resolves through the table and returns
   `undefined` for anything else. Never widen that to accept a raw path from

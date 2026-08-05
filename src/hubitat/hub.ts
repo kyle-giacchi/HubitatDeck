@@ -37,9 +37,13 @@ export class Hub {
   #generation = 0;
   #credentials: string | undefined;
   #defaultOnStateAccentColor: string | undefined;
+  #temperatureUnit: "F" | "C" | undefined;
   #modes: { at: number; value: Mode[] } | undefined;
   readonly #store = new DeviceStore();
-  readonly #accentColorListeners = new Set<() => void>();
+  /** Bound keys, to redraw when a global render setting changes. Neither a
+   *  device event nor a status change fires for one, so without this a key
+   *  keeps drawing the old colour or scale until it next appears. */
+  readonly #renderListeners = new Set<() => void>();
   /** Per-device command/enum metadata. `null` records a failed fetch: this is
    *  read on every property-inspector settings change, and the panel writes
    *  settings as the user types, so an uncached failure means two requests per
@@ -55,6 +59,20 @@ export class Hub {
     return this.#defaultOnStateAccentColor;
   }
 
+  /**
+   * The user's temperature-scale override, or `undefined` to take the hub's
+   * word for it. Deliberately not resolved against what a device reported —
+   * that is the render layer's to combine (see `DeviceKey.iconOptions`), and
+   * resolving it here would point `hubitat/` at `render/`.
+   *
+   * It is an override rather than a plain setting because a driver that reports
+   * Celsius on a hub the user has set to Fahrenheit is a real configuration,
+   * and only the user can say which of the two is lying.
+   */
+  get temperatureUnitOverride(): "F" | "C" | undefined {
+    return this.#temperatureUnit;
+  }
+
   async configure(settings: GlobalSettings): Promise<void> {
     const { apiUrl, accessToken, defaultOnStateAccentColor } = settings;
     // Read regardless of whether the credentials dedupe below returns early —
@@ -62,9 +80,14 @@ export class Hub {
     // Every bound key already has its options baked in from its own last
     // bind, so a colour-only save needs its own push to reach them — device
     // and status events don't fire for it.
-    if (defaultOnStateAccentColor !== this.#defaultOnStateAccentColor) {
+    const temperatureUnit = settings.temperatureUnit || undefined;
+    if (
+      defaultOnStateAccentColor !== this.#defaultOnStateAccentColor ||
+      temperatureUnit !== this.#temperatureUnit
+    ) {
       this.#defaultOnStateAccentColor = defaultOnStateAccentColor;
-      for (const listener of this.#accentColorListeners) listener();
+      this.#temperatureUnit = temperatureUnit;
+      for (const listener of this.#renderListeners) listener();
     }
 
     // Stream Deck broadcasts didReceiveGlobalSettings on every write, and the
@@ -212,11 +235,11 @@ export class Hub {
     const unsubDevice = this.#store.subscribe(id, (device) => listener(device, this.#status));
     const unsubStatus = this.onStatus((status) => listener(this.#store.get(id), status));
     const redraw = () => listener(this.#store.get(id), this.#status);
-    this.#accentColorListeners.add(redraw);
+    this.#renderListeners.add(redraw);
     return () => {
       unsubDevice();
       unsubStatus();
-      this.#accentColorListeners.delete(redraw);
+      this.#renderListeners.delete(redraw);
     };
   }
 

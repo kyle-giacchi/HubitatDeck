@@ -29,6 +29,11 @@ export const ACCENT = {
   heat: "#e2703a",
 } as const;
 
+/** Which scale a temperature reading is on. Only `temperature` cares; it is
+ *  passed to every accent so a second temperature-shaped attribute (a setpoint)
+ *  does not need a second mechanism. */
+export type TemperatureUnit = "F" | "C";
+
 export type AttributeStyle = {
   /** Suffix for a numeric reading: "°", "%", "W". */
   unit?: string;
@@ -38,7 +43,7 @@ export type AttributeStyle = {
   gauge?: { min: number; max: number; log?: true };
   /** Ring colour from the reading itself. `undefined` draws no ring — a
    *  resting sensor should not look like a state. */
-  accent?: (value: number | string) => string | undefined;
+  accent?: (value: number | string, unit: TemperatureUnit) => string | undefined;
   /** Paint the printed reading with `accent` instead of the ring. For an
    *  attribute whose number *is* the key: a weather key is a coloured number,
    *  not a ringed one, and a ring around it says "state" when there is none. */
@@ -67,12 +72,21 @@ function mix(a: string, b: string, t: number): string {
   return `#${channel(0)}${channel(1)}${channel(2)}`;
 }
 
-/** The temperature scale, in °F. ponytail: Fahrenheit only — a hub set to
- *  Celsius reads every room as freezing. There is no way to tell 21°C from
- *  21°F from the value alone; if it matters, this becomes a setting. */
+/** The temperature scale, in °F. A Celsius reading is converted up to it rather
+ *  than the scale being duplicated: there is nothing to tell 21°C from 21°F in
+ *  the value alone, so the unit has to be supplied — see `temperatureUnitFrom`
+ *  and the global override. */
 const COLD_F = 32;
 const ROOM_F = 70;
 const HOT_F = 90;
+
+/** The unit a hub event declared, or `undefined` when it declared none. Hubitat
+ *  sends "°F"/"°C" on the event socket; the REST device list carries no unit at
+ *  all, so this only ever narrows things once a device has reported. */
+export function temperatureUnitFrom(reported: string | undefined): TemperatureUnit | undefined {
+  const c = reported?.trim().toUpperCase().replace(/^°/, "");
+  return c === "F" || c === "C" ? c : undefined;
+}
 
 export const ATTRIBUTE_STYLES: Record<string, AttributeStyle> = {
   // Numbers. Only the ones with bounds we can defend get an arc.
@@ -82,9 +96,10 @@ export const ATTRIBUTE_STYLES: Record<string, AttributeStyle> = {
   temperature: {
     unit: "°",
     tintsText: true,
-    accent: (v) => {
-      const f = Number(v);
-      if (Number.isNaN(f)) return undefined;
+    accent: (v, unit) => {
+      const raw = Number(v);
+      if (Number.isNaN(raw)) return undefined;
+      const f = unit === "C" ? raw * 1.8 + 32 : raw;
       return f <= ROOM_F
         ? mix(ACCENT.info, NEUTRAL, (f - COLD_F) / (ROOM_F - COLD_F))
         : mix(NEUTRAL, ACCENT.heat, (f - ROOM_F) / (HOT_F - ROOM_F));
@@ -169,6 +184,61 @@ export const ATTRIBUTE_STYLES: Record<string, AttributeStyle> = {
     labels: { present: "Home", "not present": "Away" },
     accent: (v) => (v === "present" ? ACCENT.on : ACCENT.off),
   },
+
+  // Life safety. Amber, not red, however much a firing alarm wants it: red is
+  // the one colour that means "this key cannot tell you anything" (see ACCENT
+  // above), and a smoke key that goes red on a hub outage and red on a fire is
+  // worse than one that never goes red at all. The glyph swaps and the reading
+  // says "Smoke" — those carry it. "tested" is the monthly self-test, a device
+  // saying it works rather than saying there is a fire, so it rings the same
+  // amber but reads differently.
+  smoke: {
+    labels: { clear: "Clear", detected: "Smoke", tested: "Test" },
+    accent: (v) => (v === "clear" ? undefined : ACCENT.warn),
+  },
+  carbonMonoxide: {
+    labels: { clear: "Clear", detected: "CO", tested: "Test" },
+    accent: (v) => (v === "clear" ? undefined : ACCENT.warn),
+  },
+
+  // Flags, not readings. Each rests silent for months at a time, so like
+  // `motion` only the fired state rings — a wall of green "nothing happened"
+  // is what makes the one key that means something invisible.
+  tamper: {
+    labels: { clear: "Secure", detected: "Tamper" },
+    accent: (v) => (v === "detected" ? ACCENT.warn : undefined),
+  },
+  shock: {
+    labels: { clear: "Clear", detected: "Shock" },
+    accent: (v) => (v === "detected" ? ACCENT.warn : undefined),
+  },
+  sound: {
+    labels: { "not detected": "Quiet", detected: "Sound" },
+    accent: (v) => (v === "detected" ? ACCENT.warn : undefined),
+  },
+  acceleration: {
+    labels: { inactive: "Still", active: "Moving" },
+    accent: (v) => (v === "active" ? ACCENT.warn : undefined),
+  },
+
+  // Actuators, so the same rule as windowShade: the state the user set rings
+  // grey rather than alarming. A garage left open is the exception — that is
+  // the whole reason the key exists.
+  valve: {
+    labels: { open: "Open", closed: "Closed" },
+    accent: (v) => (v === "open" ? ACCENT.on : ACCENT.off),
+  },
+  door: {
+    labels: {
+      open: "Open",
+      closed: "Closed",
+      opening: "Opening",
+      closing: "Closing",
+      unknown: "Unknown",
+    },
+    accent: (v) =>
+      v === "closed" ? ACCENT.off : v === "unknown" ? undefined : ACCENT.warn,
+  },
 };
 
 /** A blind reports the same open/closed vocabulary under its own name. */
@@ -210,9 +280,12 @@ export function hasAccentSignal(
 export function accentFor(
   attribute: string,
   value: number | string | null | undefined,
+  /** Fahrenheit unless something says otherwise: it is what Hubitat ships as
+   *  and what every unlabelled reading was already being read as. */
+  unit: TemperatureUnit = "F",
 ): string | undefined {
   if (value === null || value === undefined) return undefined;
-  return ATTRIBUTE_STYLES[attribute]?.accent?.(value);
+  return ATTRIBUTE_STYLES[attribute]?.accent?.(value, unit);
 }
 
 /** A reading as a 0-100 arc fraction, or `undefined` when this attribute has no

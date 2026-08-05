@@ -1,5 +1,13 @@
 import type { ConnectionStatus, Device } from "../hubitat/types";
-import { accentFor, ACCENT, ATTRIBUTE_STYLES, gaugeFor, labelFor, unitFor } from "./style";
+import {
+  accentFor,
+  ACCENT,
+  ATTRIBUTE_STYLES,
+  gaugeFor,
+  labelFor,
+  unitFor,
+  type TemperatureUnit,
+} from "./style";
 import { glyphByName, glyphFor } from "./glyph";
 
 const SIZE = 144;
@@ -293,6 +301,9 @@ export type IconOptions = {
   /** Caption the key with the device's own name. Off when the key has a
    *  title: that occupies the same strip. */
   showName?: boolean;
+  /** The scale this device's temperature readings are on. Fahrenheit when
+   *  absent — see `accentFor`. */
+  temperatureUnit?: TemperatureUnit;
 };
 
 export function deviceIconState(
@@ -374,6 +385,22 @@ export function deviceIconState(
     if (!opts.attribute) state.text = `${Math.round(position)}%`;
   }
 
+  // Garage doors and valves are actuators with their own vocabulary — neither
+  // `switch` nor `windowShade` — so a Device Control key on one drew its glyph
+  // and nothing else: no ring, no reading. `on` is not enough for either, since
+  // an open garage rings amber rather than green (style.ts), so the colour is
+  // written straight in. Only into an empty slot, the same rule as everything
+  // below: an explicitly chosen attribute still wins.
+  for (const name of ["door", "valve"] as const) {
+    const value = attributes[name];
+    if (typeof value !== "string") continue;
+    if (state.color === undefined) state.color = accentFor(name, value);
+    if (!opts.attribute && state.text === undefined) {
+      state.text = labelFor(name, value) ?? value;
+    }
+    break;
+  }
+
   // A chosen attribute with bounds gets the same arc, when a dimmer has not
   // already claimed it.
   if (state.level === undefined && opts.attribute) {
@@ -396,7 +423,7 @@ export function deviceIconState(
   // then switch or lock — without a fourth branch over there.
   if (opts.attribute) {
     const tinted = ATTRIBUTE_STYLES[opts.attribute]?.tintsText;
-    const accent = accentFor(opts.attribute, attributes[opts.attribute]);
+    const accent = accentFor(opts.attribute, attributes[opts.attribute], opts.temperatureUnit);
     if (tinted) state.textColor = accent;
     else if (state.color === undefined) state.color = accent;
   }

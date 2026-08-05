@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { accentFor, ACCENT, ATTRIBUTE_STYLES, gaugeFor, hasAccentSignal, labelFor, unitFor } from "../../src/render/style";
+import { accentFor, ACCENT, ATTRIBUTE_STYLES, gaugeFor, hasAccentSignal, labelFor, temperatureUnitFrom, unitFor } from "../../src/render/style";
 
 it("carries the units that used to live in icon.ts", () => {
   expect(unitFor("temperature")).toBe("°");
@@ -49,6 +49,50 @@ it("colours a binary sensor by its state, alerting only on the notable one", () 
   expect(accentFor("water", "dry")).toBeUndefined();
   expect(accentFor("presence", "present")).toBe(ACCENT.on);
   expect(accentFor("presence", "not present")).toBe(ACCENT.off);
+});
+
+it("rings the alarm sensors only once they have fired", () => {
+  // The eight families that got glyphs before they got styles: without an entry
+  // here a smoke detector changed shape and rang nothing.
+  expect(accentFor("smoke", "detected")).toBe(ACCENT.warn);
+  expect(accentFor("smoke", "tested")).toBe(ACCENT.warn);
+  expect(accentFor("smoke", "clear")).toBeUndefined();
+  expect(accentFor("carbonMonoxide", "detected")).toBe(ACCENT.warn);
+  expect(accentFor("tamper", "detected")).toBe(ACCENT.warn);
+  expect(accentFor("tamper", "clear")).toBeUndefined();
+  expect(accentFor("shock", "detected")).toBe(ACCENT.warn);
+  expect(accentFor("sound", "detected")).toBe(ACCENT.warn);
+  expect(accentFor("sound", "not detected")).toBeUndefined();
+  expect(accentFor("acceleration", "active")).toBe(ACCENT.warn);
+  expect(accentFor("acceleration", "inactive")).toBeUndefined();
+  expect(labelFor("smoke", "detected")).toBe("Smoke");
+  expect(labelFor("sound", "not detected")).toBe("Quiet");
+});
+
+it("rings the two actuators the way it rings a shade, minus the open garage", () => {
+  // A valve the user closed is a state they set, not an alarm; a garage door
+  // left open is the entire reason that key is on the deck.
+  expect(accentFor("valve", "open")).toBe(ACCENT.on);
+  expect(accentFor("valve", "closed")).toBe(ACCENT.off);
+  expect(accentFor("door", "open")).toBe(ACCENT.warn);
+  expect(accentFor("door", "opening")).toBe(ACCENT.warn);
+  expect(accentFor("door", "closed")).toBe(ACCENT.off);
+  expect(accentFor("door", "unknown")).toBeUndefined();
+});
+
+it("reads a temperature on the scale it is told, defaulting to Fahrenheit", () => {
+  // 21 is a warm room in Celsius and a freezing one in Fahrenheit, and there is
+  // nothing in the value to tell them apart — the unit has to be supplied.
+  expect(accentFor("temperature", 21, "C")).toBe(accentFor("temperature", 69.8, "F"));
+  expect(accentFor("temperature", 21, "C")).not.toBe(accentFor("temperature", 21));
+  // No unit means Fahrenheit, which is what every reading was already read as.
+  expect(accentFor("temperature", 70)).toBe(accentFor("temperature", 70, "F"));
+
+  expect(temperatureUnitFrom("°C")).toBe("C");
+  expect(temperatureUnitFrom("F")).toBe("F");
+  // A unit belonging to some other attribute, or none at all, narrows nothing.
+  expect(temperatureUnitFrom("%")).toBeUndefined();
+  expect(temperatureUnitFrom(undefined)).toBeUndefined();
 });
 
 it("never spends red on a device reading: red belongs to connection faults alone", () => {

@@ -126,6 +126,13 @@
       <sdpi-item label="Default On Accent Color">
         <sdpi-color setting="defaultOnStateAccentColor" global default="#3ddc84"></sdpi-color>
       </sdpi-item>
+      <sdpi-item label="Temperature Units">
+        <sdpi-select setting="temperatureUnit" global default="">
+          <option value="">Automatic (what the hub reports)</option>
+          <option value="F">Fahrenheit</option>
+          <option value="C">Celsius</option>
+        </sdpi-select>
+      </sdpi-item>
     </details>`;
 
   const text = document.getElementById("hubStatusText");

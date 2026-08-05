@@ -26,6 +26,9 @@ export function parseHubEvent(raw: string): HubEvent | null {
     value: String(r.value ?? ""),
     // The socket sends numbers; REST sends strings. Normalise here, once.
     deviceId: r.deviceId === undefined || r.deviceId === null ? undefined : String(r.deviceId),
+    // The only place the hub ever states a unit. Kept raw ("°F", "%", "lux") —
+    // interpreting it is style.ts's job, not the transport's.
+    unit: typeof r.unit === "string" && r.unit !== "" ? r.unit : undefined,
   };
 }
 

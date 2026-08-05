@@ -12,7 +12,7 @@ import { hub } from "../hubitat/hub";
 import type { Device } from "../hubitat/types";
 import { GLYPH_OPTIONS } from "../render/glyph";
 import { deviceIconState, renderIcon, type IconOptions } from "../render/icon";
-import { hasAccentSignal } from "../render/style";
+import { hasAccentSignal, temperatureUnitFrom } from "../render/style";
 import { CLEAR_ICON, OPTION_REQUESTS, type PanelBody } from "./panel";
 
 /** The settings every key shares: what it points at, and how it is drawn.
@@ -231,6 +231,14 @@ export abstract class DeviceKey<S extends KeySettings & JsonObject> extends Rend
       accentStyle: settings.accentStyle,
       accentColor: settings.accentColor,
       defaultAccentColor: hub.defaultOnStateAccentColor,
+      // Override first, then whatever this device's own events declared, then
+      // Fahrenheit (accentFor's default). Read here rather than captured, for
+      // the same reason as defaultAccentColor: neither fires a device event.
+      temperatureUnit:
+        hub.temperatureUnitOverride ??
+        temperatureUnitFrom(
+          settings.deviceId ? hub.device(settings.deviceId)?.units?.temperature : undefined,
+        ),
       gaugeStyle: settings.gaugeStyle,
       textStyle: settings.textStyle,
       // Coerced once: the panel writes strings, and a blank box must mean

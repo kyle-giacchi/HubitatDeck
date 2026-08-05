@@ -125,14 +125,22 @@ at all. The reading is the key.
 The ring around a key carries state. A switch rings green or grey, a lock rings
 by whether it is unlocked, and a colour bulb rings in its own colour. A sensor
 rings from its reading: a battery under 50% is amber, an open door is amber,
-motion is amber while it is detected, a wet leak sensor is blue. A reading with
-nothing notable to say draws no ring at all, and red is reserved for faults.
+motion is amber while it is detected, a wet leak sensor is blue. Smoke, carbon
+monoxide, sound, vibration, shock, and tamper all ring amber once they fire and
+nothing at all while they rest — a deck where every quiet sensor is lit is a
+deck where the one that isn't goes unnoticed. A garage door rings amber while it
+is open, a valve rings like a switch, and a reading with nothing notable to say
+draws no ring at all.
+
+Red is reserved for faults, alarms included. A key that goes red when the hub is
+unreachable *and* red when a smoke detector fires can only mean "something", so
+a firing alarm says so with its glyph, its reading, and an amber ring instead.
 
 Percentages draw an arc as well as a number — battery, humidity, and a dimmer's
 level. Illuminance uses a logarithmic arc, because a linear one sits at zero for
 every indoor reading. Temperature colours the number instead: blue at 32°,
-white at 70°, orange at 90° and up. That scale is Fahrenheit — the hub does not
-reliably report which it means, so a Celsius hub reads every room as freezing.
+white at 70°, orange at 90° and up. That scale is Fahrenheit, converted from
+Celsius when the reading is on that scale — see **Temperature Units** below.
 
 All of it can be overruled per key, under **Appearance**: **Icon** picks a
 specific glyph or none, **Border Color** fixes a colour or turns the ring off,
@@ -143,6 +151,16 @@ Automatic.
 The hub's global settings (next to the API URL and access token) include a
 **Default On Accent Color** — the colour "Automatic" and "Default" border
 colours use for any device that is on, in place of the built-in green.
+
+They also include **Temperature Units**, which decides how a temperature is
+coloured — 21 is a warm room in Celsius and a freezing one in Fahrenheit, and
+there is nothing in the number to tell them apart. On **Automatic** each device
+is read on the scale it reports; Hubitat states that only over the local event
+socket, so a device that has not reported since Stream Deck started, and every
+device on a cloud connection, falls back to Fahrenheit. Setting Fahrenheit or
+Celsius explicitly overrides all of that, including a device that reports a
+different scale from the rest of the hub. The reading itself always prints as
+plain `°`, on either scale.
 
 Keys are labelled with the Stream Deck's own title field (right-click the key
 → *Title*), which is drawn along the bottom of the image, so nothing the plugin

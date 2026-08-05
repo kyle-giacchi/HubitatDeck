@@ -23,6 +23,27 @@ it("applies an event to the matching device only", () => {
   expect(store.get("2")?.attributes.switch).toBe("off");
 });
 
+it("keeps the units an event declared across a re-read of the device list", () => {
+  const store = new DeviceStore();
+  store.replaceAll([device("1", { temperature: 21 })]);
+  store.applyEvent({
+    source: "DEVICE",
+    name: "temperature",
+    value: "21",
+    deviceId: "1",
+    unit: "°C",
+  });
+  expect(store.get("1")?.units?.temperature).toBe("°C");
+
+  // Only the event socket ever states a unit, and the REST list that
+  // replaceAll is built from carries none — so a reconnect or a cloud poll
+  // would otherwise forget the scale and read the room as freezing again.
+  store.replaceAll([device("1", { temperature: 22 }), device("2")]);
+  expect(store.get("1")?.units?.temperature).toBe("°C");
+  expect(store.get("1")?.attributes.temperature).toBe(22);
+  expect(store.get("2")?.units).toBeUndefined();
+});
+
 it("coerces numeric attribute values", () => {
   const store = new DeviceStore();
   store.replaceAll([device("1", { level: 0 })]);
