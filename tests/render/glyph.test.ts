@@ -37,6 +37,8 @@ it("maps each sensor capability to its own glyph", () => {
   // Shade drivers drive position through SwitchLevel; that must not win.
   expect(glyphFor(device(["WindowShade", "SwitchLevel", "Switch"]))).toBe(GLYPHS.shade);
   expect(glyphFor(device(["Battery"]))).toBe(GLYPHS.battery);
+  // A presence sensor that also reports MotionSensor must still draw presence.
+  expect(glyphFor(device(["MotionSensor", "PresenceSensor"]))).toBe(GLYPHS.presence);
 });
 
 it("draws a button for a pure PushableButton device, not its Battery", () => {

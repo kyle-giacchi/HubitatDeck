@@ -157,9 +157,11 @@ const BY_CAPABILITY: Array<[string, GlyphName]> = [
   ["FanControl", "fan"],
   ["Thermostat", "thermostat"],
   ["ContactSensor", "contact"],
+  // Above Motion: some presence sensors (e.g. combo motion+presence devices)
+  // report MotionSensor too, and presence is the more specific read.
+  ["PresenceSensor", "presence"],
   ["MotionSensor", "motion"],
   ["WaterSensor", "water"],
-  ["PresenceSensor", "presence"],
   ["Switch", "switchOff"],
   // Below Switch: a Scene Activator reports PushableButton too, and its
   // switch state is the more useful thing to show.
