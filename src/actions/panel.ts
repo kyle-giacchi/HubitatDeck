@@ -1,13 +1,22 @@
 import type { JsonObject } from "@elgato/utils";
 
 import type { ConnectionStatus } from "../hubitat/types";
+import type { TUNABLE_LADDERS } from "../render/style";
 import type { CommandArg, CommandOption } from "./base";
 
 /** One entry in any device/attribute/command picker the panel renders. */
 export type DeviceOption = { value: string; label: string; group?: string };
 
 /** Appended to every push by `RenderedAction.push` — never set by an action. */
-type PanelCommon = { status: ConnectionStatus; settings: JsonObject; preview: string };
+type PanelCommon = {
+  status: ConnectionStatus;
+  settings: JsonObject;
+  preview: string;
+  /** The **Threshold Ladders** the shared Appearance section lets the user
+   *  tune, with our defaults — every panel injects that section, so it rides
+   *  on both payload shapes. See `TUNABLE_LADDERS`. */
+  ladders: typeof TUNABLE_LADDERS;
+};
 
 export type DevicesPayload = PanelCommon & {
   event: "devices";

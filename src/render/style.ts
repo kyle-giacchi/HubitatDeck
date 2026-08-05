@@ -379,6 +379,37 @@ export function accentFor(
   return thresholdFor(attribute, value)?.color ?? ATTRIBUTE_STYLES[attribute]?.accent?.(value, unit);
 }
 
+/** What the user has tuned, per attribute, positionally against the built-in
+ *  ladder. Only `at` and `color` — the number of stages, their direction and
+ *  their glyphs are ours, so a tuned ladder cannot end up with a full-battery
+ *  glyph on its low stage. */
+export type ThresholdTuning = Record<string, ({ at?: number; color?: string } | null)[]>;
+
+let tuning: ThresholdTuning = {};
+
+/** Applied by `hub.configure` from global settings. Module-level rather than
+ *  threaded through `IconOptions`: `accentFor` is called from deep inside
+ *  `deviceIconState`, and the render cache is keyed on the *resolved* state, so
+ *  a colour that changes here still produces a fresh cache key. */
+export function setThresholdTuning(next: ThresholdTuning | undefined): void {
+  tuning = next ?? {};
+}
+
+/** An attribute's ladder with the user's tuning laid over it. */
+export function ladderFor(attribute: string): Threshold[] | undefined {
+  const base = ATTRIBUTE_STYLES[attribute]?.thresholds;
+  const tuned = tuning[attribute];
+  if (!base || !tuned) return base;
+  // A stage the user never touched, and a stage past the end of the built-in
+  // ladder, both fall back to ours — the stored tuning can outlive a release
+  // that changes how many stages an attribute has.
+  return base.map((stage, i) => ({
+    ...stage,
+    at: tuned[i]?.at ?? stage.at,
+    color: tuned[i]?.color ?? stage.color,
+  }));
+}
+
 /** The **Threshold Ladder** stage a reading is in, or `undefined` — past no
  *  stage, or not a number at all. `glyph.ts` reads the same ladder for the glyph
  *  a stage carries, which is what keeps a battery's shape and its ring colour
@@ -393,10 +424,30 @@ export function thresholdFor(
   if (value === null || value === undefined || value === "") return undefined;
   const n = Number(value);
   if (Number.isNaN(n)) return undefined;
-  return ATTRIBUTE_STYLES[attribute]?.thresholds?.find((t) =>
-    t.direction === "below" ? n <= t.at : n >= t.at,
-  );
+  return ladderFor(attribute)?.find((t) => (t.direction === "below" ? n <= t.at : n >= t.at));
 }
+
+/** Every attribute the Appearance section can offer, with the stages it can
+ *  tune — the ones that carry a colour. A glyph-only stage (a full battery) has
+ *  nothing to pick, and giving it a colour well would be offering to paint the
+ *  one reading that is not news. */
+export const TUNABLE_LADDERS: {
+  attribute: string;
+  unit: string;
+  /** `index` is the stage's place in the *whole* ladder, which is what a saved
+   *  tuning is indexed by — the filter below would otherwise renumber them. */
+  stages: { index: number; at: number; direction: Threshold["direction"]; color: string }[];
+}[] = Object.entries(ATTRIBUTE_STYLES)
+  .filter(([, style]) => style.thresholds?.some((t) => t.color))
+  .map(([attribute, style]) => ({
+    attribute,
+    unit: style.unit ?? "",
+    stages: style
+      .thresholds!.map((t, index) => ({ index, at: t.at, direction: t.direction, color: t.color }))
+      .filter((t): t is { index: number; at: number; direction: Threshold["direction"]; color: string } =>
+        Boolean(t.color),
+      ),
+  }));
 
 /** A reading as a 0-100 arc fraction, or `undefined` when this attribute has no
  *  bounds. Clamped: the hub reports a battery over 100 often enough, and an arc

@@ -3,6 +3,7 @@ import streamDeck from "@elgato/streamdeck";
 import { HubitatAuthError, HubitatClient, isCloudUrl, isValidApiUrl, type Mode } from "./client";
 import { commandsFor } from "./commands";
 import { backoffDelay, EventSocket } from "./events";
+import { setThresholdTuning } from "../render/style";
 import { DeviceStore } from "./store";
 import type { ConnectionStatus, Device, DeviceDetails, DeviceId, GlobalSettings } from "./types";
 
@@ -53,6 +54,8 @@ export class Hub {
   #credentials: string | undefined;
   #defaultOnStateAccentColor: string | undefined;
   #temperatureUnit: "F" | "C" | undefined;
+  /** The tuning as last applied, serialised — see `configure`. */
+  #thresholds = "{}";
   #modes: { at: number; value: Mode[] } | undefined;
   readonly #store = new DeviceStore();
   /** Bound keys, to redraw when a global render setting changes. Neither a
@@ -96,12 +99,19 @@ export class Hub {
     // bind, so a colour-only save needs its own push to reach them — device
     // and status events don't fire for it.
     const temperatureUnit = settings.temperatureUnit || undefined;
+    // Compared as text because it is a nested object the panel rewrites whole
+    // on every colour drag; the equality that matters is "does any key draw
+    // differently now", not object identity.
+    const thresholds = JSON.stringify(settings.thresholds ?? {});
     if (
       defaultOnStateAccentColor !== this.#defaultOnStateAccentColor ||
-      temperatureUnit !== this.#temperatureUnit
+      temperatureUnit !== this.#temperatureUnit ||
+      thresholds !== this.#thresholds
     ) {
       this.#defaultOnStateAccentColor = defaultOnStateAccentColor;
       this.#temperatureUnit = temperatureUnit;
+      this.#thresholds = thresholds;
+      setThresholdTuning(settings.thresholds);
       for (const listener of this.#renderListeners) listener();
     }
 

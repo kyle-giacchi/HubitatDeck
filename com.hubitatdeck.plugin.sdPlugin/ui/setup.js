@@ -104,7 +104,7 @@
         font-size: 8pt; text-transform: uppercase; letter-spacing: 0.08em; color: #969696;
         font-family: "Segoe UI", Arial, Roboto, Helvetica, sans-serif;
       }
-      #hubDetails > summary {
+      details > summary {
         cursor: pointer; user-select: none; padding: 2px 0 6px;
         font-size: 9pt; font-family: "Segoe UI", Arial, Roboto, Helvetica, sans-serif;
       }
@@ -126,6 +126,9 @@
             style="flex:none;cursor:pointer">&#8635;</button>
         </div>
       </sdpi-item>
+    </details>
+    <details id="appearanceDetails">
+      <summary>Appearance &mdash; every key</summary>
       <sdpi-item label="Default On Accent Color">
         <sdpi-color setting="defaultOnStateAccentColor" global default="#3ddc84"></sdpi-color>
       </sdpi-item>
@@ -135,6 +138,10 @@
           <option value="F">Fahrenheit</option>
           <option value="C">Celsius</option>
         </sdpi-select>
+      </sdpi-item>
+      <div id="ladderRows"></div>
+      <sdpi-item label="Thresholds">
+        <select id="ladderAdd" style="width:100%"></select>
       </sdpi-item>
     </details>`;
 
@@ -152,6 +159,112 @@
     // tracking it, so a hub that never answers does not leave a dead button.
     setTimeout(() => (refresh.disabled = false), 2000);
   });
+
+  // --- Threshold Ladder tuning ---
+  //
+  // Only the stages' cutoffs and colours are the user's: how many stages an
+  // attribute has, which way each one faces and which glyph it carries are
+  // ours, so a tuned ladder can never end up with a full-battery glyph on its
+  // low stage. Stored under one global `thresholds` key, indexed by the stage's
+  // place in the built-in ladder — see setThresholdTuning in style.ts.
+  //
+  // Hand-built rather than sdpi-bound: sdpi's `setting` writes one flat named
+  // key, and this is a nested object whose rows are not known until the plugin
+  // says which attributes have ladders.
+  const ladderRows = document.getElementById("ladderRows");
+  const ladderAdd = document.getElementById("ladderAdd");
+  let ladders = [];
+  let globals = {};
+
+  const ladderFor = (attribute) => ladders.find((l) => l.attribute === attribute);
+  const titled = (attribute) => attribute.replace(/([A-Z])/g, " $1").replace(/^./, (c) => c.toUpperCase());
+
+  function saveTuning(tuning) {
+    // Spread rather than replace: the credentials live in the same object and
+    // sdpi writes them through the very same call.
+    globals = { ...globals, thresholds: tuning };
+    streamDeckClient.setGlobalSettings(globals);
+    renderLadders();
+  }
+
+  function renderLadders() {
+    const tuning = globals.thresholds ?? {};
+    ladderRows.replaceChildren();
+
+    // Only attributes the user has taken over: an untouched ladder is working
+    // as intended and does not need a row arguing otherwise.
+    for (const attribute of Object.keys(tuning)) {
+      const ladder = ladderFor(attribute);
+      if (!ladder) continue;
+
+      const heading = document.createElement("sdpi-item");
+      heading.setAttribute("label", titled(attribute));
+      const reset = document.createElement("button");
+      reset.type = "button";
+      reset.textContent = "Use defaults";
+      reset.style.cssText = "cursor:pointer";
+      reset.addEventListener("click", () => {
+        const { [attribute]: _dropped, ...rest } = tuning;
+        saveTuning(rest);
+      });
+      heading.append(reset);
+      ladderRows.append(heading);
+
+      for (const stage of ladder.stages) {
+        const saved = tuning[attribute]?.[stage.index] ?? {};
+        const row = document.createElement("sdpi-item");
+        row.setAttribute("label", stage.direction === "below" ? "Under" : "Over");
+
+        const at = document.createElement("input");
+        at.type = "number";
+        at.value = saved.at ?? stage.at;
+        at.style.cssText = "width:4.5em";
+        const color = document.createElement("input");
+        color.type = "color";
+        color.value = saved.color ?? stage.color;
+        color.style.cssText = "flex:none;cursor:pointer";
+        const unit = document.createElement("span");
+        unit.textContent = ladder.unit;
+        unit.style.cssText = "font-size:9pt;color:#969696";
+
+        const write = () => {
+          const stages = [...(tuning[attribute] ?? [])];
+          stages[stage.index] = { at: Number(at.value), color: color.value };
+          saveTuning({ ...tuning, [attribute]: stages });
+        };
+        at.addEventListener("change", write);
+        color.addEventListener("change", write);
+
+        const cell = document.createElement("div");
+        cell.style.cssText = "display:flex;gap:8px;align-items:center;width:100%";
+        cell.append(at, unit, color);
+        row.append(cell);
+        ladderRows.append(row);
+      }
+    }
+
+    const available = ladders.filter((l) => !(l.attribute in tuning));
+    ladderAdd.replaceChildren(
+      ...[{ value: "", label: available.length ? "Add an attribute…" : "All customised" }, ...available.map((l) => ({ value: l.attribute, label: titled(l.attribute) }))].map(toOption),
+    );
+    ladderAdd.disabled = available.length === 0;
+  }
+
+  // Seeded with our own defaults rather than left empty, so the rows that
+  // appear are the ladder the key is drawing right now.
+  ladderAdd.addEventListener("change", () => {
+    const ladder = ladderFor(ladderAdd.value);
+    if (!ladder) return;
+    const stages = [];
+    for (const stage of ladder.stages) stages[stage.index] = { at: stage.at, color: stage.color };
+    saveTuning({ ...(globals.thresholds ?? {}), [ladder.attribute]: stages });
+  });
+
+  streamDeckClient.didReceiveGlobalSettings.subscribe(({ payload }) => {
+    globals = payload?.settings ?? {};
+    renderLadders();
+  });
+  streamDeckClient.getGlobalSettings();
 
   // Every failure state names the next thing to do — a colour alone does not
   // tell a first-time user whether the URL or the token is the problem. The
@@ -252,6 +365,13 @@
     if (payload?.event === "hubStatus") {
       requestData();
       return;
+    }
+    // The ladder table is the plugin's, and it rides on every options push —
+    // it can therefore arrive either side of the global settings this section
+    // lays over it, so both paths re-render.
+    if (payload?.ladders) {
+      ladders = payload.ladders;
+      renderLadders();
     }
     if (payload?.preview) {
       lastPreview = payload.preview;

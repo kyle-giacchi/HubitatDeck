@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { accentFor, ACCENT, ATTRIBUTE_STYLES, gaugeFor, hasAccentSignal, hasGauge, labelFor, RESTING_ACCENT, temperatureUnitFrom, thresholdFor, unitFor } from "../../src/render/style";
+import { accentFor, ACCENT, ATTRIBUTE_STYLES, gaugeFor, hasAccentSignal, hasGauge, labelFor, ladderFor, RESTING_ACCENT, setThresholdTuning, temperatureUnitFrom, thresholdFor, TUNABLE_LADDERS, unitFor } from "../../src/render/style";
 
 it("carries the units that used to live in icon.ts", () => {
   expect(unitFor("temperature")).toBe("°");
@@ -243,6 +243,37 @@ it("flags a device as value-less only when nothing in it could ever key an accen
   expect(hasAccentSignal({ attributes: {}, capabilities: [] }, "battery")).toBe(true);
   expect(hasAccentSignal({ attributes: {}, capabilities: [] }, "pressure")).toBe(false);
   expect(hasAccentSignal({ attributes: { switch: "on" }, capabilities: [] })).toBe(true);
+});
+
+it("lets the user retune a ladder's cutoffs and colours, but not its shape", () => {
+  try {
+    setThresholdTuning({ battery: [{ at: 10, color: "#ff00ff" }] });
+
+    // The tuned stage moved: 15 used to be in it, 10 now is.
+    expect(accentFor("battery", 15)).toBe(ACCENT.caution);
+    expect(accentFor("battery", 10)).toBe("#ff00ff");
+    // Stages the user did not touch keep our numbers and our colours.
+    expect(accentFor("battery", 40)).toBe(ACCENT.caution);
+    // And the glyph is not the user's to move — it still rides the same stage.
+    expect(thresholdFor("battery", 10)?.glyph).toBe("batteryLow");
+    // A tuning saved against a longer ladder than this release ships must not
+    // grow one: only the stages we declare are ever consulted.
+    expect(ladderFor("battery")?.length).toBe(ATTRIBUTE_STYLES.battery.thresholds?.length);
+  } finally {
+    setThresholdTuning(undefined);
+  }
+  expect(accentFor("battery", 15)).toBe(ACCENT.warn);
+});
+
+it("offers only the ladder stages that have a colour to pick", () => {
+  const battery = TUNABLE_LADDERS.find((l) => l.attribute === "battery");
+  expect(battery?.unit).toBe("%");
+  // The 90%-and-up stage is a glyph alone — a full cell is not news, and a
+  // colour well for it would be offering to paint the one reading that isn't.
+  expect(battery?.stages.map((s) => s.at)).toEqual([20, 50]);
+  // Indexed against the whole ladder, not the filtered list, because that is
+  // what a saved tuning is indexed by.
+  expect(battery?.stages.map((s) => s.index)).toEqual([0, 1]);
 });
 
 it("offers the Gauge Ring control only where an arc could actually be drawn", () => {

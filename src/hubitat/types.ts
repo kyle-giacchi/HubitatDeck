@@ -1,3 +1,5 @@
+import type { ThresholdTuning } from "../render/style";
+
 export type DeviceId = string;
 
 export type Device = {
@@ -63,4 +65,8 @@ export type GlobalSettings = {
    *  none. "" (or absent) means take the hub's word for it and fall back to
    *  Fahrenheit — the scale every reading was read as before this existed. */
   temperatureUnit?: "" | "F" | "C";
+  /** Per-attribute **Threshold Ladder** tuning, written by the Appearance
+   *  section of every property inspector. Absent means every ladder is ours —
+   *  see `setThresholdTuning`. */
+  thresholds?: ThresholdTuning;
 };
