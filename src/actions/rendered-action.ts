@@ -24,6 +24,7 @@ export type KeySettings = {
   accentStyle?: string;
   accentColor?: string;
   gaugeStyle?: string;
+  gaugeColor?: string;
   textStyle?: string;
   textSize?: number;
 };
@@ -291,6 +292,7 @@ export abstract class DeviceKey<S extends KeySettings & JsonObject> extends Rend
           settings.deviceId ? hub.device(settings.deviceId)?.units?.temperature : undefined,
         ),
       gaugeStyle: settings.gaugeStyle,
+      gaugeColor: settings.gaugeColor,
       textStyle: settings.textStyle,
       // Coerced once: the panel writes strings, and a blank box must mean
       // "default", not 0.

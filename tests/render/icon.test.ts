@@ -666,6 +666,38 @@ it("silences or fixes the ring on request", () => {
   );
 });
 
+it("paints the gauge with the Border's colour unless told otherwise", () => {
+  const d = device({ switch: "on", battery: 12 }, ["Switch", "Battery"]);
+  const arc = (svg: string) =>
+    /stroke="([^"]+)"[^>]*stroke-dasharray/.exec(svg)?.[1] ??
+    /stroke-dasharray[^>]*stroke="([^"]+)"/.exec(svg)?.[1];
+
+  // Inherited: one object, one colour. The low-battery amber reaches both.
+  const auto = deviceIconState(d, "online", { attribute: "battery" });
+  expect(auto.levelColor).toBeUndefined();
+  expect(arc(decode(renderIcon(auto)))).toBe(ACCENT.warn);
+
+  const fixed = deviceIconState(d, "online", {
+    attribute: "battery",
+    gaugeStyle: "custom",
+    gaugeColor: "#00ffff",
+  });
+  // The arc alone — overriding it must not silently restyle the Border too.
+  expect(fixed.color).toBe(ACCENT.warn);
+  expect(arc(decode(renderIcon(fixed)))).toBe("#00ffff");
+
+  // No arc to paint: a colour with nothing to colour would still be its own
+  // render-cache key, so the same drawn key would be cached twice.
+  const wordy = device({ switch: "on" }, ["Switch"]);
+  expect(
+    deviceIconState(wordy, "online", { gaugeStyle: "custom", gaugeColor: "#00ffff" }).levelColor,
+  ).toBeUndefined();
+  // And "custom" with nothing picked yet leaves the arc where it was.
+  expect(
+    deviceIconState(d, "online", { attribute: "battery", gaugeStyle: "custom" }).levelColor,
+  ).toBeUndefined();
+});
+
 it("treats an empty or unrecognised override as automatic", () => {
   const d = device({ switch: "on", battery: 12 }, ["Switch", "Battery"]);
   const auto = deviceIconState(d, "online", { attribute: "battery" });

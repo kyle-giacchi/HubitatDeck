@@ -48,6 +48,10 @@ export type IconState = {
   on?: boolean;
   /** 0-100. Draws a progress arc when present. */
   level?: number;
+  /** CSS colour for that arc. Absent means it takes the **Border**'s — the two
+   *  say different things about the same device, and reading as one object is
+   *  the point. Only ever set from an explicit override. */
+  levelColor?: string;
   /** CSS colour for the key background, overriding on/off. */
   color?: string;
   /** Centre text, e.g. a sensor reading. */
@@ -276,10 +280,11 @@ function draw(state: IconState): string {
     const filled = ARC_CIRCUMFERENCE * fraction;
     parts.push(
       `<circle cx="${CENTRE}" cy="${CENTRE}" r="${ARC_RADIUS}" fill="none" stroke="rgba(0,0,0,0.35)" stroke-width="8"/>`,
-      // Same colour as the ring, so a temperature arc reads cold or hot rather
-      // than just full or empty. White when there is no state colour, which is
-      // every plain stat — a number is not a state.
-      `<circle cx="${CENTRE}" cy="${CENTRE}" r="${ARC_RADIUS}" fill="none" stroke="${ring ?? COLORS.text}" stroke-width="8" stroke-linecap="round" stroke-dasharray="${filled.toFixed(2)} ${ARC_CIRCUMFERENCE.toFixed(2)}" transform="rotate(-90 ${CENTRE} ${CENTRE})"/>`,
+      // The Border's colour unless the user overrode it, so a temperature arc
+      // reads cold or hot rather than just full or empty. White when there is
+      // no state colour either, which is every plain stat — a number is not a
+      // state.
+      `<circle cx="${CENTRE}" cy="${CENTRE}" r="${ARC_RADIUS}" fill="none" stroke="${state.levelColor ? escapeXml(state.levelColor) : (ring ?? COLORS.text)}" stroke-width="8" stroke-linecap="round" stroke-dasharray="${filled.toFixed(2)} ${ARC_CIRCUMFERENCE.toFixed(2)}" transform="rotate(-90 ${CENTRE} ${CENTRE})"/>`,
     );
   }
 
@@ -348,8 +353,9 @@ export type IconOptions = {
    *  device's static ring, and for the built-in on-state green everywhere
    *  else — see the check near the end of `deviceIconState`. */
   defaultAccentColor?: string;
-  /** "" auto, or "off". */
+  /** "" auto, "off", or "custom" with gaugeColor. */
   gaugeStyle?: string;
+  gaugeColor?: string;
   /** "" auto (numbers only), "on" always, "off" never. */
   textStyle?: string;
   /** Point size for the reading. Out of range or unparseable falls back to
@@ -513,6 +519,11 @@ export function deviceIconState(
   // Overrides last, so each one overrules a finished automatic answer rather
   // than racing it. Anything unrecognised falls through as "auto".
   if (opts.gaugeStyle === "off") state.level = undefined;
+  // Only against an arc that exists: a colour with nothing to paint would still
+  // be a distinct render-cache key, and the same key would then draw twice.
+  else if (opts.gaugeStyle === "custom" && opts.gaugeColor && state.level !== undefined) {
+    state.levelColor = opts.gaugeColor;
+  }
 
   // "MOTION" across a key the motion glyph is already on says it twice, and the
   // 34px word crowds out the icon that reads faster. Only when there *is* a

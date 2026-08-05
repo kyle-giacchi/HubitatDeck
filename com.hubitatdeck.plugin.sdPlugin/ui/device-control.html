@@ -82,7 +82,14 @@
       <sdpi-select setting="gaugeStyle" id="gaugeStyle" default="">
         <option value="">Automatic (by value)</option>
         <option value="off">Off</option>
+        <option value="custom">Fixed colour</option>
       </sdpi-select>
+    </sdpi-item>
+
+    <!-- The arc takes the Border's colour unless this says otherwise, so the
+         two read as one object rather than as two unrelated signals. -->
+    <sdpi-item label="Gauge Ring Color" id="gaugeColorItem" style="display:none">
+      <sdpi-color setting="gaugeColor" default="#3ddc84"></sdpi-color>
     </sdpi-item>
 
     <sdpi-item label="Custom Icon">
@@ -286,6 +293,10 @@
         // No arc is possible for this device, so the control that turns one off
         // has nothing to turn off — see hasGauge.
         document.getElementById("gaugeStyleItem").style.display = payload.gauge ? "" : "none";
+        // And the colour well only once there is an arc to paint and the user
+        // has asked to paint it — otherwise it takes the Border's colour.
+        document.getElementById("gaugeColorItem").style.display =
+          payload.gauge && payload.settings?.gaugeStyle === "custom" ? "" : "none";
         // Sets #command's value, so it must run after setOptions("command", ...)
         // has (re)built its <option>s above.
         applyVisibility(payload.settings);

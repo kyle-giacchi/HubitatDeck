@@ -323,25 +323,37 @@ export function labelFor(attribute: string, value: unknown): string | undefined 
   return ATTRIBUTE_STYLES[attribute]?.labels?.[String(value)];
 }
 
-/** Whether this device (with this Device Status attribute, if any) can ever
- *  produce an automatic ring colour — the same signals `deviceIconState`
- *  checks: switch, lock, a shade, a leveled dimmer, or an attribute this table
- *  recognises. A device with none of these (a bare button) has nothing for
- *  "Default (By value)" to key off, so the property inspector offers plain
- *  "Default" instead. */
+/** Whether this device's **Border** would change with its reading, rather than
+ *  simply wearing the **Default Accent**.
+ *
+ *  Every key gets a Border on "Default" now — a device with no signal at all
+ *  wears the Default Accent statically. So this is no longer "is there a colour
+ *  at all", it is only which of the two the select's default option should
+ *  promise: "Default (By value)" or plain "Default". Promising the first on a
+ *  bare button is a control that appears to do something and doesn't.
+ *
+ *  Kept in step with the signals `deviceIconState` reads for `state.color` —
+ *  every one of them, `door` and `valve` included, or their keys advertise a
+ *  static Border while drawing a varying one. */
 export function hasAccentSignal(
   device: { attributes: Record<string, string | number | null>; capabilities: string[] },
   attribute?: string,
 ): boolean {
   const a = device.attributes;
+  const style = attribute === undefined ? undefined : ATTRIBUTE_STYLES[attribute];
   return (
     typeof a.switch === "string" ||
     typeof a.lock === "string" ||
     typeof a.windowShade === "string" ||
     typeof a.windowBlind === "string" ||
+    typeof a.door === "string" ||
+    typeof a.valve === "string" ||
     (device.capabilities.includes("SwitchLevel") && a.level !== undefined && a.level !== null) ||
     (a.position !== undefined && a.position !== null) ||
-    (attribute !== undefined && ATTRIBUTE_STYLES[attribute]?.accent !== undefined)
+    // A ladder counts on its own: an attribute could colour by stage alone,
+    // with no `accent` behind it.
+    style?.accent !== undefined ||
+    style?.thresholds !== undefined
   );
 }
 

@@ -239,6 +239,11 @@ it("flags a device as value-less only when nothing in it could ever key an accen
   expect(hasAccentSignal({ attributes: { level: 60 }, capabilities: ["Switch"] })).toBe(false);
   expect(hasAccentSignal({ attributes: { level: 60 }, capabilities: ["SwitchLevel"] })).toBe(true);
 
+  // The two actuators with their own vocabulary: deviceIconState colours both
+  // straight from the attribute, so their keys' Borders do vary by value.
+  expect(hasAccentSignal({ attributes: { door: "open" }, capabilities: ["GarageDoorControl"] })).toBe(true);
+  expect(hasAccentSignal({ attributes: { valve: "closed" }, capabilities: ["Valve"] })).toBe(true);
+
   // Device Status: only an attribute this table can accent counts, and only when chosen.
   expect(hasAccentSignal({ attributes: {}, capabilities: [] }, "battery")).toBe(true);
   expect(hasAccentSignal({ attributes: {}, capabilities: [] }, "pressure")).toBe(false);
