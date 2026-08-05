@@ -1,7 +1,7 @@
-import { commandsFor, toggleCommand } from "../hubitat/commands";
+import { commandsFor, defaultPressCommand, toggleCommand } from "../hubitat/commands";
 import type { CommandArgSpec, Device, DeviceDetails } from "../hubitat/types";
 
-export { commandsFor, toggleCommand };
+export { commandsFor, defaultPressCommand, toggleCommand };
 
 /** The commands worth putting in front of a user first, grouped by the
  *  capability that makes them relevant. This table no longer decides what is

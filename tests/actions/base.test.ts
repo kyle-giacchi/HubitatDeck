@@ -3,6 +3,7 @@ import {
   commandArg,
   commandOptions,
   commandsFor,
+  defaultPressCommand,
   nextCycleValue,
   toggleCommand,
 } from "../../src/actions/base";
@@ -95,6 +96,23 @@ it("falls back to push for a pure button device (no Switch, no Lock)", () => {
 
 it("does not fall back to push when the device doesn't actually report it", () => {
   expect(toggleCommand(device(["PushableButton"], ["configure"]))).toBeUndefined();
+});
+
+// --- defaultPressCommand: what "On Press" preselects on a fresh key. ---
+
+it("defaults a Switch/Lock device to the synthetic toggle entry", () => {
+  expect(defaultPressCommand(device(["Switch"], ["on", "off"], { switch: "on" }))).toBe("toggle");
+  expect(defaultPressCommand(device(["Lock"], ["lock", "unlock"], { lock: "locked" }))).toBe("toggle");
+});
+
+it("defaults a pure button straight to push, skipping the misleading toggle label", () => {
+  const button = device(["Battery", "PushableButton"], ["configure", "push", "hold"]);
+  expect(defaultPressCommand(button)).toBe("push");
+});
+
+it("defaults to nothing when the device has no toggle-able state at all", () => {
+  expect(defaultPressCommand(device(["TemperatureMeasurement"], []))).toBeUndefined();
+  expect(defaultPressCommand(device(["PushableButton"], ["configure"]))).toBeUndefined();
 });
 
 // --- commandArg: what the Value field means, and what clamp() enforces. ---

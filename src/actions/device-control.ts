@@ -14,6 +14,7 @@ import {
   commandArg,
   commandOptions,
   commandsFor,
+  defaultPressCommand,
   nextCycleValue,
   toggleCommand,
 } from "./base";
@@ -176,6 +177,9 @@ export class DeviceControl extends DeviceKey<DeviceControlSettings> {
       // Grouped Common / More / Advanced Options — nothing the hub reports is
       // hidden, it is only sorted by how likely it is to be wanted.
       commands: selected ? commandOptions(selected) : [],
+      // What "On Press" shows selected before anything is saved — a fresh key
+      // still does the right thing without opening the dropdown.
+      defaultCommand: selected ? defaultPressCommand(selected) : undefined,
       // Whether each chosen command takes a value at all, and what it accepts.
       // Without this the panel offers the same free-text box for "on" as for
       // "setColorTemperature", and a value the hub ignores looks like a bug.

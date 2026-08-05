@@ -414,6 +414,37 @@ it("clears a saved value the device's enum no longer allows", async () => {
   }
 });
 
+it("pushes the default press command for the panel's On Press preselection", async () => {
+  fake = await startFakeHub();
+  const pushes: Array<Record<string, unknown>> = [];
+  const spy = vi
+    .spyOn(streamDeck.ui, "sendToPropertyInspector")
+    .mockImplementation(async (payload: unknown) => {
+      pushes.push(payload as Record<string, unknown>);
+    });
+
+  try {
+    await hub.configure({ apiUrl: fake.apiUrl, accessToken: fake.token });
+
+    const control = new DeviceControl();
+    // Device "1" is a Switch — On Press should preselect the synthetic toggle.
+    await control.onSendToPlugin({
+      action: { id: "key-1", getSettings: async () => ({ deviceId: "1" }), setSettings: async () => {} },
+      payload: { event: "getDevices" },
+    } as never);
+    expect(pushes[0].defaultCommand).toBe("toggle");
+
+    // No device selected: nothing to default to.
+    await control.onSendToPlugin({
+      action: { id: "key-2", getSettings: async () => ({}), setSettings: async () => {} },
+      payload: { event: "getDevices" },
+    } as never);
+    expect(pushes[pushes.length - 1].defaultCommand).toBeUndefined();
+  } finally {
+    spy.mockRestore();
+  }
+});
+
 it("pushes no arg for a command the new device does not have", async () => {
   fake = await startFakeHub();
   const pushes: Array<Record<string, unknown>> = [];
