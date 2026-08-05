@@ -13,11 +13,27 @@ const CAPABILITY_COMMANDS: Array<{ capability: string; commands: string[] }> = [
   { capability: "SwitchLevel", commands: ["setLevel"] },
   { capability: "ColorControl", commands: ["setHue", "setSaturation", "setColor"] },
   { capability: "ColorTemperature", commands: ["setColorTemperature"] },
-  { capability: "Thermostat", commands: ["setHeatingSetpoint", "setCoolingSetpoint"] },
+  {
+    capability: "Thermostat",
+    commands: ["setHeatingSetpoint", "setCoolingSetpoint", "setThermostatMode", "setThermostatFanMode"],
+  },
   { capability: "ThermostatHeatingSetpoint", commands: ["setHeatingSetpoint"] },
   { capability: "ThermostatCoolingSetpoint", commands: ["setCoolingSetpoint"] },
+  { capability: "ThermostatMode", commands: ["setThermostatMode"] },
+  { capability: "ThermostatFanMode", commands: ["setThermostatFanMode"] },
   { capability: "WindowShade", commands: ["open", "close", "setPosition"] },
   { capability: "Valve", commands: ["open", "close"] },
+  // Two of the three most common actuators after lights, and both landed under
+  // "More" — the group that reads as "we don't know what this is".
+  { capability: "GarageDoorControl", commands: ["open", "close"] },
+  { capability: "DoorControl", commands: ["open", "close"] },
+  { capability: "FanControl", commands: ["setSpeed", "cycleSpeed"] },
+  { capability: "AudioVolume", commands: ["setVolume", "volumeUp", "volumeDown", "mute", "unmute"] },
+  { capability: "MusicPlayer", commands: ["play", "pause", "stop", "nextTrack", "previousTrack"] },
+  // Last: a Scene Activator and most multi-button remotes report PushableButton
+  // alongside the capability they were bought for, the same reasoning that
+  // seats it low in glyph.ts's BY_CAPABILITY.
+  { capability: "PushableButton", commands: ["push"] },
 ];
 
 /** Plumbing every driver inherits. Offered, but out of the way: a `refresh`
@@ -47,6 +63,7 @@ const COMMAND_ARGS: Record<string, CommandArg> = {
   setHue: { min: 0, max: 100 },
   setSaturation: { min: 0, max: 100 },
   setColorTemperature: { min: 2000, max: 6500 },
+  setVolume: { min: 0, max: 100 },
   // Setpoints are in the hub's own unit, so there is no range to clamp to:
   // 68 is a sane room in Fahrenheit and a sauna in Celsius.
   setHeatingSetpoint: { placeholder: "e.g. 68" },

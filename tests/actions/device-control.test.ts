@@ -319,7 +319,7 @@ it("pushes grouped commands, then refines the arg once details land", async () =
     expect(pushes[0].commands).toContainEqual({
       value: "setThermostatMode",
       label: "setThermostatMode",
-      group: "More",
+      group: "Common",
     });
     expect(pushes[0].arg).toBeNull();
 
