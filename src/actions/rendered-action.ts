@@ -11,6 +11,7 @@ import type { JsonObject } from "@elgato/utils";
 import { hub } from "../hubitat/hub";
 import type { Device } from "../hubitat/types";
 import { deviceIconState, renderIcon, type IconOptions } from "../render/icon";
+import { CLEAR_ICON, OPTION_REQUESTS, type PanelBody } from "./panel";
 
 /** The settings every key shares: what it points at, and how it is drawn.
  *  Each action's own type extends this with the fields only it uses. */
@@ -24,10 +25,6 @@ export type KeySettings = {
   textStyle?: string;
   textSize?: number;
 };
-
-/** The panel's own name for "send me my option lists". Two names for one
- *  request, because two generations of panel markup ask for it. */
-const OPTION_REQUESTS = ["getDevices", "getTargets", "refresh"];
 
 /** The part of a Stream Deck action `sendOptions` is allowed to touch: read the
  *  settings, and prune a stale one. */
@@ -111,7 +108,7 @@ export abstract class RenderedAction<S extends JsonObject> extends SingletonActi
   override async onSendToPlugin(ev: SendToPluginEvent<{ event?: string }, S>): Promise<void> {
     const event = ev.payload?.event ?? "";
 
-    if (event === "clearIcon") {
+    if (event === CLEAR_ICON) {
       // Has to be the plugin's write, not the panel's: a property inspector
       // never sees its own setSettings, so a panel-side clear would leave
       // sdpi-file still displaying the file it just discarded.
@@ -125,7 +122,7 @@ export abstract class RenderedAction<S extends JsonObject> extends SingletonActi
       return;
     }
 
-    if (!OPTION_REQUESTS.includes(event)) return;
+    if (!(OPTION_REQUESTS as readonly string[]).includes(event)) return;
     if (event === "refresh") await hub.refresh();
     await this.sendOptions?.(ev.action, await ev.action.getSettings());
   }
@@ -135,7 +132,7 @@ export abstract class RenderedAction<S extends JsonObject> extends SingletonActi
    * — status, the settings it can't see itself, and the key's own preview —
    * filled in here rather than at each call site.
    */
-  protected async push(settings: S, payload: JsonObject): Promise<void> {
+  protected async push(settings: S, payload: PanelBody): Promise<void> {
     await streamDeck.ui.sendToPropertyInspector({
       status: hub.status,
       settings,

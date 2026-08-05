@@ -233,7 +233,9 @@
       hasCustomIcon = Boolean(payload.settings.customIcon);
       if (clearIcon) clearIcon.hidden = !hasCustomIcon;
     }
-    if (payload?.status) render(payload.status, payload.devices?.length);
+    if (payload?.status) {
+      render(payload.status, payload.event === "devices" ? payload.devices?.length : undefined);
+    }
   });
 
   render("connecting");

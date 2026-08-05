@@ -1,0 +1,45 @@
+import type { JsonObject } from "@elgato/utils";
+
+import type { ConnectionStatus } from "../hubitat/types";
+import type { CommandArg, CommandOption } from "./base";
+
+/** One entry in any device/attribute/command picker the panel renders. */
+export type DeviceOption = { value: string; label: string; group?: string };
+
+/** Appended to every push by `RenderedAction.push` — never set by an action. */
+type PanelCommon = { status: ConnectionStatus; settings: JsonObject; preview: string };
+
+export type DevicesPayload = PanelCommon & {
+  event: "devices";
+  devices: DeviceOption[];
+  attributes?: DeviceOption[];
+  current?: string;
+  commands?: CommandOption[];
+  arg?: CommandArg | null;
+  longPressArg?: CommandArg | null;
+  cycle?: number[];
+};
+
+export type TargetsPayload = PanelCommon & {
+  event: "targets";
+  mode: DeviceOption[];
+  hsm: DeviceOption[];
+  current: string;
+};
+
+/** Sent bare, straight from `plugin.ts` — a nudge to re-request, not data. */
+export type HubStatusPayload = { event: "hubStatus" };
+
+export type PanelPayload = DevicesPayload | TargetsPayload | HubStatusPayload;
+
+/** What an action's `sendOptions` builds — `push` fills in the rest. */
+export type PanelBody = Omit<DevicesPayload, keyof PanelCommon> | Omit<TargetsPayload, keyof PanelCommon>;
+
+/** The panel's own name for "send me my option lists". Two names for one
+ *  request, because two generations of panel markup ask for it. */
+export const OPTION_REQUESTS = ["getDevices", "getTargets", "refresh"] as const;
+export type OptionRequest = (typeof OPTION_REQUESTS)[number];
+
+/** Discards the key's custom icon — the one panel request that isn't asking
+ *  for option lists. */
+export const CLEAR_ICON = "clearIcon";

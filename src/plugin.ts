@@ -4,6 +4,7 @@ import { ActivateScene } from "./actions/activate-scene";
 import { DeviceControl } from "./actions/device-control";
 import { DeviceStatus } from "./actions/device-status";
 import { HubControl } from "./actions/hub-control";
+import type { HubStatusPayload } from "./actions/panel";
 import { SimpleSwitch } from "./actions/simple-switch";
 import { hub } from "./hubitat/hub";
 import type { GlobalSettings } from "./hubitat/types";
@@ -32,7 +33,9 @@ streamDeck.actions.registerAction(new SimpleSwitch());
 // configure() is still connecting then and has nothing to give. Nudge it to ask
 // again whenever the connection resolves, or a first-time user sees an empty
 // dropdown until they close and reopen the panel. No-op when no panel is open.
-hub.onStatus(() => void streamDeck.ui.sendToPropertyInspector({ event: "hubStatus" }));
+hub.onStatus(
+  () => void streamDeck.ui.sendToPropertyInspector({ event: "hubStatus" } satisfies HubStatusPayload),
+);
 
 // Global settings changing means a new hub, a new token, or both: reconfigure.
 streamDeck.settings.onDidReceiveGlobalSettings<GlobalSettings>(async (ev) => {
