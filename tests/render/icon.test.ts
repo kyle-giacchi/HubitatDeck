@@ -382,30 +382,40 @@ it("leaves an attribute the table has never heard of exactly as it was", () => {
   expect(state.glyph).toBeUndefined();
 });
 
-it("scales a temperature from cold to hot, and leaves a plain stat white", () => {
+it("paints a temperature reading from cold to hot and rings nothing", () => {
   const outside = (f: number) =>
     deviceIconState(device({ temperature: f }, ["TemperatureMeasurement"]), "online", {
       attribute: "temperature",
     });
 
-  expect(outside(32).color).toBe(ACCENT.info); // freezing
-  expect(outside(0).color).toBe(ACCENT.info); // and colder still, clamped
-  expect(outside(70).color).toBe("#ffffff"); // room temperature is a number, not a state
-  expect(outside(90).color).toBe(ACCENT.heat); // hot
-  expect(outside(115).color).toBe(ACCENT.heat);
+  expect(outside(32).textColor).toBe(ACCENT.info); // freezing
+  expect(outside(0).textColor).toBe(ACCENT.info); // and colder still, clamped
+  expect(outside(70).textColor).toBe("#ffffff"); // room temperature is a number, not a state
+  expect(outside(90).textColor).toBe(ACCENT.heat); // hot
+  expect(outside(115).textColor).toBe(ACCENT.heat);
   // Between the stops it is a mix, not a jump.
-  expect(outside(51).color).not.toBe(ACCENT.info);
-  expect(outside(51).color).not.toBe("#ffffff");
+  expect(outside(51).textColor).not.toBe(ACCENT.info);
+  expect(outside(51).textColor).not.toBe("#ffffff");
 
-  // The arc goes with it, and it is the reading that fills it.
-  expect(outside(61).level).toBe(50);
-  expect(outside(32).level).toBe(0);
-  expect(outside(90).level).toBe(100);
+  // The number is the whole key: no ring around it, no arc behind it, no glyph.
+  const state = outside(88);
+  expect(state.color).toBeUndefined();
+  expect(state.level).toBeUndefined();
+  expect(state.glyph).toBeUndefined();
+  expect(decode(renderIcon(state))).toContain(`fill="${state.textColor}"`);
 
-  // A number the table has no scale for stays white — no ring, so the arc is
-  // drawn in the fallback colour.
+  // Turning the accent off puts it back to plain white.
+  const off = deviceIconState(device({ temperature: 12 }, ["TemperatureMeasurement"]), "online", {
+    attribute: "temperature",
+    accentStyle: "none",
+  });
+  expect(off.textColor).toBeUndefined();
+
+  // A number the table has no scale for is white either way.
   const plain = device({ humidity: 40 }, ["RelativeHumidityMeasurement"]);
-  expect(deviceIconState(plain, "online", { attribute: "humidity" }).color).toBeUndefined();
+  const humid = deviceIconState(plain, "online", { attribute: "humidity" });
+  expect(humid.color).toBeUndefined();
+  expect(humid.textColor).toBeUndefined();
 });
 
 it("keeps the dimmer arc rules the table migration could have quietly dropped", () => {

@@ -1,5 +1,5 @@
 import type { ConnectionStatus, Device } from "../hubitat/types";
-import { accentFor, ACCENT, gaugeFor, labelFor, unitFor } from "./style";
+import { accentFor, ACCENT, ATTRIBUTE_STYLES, gaugeFor, labelFor, unitFor } from "./style";
 import { glyphByName, glyphFor } from "./glyph";
 
 const SIZE = 144;
@@ -34,6 +34,9 @@ export type IconState = {
   color?: string;
   /** Centre text, e.g. a sensor reading. */
   text?: string;
+  /** CSS colour for that text. White when absent. A reading that is the whole
+   *  key — a temperature — carries its colour here rather than in the ring. */
+  textColor?: string;
   /** Caption along the bottom, e.g. the device's name. Only ever set when the
    *  key has no title of its own — Stream Deck draws that in the same strip. */
   name?: string;
@@ -189,8 +192,10 @@ function draw(state: IconState): string {
     // "Unlocked" and any reading with a unit both are. sans-serif averages
     // ~0.6em per glyph, so ~120px of usable width fits 200/length.
     const fontSize = Math.min(34, Math.round(200 / state.text.length));
+    // A fault has flooded the face red; a tinted reading on it is unreadable.
+    const fill = state.kind === "ok" && state.textColor ? escapeXml(state.textColor) : COLORS.text;
     parts.push(
-      `<text x="${CENTRE}" y="${state.customIcon ? 112 : CENTRE + 12}" font-family="sans-serif" font-size="${fontSize}" font-weight="600" fill="${COLORS.text}" text-anchor="middle">${escapeXml(state.text)}</text>`,
+      `<text x="${CENTRE}" y="${state.customIcon ? 112 : CENTRE + 12}" font-family="sans-serif" font-size="${fontSize}" font-weight="600" fill="${fill}" text-anchor="middle">${escapeXml(state.text)}</text>`,
     );
   }
 
@@ -344,8 +349,11 @@ export function deviceIconState(
   // Last, and only into an empty slot. `accent()` reads state.color ahead of
   // on/off, so writing here gets the ranking — bulb colour, then attribute,
   // then switch or lock — without a fourth branch over there.
-  if (state.color === undefined && opts.attribute) {
-    state.color = accentFor(opts.attribute, attributes[opts.attribute]);
+  if (opts.attribute) {
+    const tinted = ATTRIBUTE_STYLES[opts.attribute]?.tintsText;
+    const accent = accentFor(opts.attribute, attributes[opts.attribute]);
+    if (tinted) state.textColor = accent;
+    else if (state.color === undefined) state.color = accent;
   }
 
   // Overrides last, so each one overrules a finished automatic answer rather
@@ -361,9 +369,11 @@ export function deviceIconState(
 
   if (opts.accentStyle === "none") {
     // `on` too, not just the colour: accent() falls back to on/off, so clearing
-    // one and not the other leaves the ring exactly where it was.
+    // one and not the other leaves the ring exactly where it was. And the
+    // reading with them: "no accent" means the key goes back to plain white.
     state.color = undefined;
     state.on = undefined;
+    state.textColor = undefined;
   } else if (opts.accentStyle === "custom" && opts.accentColor) {
     state.color = opts.accentColor;
   }

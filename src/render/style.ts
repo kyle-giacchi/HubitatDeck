@@ -39,14 +39,18 @@ export type AttributeStyle = {
   /** Ring colour from the reading itself. `undefined` draws no ring — a
    *  resting sensor should not look like a state. */
   accent?: (value: number | string) => string | undefined;
+  /** Paint the printed reading with `accent` instead of the ring. For an
+   *  attribute whose number *is* the key: a weather key is a coloured number,
+   *  not a ringed one, and a ring around it says "state" when there is none. */
+  tintsText?: true;
   /** Raw hub value → what the key prints. */
   labels?: Record<string, string>;
 };
 
 const PERCENT = { min: 0, max: 100 } as const;
 
-/** Neutral: the reading is a number, not a state. A plain stat rings white
- *  rather than nothing, so the arc it draws is legible against the dark face. */
+/** Neutral: the reading is a number, not a state. Plain white, the colour the
+ *  key prints in when nothing has anything to say about it. */
 const NEUTRAL = "#ffffff";
 
 /** Two hex colours mixed, `t` 0 → `a`, 1 → `b`. Clamped, so a caller can hand
@@ -72,11 +76,12 @@ const HOT_F = 90;
 
 export const ATTRIBUTE_STYLES: Record<string, AttributeStyle> = {
   // Numbers. Only the ones with bounds we can defend get an arc.
-  // Cold is blue, room temperature is white, hot is orange — the reading is
-  // the whole point of a weather key, so it carries the colour itself.
+  // Cold is blue, room temperature is white, hot is orange — painted on the
+  // number itself. No gauge: a weather reading has no full or empty, and the
+  // arc only crowded the number that is the whole point of the key.
   temperature: {
     unit: "°",
-    gauge: { min: COLD_F, max: HOT_F },
+    tintsText: true,
     accent: (v) => {
       const f = Number(v);
       if (Number.isNaN(f)) return undefined;

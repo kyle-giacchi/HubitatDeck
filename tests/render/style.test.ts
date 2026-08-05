@@ -85,14 +85,16 @@ it("gauges illuminance logarithmically, because indoor readings pin a linear arc
   expect(gaugeFor("illuminance", 0)).toBe(0);
 });
 
-it("scales temperature in Fahrenheit, cold to hot", () => {
+it("scales temperature in Fahrenheit, cold to hot, onto the reading itself", () => {
   // The one scale here that assumes a unit: the hub does not reliably say
   // whether a reading is C or F, and 32-90 is the useful F range.
   expect(unitFor("temperature")).toBe("°");
   expect(accentFor("temperature", 32)).toBe(ACCENT.info);
   expect(accentFor("temperature", 90)).toBe(ACCENT.heat);
   expect(accentFor("temperature", 70)).toBe("#ffffff");
-  expect(gaugeFor("temperature", 61)).toBe(50);
+  // On the number, not the ring, and with no arc behind it.
+  expect(ATTRIBUTE_STYLES.temperature.tintsText).toBe(true);
+  expect(gaugeFor("temperature", 61)).toBeUndefined();
   // A hub that has never reported one must not ring freezing.
   expect(accentFor("temperature", null)).toBeUndefined();
   expect(accentFor("temperature", "unknown")).toBeUndefined();
