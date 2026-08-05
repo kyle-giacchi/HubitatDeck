@@ -1,7 +1,7 @@
 {
   "$schema": "https://www.elgato.com/streamdeck/plugins/manifest.json",
   "UUID": "com.hubitatdeck.plugin",
-  "Name": "Hubitat",
+  "Name": "Hubitat Deck",
   "Version": "1.0.0.0",
   "Author": "hubitatdeck",
   "Description": "Control local Hubitat Elevation devices, with live state on your keys.",
