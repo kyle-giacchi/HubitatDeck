@@ -60,6 +60,15 @@
     setOptions(id, [{ value: "", label: automaticLabel }, { value: "none", label: "None" }, ...(glyphs ?? [])]);
   };
 
+  // The Ring select's default option means two different things depending on
+  // whether the selected device has any on/off signal (see hasAccentSignal in
+  // style.ts) — the plugin decides which and pushes it with every "devices"
+  // event, since only it knows the device's attributes/capabilities.
+  window.setAccentDefaultLabel = (byValue) => {
+    const option = document.getElementById("accentDefaultOption");
+    if (option) option.textContent = byValue === false ? "Default" : "Default (By value)";
+  };
+
   window.setOptions = (id, options, placeholder, groupOrder) => {
     const el = document.getElementById(id);
     if (!el) {
@@ -113,6 +122,9 @@
           <button id="hubRefresh" type="button" title="Re-read devices and modes from the hub"
             style="flex:none;cursor:pointer">&#8635;</button>
         </div>
+      </sdpi-item>
+      <sdpi-item label="Default Ring Colour">
+        <sdpi-color setting="defaultOnStateAccentColor" global default="#3ddc84"></sdpi-color>
       </sdpi-item>
     </details>`;
 

@@ -17,16 +17,12 @@
     </sdpi-item>
 
     <div class="grp">Press</div>
+    <!-- One dropdown to everything a press can do: the synthetic "toggle"
+         entry when the device has one, then every real command, grouped
+         Common/More/Advanced exactly as commandOptions() ranks them. No
+         separate "Send a command" step to click through first. -->
     <sdpi-item label="On Press">
-      <sdpi-select setting="tapBehavior" default="toggle">
-        <option value="toggle">Toggle</option>
-        <option value="set">Send a command</option>
-        <option value="cycle">Cycle through values</option>
-      </sdpi-select>
-    </sdpi-item>
-
-    <sdpi-item label="Command" id="commandItem">
-      <sdpi-select setting="command" id="command" placeholder="Select a command"></sdpi-select>
+      <sdpi-select id="command" placeholder="Select a command"></sdpi-select>
     </sdpi-item>
 
     <sdpi-item label="Value" id="valueItem">
@@ -34,6 +30,12 @@
            everything else needs a textfield, and both cannot carry
            setting="value" at once. See valueField() below. -->
       <span id="valueSlot" style="display:contents"></span>
+    </sdpi-item>
+
+    <!-- Only shown for a command with a numeric range — cycling anything
+         else (no arg, an ENUM, free text) silently does nothing today. -->
+    <sdpi-item label="Cycle through values" id="cycleCheckboxItem" style="display:none">
+      <sdpi-checkbox id="cycleCheckbox"></sdpi-checkbox>
     </sdpi-item>
 
     <sdpi-item label="Cycle Values" id="cycleItem">
@@ -62,7 +64,7 @@
 
     <sdpi-item label="Ring">
       <sdpi-select setting="accentStyle" id="accentStyle" default="">
-        <option value="">Automatic (by value)</option>
+        <option value="" id="accentDefaultOption">Default (By value)</option>
         <option value="none">None</option>
         <option value="custom">Fixed colour</option>
       </sdpi-select>
@@ -95,10 +97,33 @@
       let arg = null;
       let longPressArg = null;
       let cycle = [];
+      // What "On Press" should show selected before anything is saved.
+      let defaultCommand;
+      // Whether the selected device has any on/off signal — see setAccentDefaultLabel.
+      let accentByValue;
+
+      // The settings most recently delivered, so a write from this panel (the
+      // merged command select, the cycle checkbox — neither carries `setting`,
+      // since one user action has to update tapBehavior and command together)
+      // can start from the real current settings rather than clobbering them.
+      // Calling getSettings() from inside didReceiveSettings loops, because the
+      // reply to getSettings IS a didReceiveSettings event dispatched to every
+      // subscriber — so this is refreshed only from events already arriving.
+      let currentSettings = {};
 
       // Fixed, because the plugin's own ordering is by familiarity, not by
       // alphabet — "Advanced Options" would otherwise sort first.
       const COMMAND_GROUPS = ["Common", "More", "Advanced Options"];
+
+      // The synthetic "toggle" entry when tapBehavior is still the legacy
+      // "toggle" value (older saved keys); otherwise the saved command; on a
+      // completely fresh key (neither set), whatever the plugin says a fresh
+      // key should default to.
+      function commandValue(settings) {
+        if (settings.tapBehavior === "toggle") return "toggle";
+        if (settings.command) return settings.command;
+        return settings.tapBehavior === undefined ? (defaultCommand ?? "") : "";
+      }
 
       // A range is a promise the plugin keeps: hub.send clamps to these same
       // numbers, so the hint cannot describe something the key will not do.
@@ -133,15 +158,25 @@
         if (visible) valueField(slotId, fieldId, setting, a);
       }
 
-      // Show only the fields the chosen press behaviour actually uses. Takes
-      // the settings it is given: calling getSettings() from inside the
+      // Show only the fields the chosen command actually uses. Takes the
+      // settings it is given: calling getSettings() from inside the
       // didReceiveSettings handler loops, because the reply to getSettings IS
       // a didReceiveSettings event dispatched to every subscriber.
       function applyVisibility(settings) {
-        const behavior = settings?.tapBehavior ?? "toggle";
-        document.getElementById("commandItem").style.display = behavior === "toggle" ? "none" : "";
-        document.getElementById("cycleItem").style.display = behavior === "cycle" ? "" : "none";
-        showValue("valueItem", "valueSlot", "value", "value", arg, behavior === "set");
+        currentSettings = settings ?? currentSettings;
+
+        // Cycle only ever works on a numeric range — parseCycleValues drops
+        // anything else, so the checkbox does not exist for a command it
+        // could not act on.
+        const numeric = Boolean(arg) && "min" in arg;
+        const cycling = numeric && currentSettings.tapBehavior === "cycle";
+
+        document.getElementById("command").value = commandValue(currentSettings);
+        document.getElementById("cycleCheckboxItem").style.display = numeric ? "" : "none";
+        document.getElementById("cycleCheckbox").checked = cycling;
+        document.getElementById("cycleItem").style.display = cycling ? "" : "none";
+
+        showValue("valueItem", "valueSlot", "value", "value", arg, !cycling);
         showValue(
           "longPressValueItem",
           "longPressValueSlot",
@@ -151,13 +186,36 @@
         );
 
         // Only worth saying once there is something typed to disagree with.
-        const typed = Boolean(settings?.cycleValues?.trim());
-        document.getElementById("cycleHintItem").style.display =
-          behavior === "cycle" && typed ? "" : "none";
+        const typed = Boolean(currentSettings.cycleValues?.trim());
+        document.getElementById("cycleHintItem").style.display = cycling && typed ? "" : "none";
         document.getElementById("cycleHint").textContent = cycle.length
           ? cycle.join(" → ") + " → …"
           : "no usable numbers — separate them with commas";
+
+        // Only meaningful once "Fixed colour" is chosen; a colour well the key
+        // ignores reads as a broken setting.
+        document.getElementById("accentColorItem").style.display =
+          currentSettings.accentStyle === "custom" ? "" : "none";
+        setAccentDefaultLabel(accentByValue);
       }
+
+      // Neither control carries `setting`: picking a command has to write
+      // tapBehavior alongside it in one settings object, and the checkbox has
+      // to write tapBehavior without touching command — sdpi's own auto-save
+      // only ever writes the one field its `setting` names.
+      document.getElementById("command").addEventListener("change", (e) => {
+        streamDeckClient.setSettings({
+          ...currentSettings,
+          tapBehavior: "set",
+          command: e.target.value || undefined,
+        });
+      });
+      document.getElementById("cycleCheckbox").addEventListener("change", (e) => {
+        streamDeckClient.setSettings({
+          ...currentSettings,
+          tapBehavior: e.target.checked ? "cycle" : "set",
+        });
+      });
 
       streamDeckClient.didReceiveGlobalSettings.subscribe(() => requestData());
       streamDeckClient.didReceiveSettings.subscribe(({ payload }) => {
@@ -173,7 +231,8 @@
         arg = payload.arg;
         longPressArg = payload.longPressArg;
         cycle = payload.cycle;
-        applyVisibility(payload.settings);
+        defaultCommand = payload.defaultCommand;
+        accentByValue = payload.accentByValue;
         // Why the list is empty is the Hub status line's job to explain.
         setOptions("deviceId", payload.devices, "No devices — see Hub above");
         setOptions("command", payload.commands, "Select a device first", COMMAND_GROUPS);
@@ -189,11 +248,9 @@
           "Select a device first",
           COMMAND_GROUPS,
         );
-
-        // Only meaningful once "Fixed colour" is chosen; a colour well the key
-        // ignores reads as a broken setting.
-        document.getElementById("accentColorItem").style.display =
-          payload.settings?.accentStyle === "custom" ? "" : "none";
+        // Sets #command's value, so it must run after setOptions("command", ...)
+        // has (re)built its <option>s above.
+        applyVisibility(payload.settings);
       });
 
       function requestData() {

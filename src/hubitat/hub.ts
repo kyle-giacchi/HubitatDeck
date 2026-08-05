@@ -36,6 +36,7 @@ export class Hub {
   // clobbering whatever the newer call set up.
   #generation = 0;
   #credentials: string | undefined;
+  #defaultOnStateAccentColor: string | undefined;
   #modes: { at: number; value: Mode[] } | undefined;
   readonly #store = new DeviceStore();
   /** Per-device command/enum metadata. `null` records a failed fetch: this is
@@ -49,8 +50,15 @@ export class Hub {
     return this.#status;
   }
 
+  get defaultOnStateAccentColor(): string | undefined {
+    return this.#defaultOnStateAccentColor;
+  }
+
   async configure(settings: GlobalSettings): Promise<void> {
-    const { apiUrl, accessToken } = settings;
+    const { apiUrl, accessToken, defaultOnStateAccentColor } = settings;
+    // Read regardless of whether the credentials dedupe below returns early —
+    // a colour-only save must not need a no-op credential re-save to land.
+    this.#defaultOnStateAccentColor = defaultOnStateAccentColor;
 
     // Stream Deck broadcasts didReceiveGlobalSettings on every write, and the
     // property inspector writes as the user types. Reconfiguring drops the

@@ -12,6 +12,7 @@ import { hub } from "../hubitat/hub";
 import type { Device } from "../hubitat/types";
 import { GLYPH_OPTIONS } from "../render/glyph";
 import { deviceIconState, renderIcon, type IconOptions } from "../render/icon";
+import { hasAccentSignal } from "../render/style";
 import { CLEAR_ICON, OPTION_REQUESTS, type PanelBody } from "./panel";
 
 /** The settings every key shares: what it points at, and how it is drawn.
@@ -140,7 +141,19 @@ export abstract class RenderedAction<S extends JsonObject> extends SingletonActi
       preview: this.preview(settings),
       // The picker's option list, not the payload's own devices — every
       // "devices" event carries it so the three Icon pickers stay generated.
-      ...(payload.event === "devices" ? { glyphs: GLYPH_OPTIONS } : {}),
+      ...(payload.event === "devices"
+        ? {
+            glyphs: GLYPH_OPTIONS,
+            // Which label the Ring select's default option should show — see
+            // hasAccentSignal. Defaults true (unchanged wording) before a
+            // device is even picked.
+            accentByValue: (() => {
+              const s = settings as KeySettings & { attribute?: string };
+              const device = s.deviceId ? hub.device(s.deviceId) : undefined;
+              return device ? hasAccentSignal(device, s.attribute) : true;
+            })(),
+          }
+        : {}),
       ...payload,
     });
   }
@@ -217,6 +230,7 @@ export abstract class DeviceKey<S extends KeySettings & JsonObject> extends Rend
       iconStyle: settings.iconStyle,
       accentStyle: settings.accentStyle,
       accentColor: settings.accentColor,
+      defaultAccentColor: hub.defaultOnStateAccentColor,
       gaugeStyle: settings.gaugeStyle,
       textStyle: settings.textStyle,
       // Coerced once: the panel writes strings, and a blank box must mean

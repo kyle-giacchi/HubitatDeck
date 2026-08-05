@@ -16,8 +16,15 @@ export type DevicesPayload = PanelCommon & {
   /** Appended by `RenderedAction.push` for every "devices" event — the same
    *  table `glyphFor` reads, so a new glyph never needs an HTML edit. */
   glyphs?: DeviceOption[];
+  /** Whether the selected device has any on/off-style signal — decides
+   *  whether the Ring select's default option reads "Default (By value)" or
+   *  plain "Default". See `hasAccentSignal`. */
+  accentByValue?: boolean;
   current?: string;
   commands?: CommandOption[];
+  /** What "On Press" should show selected on a fresh key, before any command
+   *  is saved — see defaultPressCommand(). */
+  defaultCommand?: string;
   arg?: CommandArg | null;
   longPressArg?: CommandArg | null;
   cycle?: number[];

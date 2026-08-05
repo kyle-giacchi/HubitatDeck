@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { accentFor, ACCENT, ATTRIBUTE_STYLES, gaugeFor, labelFor, unitFor } from "../../src/render/style";
+import { accentFor, ACCENT, ATTRIBUTE_STYLES, gaugeFor, hasAccentSignal, labelFor, unitFor } from "../../src/render/style";
 
 it("carries the units that used to live in icon.ts", () => {
   expect(unitFor("temperature")).toBe("°");
@@ -98,4 +98,25 @@ it("scales temperature in Fahrenheit, cold to hot, onto the reading itself", () 
   // A hub that has never reported one must not ring freezing.
   expect(accentFor("temperature", null)).toBeUndefined();
   expect(accentFor("temperature", "unknown")).toBeUndefined();
+});
+
+it("flags a device as value-less only when nothing in it could ever key an accent", () => {
+  // A bare button: no switch/lock/shade/level, and no attribute chosen.
+  expect(hasAccentSignal({ attributes: {}, capabilities: ["PushableButton"] })).toBe(false);
+
+  // Each on/off-style signal alone is enough.
+  expect(hasAccentSignal({ attributes: { switch: "on" }, capabilities: [] })).toBe(true);
+  expect(hasAccentSignal({ attributes: { lock: "locked" }, capabilities: [] })).toBe(true);
+  expect(hasAccentSignal({ attributes: { windowShade: "open" }, capabilities: [] })).toBe(true);
+  expect(hasAccentSignal({ attributes: { windowBlind: "open" }, capabilities: [] })).toBe(true);
+  expect(hasAccentSignal({ attributes: { position: 40 }, capabilities: [] })).toBe(true);
+
+  // A level reading only counts for an actual dimmer, not a plug that merely reports one.
+  expect(hasAccentSignal({ attributes: { level: 60 }, capabilities: ["Switch"] })).toBe(false);
+  expect(hasAccentSignal({ attributes: { level: 60 }, capabilities: ["SwitchLevel"] })).toBe(true);
+
+  // Device Status: only an attribute this table can accent counts, and only when chosen.
+  expect(hasAccentSignal({ attributes: {}, capabilities: [] }, "battery")).toBe(true);
+  expect(hasAccentSignal({ attributes: {}, capabilities: [] }, "pressure")).toBe(false);
+  expect(hasAccentSignal({ attributes: { switch: "on" }, capabilities: [] })).toBe(true);
 });

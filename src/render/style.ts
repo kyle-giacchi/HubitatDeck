@@ -182,6 +182,28 @@ export function labelFor(attribute: string, value: unknown): string | undefined 
   return ATTRIBUTE_STYLES[attribute]?.labels?.[String(value)];
 }
 
+/** Whether this device (with this Device Status attribute, if any) can ever
+ *  produce an automatic ring colour — the same signals `deviceIconState`
+ *  checks: switch, lock, a shade, a leveled dimmer, or an attribute this table
+ *  recognises. A device with none of these (a bare button) has nothing for
+ *  "Default (By value)" to key off, so the property inspector offers plain
+ *  "Default" instead. */
+export function hasAccentSignal(
+  device: { attributes: Record<string, string | number | null>; capabilities: string[] },
+  attribute?: string,
+): boolean {
+  const a = device.attributes;
+  return (
+    typeof a.switch === "string" ||
+    typeof a.lock === "string" ||
+    typeof a.windowShade === "string" ||
+    typeof a.windowBlind === "string" ||
+    (device.capabilities.includes("SwitchLevel") && a.level !== undefined && a.level !== null) ||
+    (a.position !== undefined && a.position !== null) ||
+    (attribute !== undefined && ATTRIBUTE_STYLES[attribute]?.accent !== undefined)
+  );
+}
+
 /** `null` is a real reading: an attribute the hub declares but has never
  *  reported. It must not reach an accent, because `Number(null)` is `0` and a
  *  battery that has simply never checked in would ring bright red. */

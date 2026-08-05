@@ -37,7 +37,7 @@
 
     <sdpi-item label="Ring">
       <sdpi-select setting="accentStyle" id="accentStyle" default="">
-        <option value="">Automatic (by value)</option>
+        <option value="" id="accentDefaultOption">Default (By value)</option>
         <option value="none">None</option>
         <option value="custom">Fixed colour</option>
       </sdpi-select>
@@ -100,6 +100,7 @@
         // ignores reads as a broken setting.
         document.getElementById("accentColorItem").style.display =
           payload.settings?.accentStyle === "custom" ? "" : "none";
+        setAccentDefaultLabel(payload.accentByValue);
       });
 
       function requestData() {

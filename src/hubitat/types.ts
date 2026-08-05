@@ -47,4 +47,8 @@ export type ConnectionStatus =
 export type GlobalSettings = {
   apiUrl?: string;
   accessToken?: string;
+  /** Ring colour for a value-less device (no switch/lock/level/hue/shade,
+   *  e.g. a bare button) whose Ring setting is left on "Default". Devices with
+   *  a real signal keep their own per-attribute colours regardless of this. */
+  defaultOnStateAccentColor?: string;
 };

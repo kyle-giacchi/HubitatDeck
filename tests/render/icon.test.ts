@@ -447,6 +447,35 @@ it("paints a temperature reading from cold to hot and rings nothing", () => {
   expect(humid.textColor).toBeUndefined();
 });
 
+it("rings a value-less device statically in the global default colour", () => {
+  const button = device({}, ["PushableButton"]);
+
+  // No switch, lock, shade, level, or attribute — nothing else set a colour or
+  // an on/off state, so the fallback applies.
+  const withDefault = deviceIconState(button, "online", { defaultAccentColor: "#123456" });
+  expect(withDefault.color).toBe("#123456");
+  expect(withDefault.on).toBeUndefined();
+
+  // No global colour configured yet: no ring rather than a bogus one.
+  expect(deviceIconState(button, "online").color).toBeUndefined();
+
+  // "Fixed colour" and "None" are untouched — the fallback only fires on "".
+  const custom = deviceIconState(button, "online", {
+    accentStyle: "custom",
+    accentColor: "#abcdef",
+    defaultAccentColor: "#123456",
+  });
+  expect(custom.color).toBe("#abcdef");
+  const none = deviceIconState(button, "online", { accentStyle: "none", defaultAccentColor: "#123456" });
+  expect(none.color).toBeUndefined();
+
+  // A device that DOES have a real signal (a switch) is never touched by it,
+  // including a plain on/off switch — "Default (By value)" stays as it was.
+  const onSwitch = deviceIconState(device({ switch: "on" }), "online", { defaultAccentColor: "#123456" });
+  expect(onSwitch.on).toBe(true);
+  expect(onSwitch.color).toBeUndefined();
+});
+
 it("keeps the dimmer arc rules the table migration could have quietly dropped", () => {
   const dimmable = ["Switch", "SwitchLevel"];
   // The arc is gated on the capability, not merely on a `level` attribute

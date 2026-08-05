@@ -278,6 +278,9 @@ export type IconOptions = {
   /** "" auto, "none", or "custom" with accentColor. */
   accentStyle?: string;
   accentColor?: string;
+  /** The global fallback ring colour for a value-less device on "" — see the
+   *  no-signal check below. Unused by any device that has a real signal. */
+  defaultAccentColor?: string;
   /** "" auto, or "off". */
   gaugeStyle?: string;
   /** "" auto (numbers only), "on" always, "off" never. */
@@ -395,6 +398,14 @@ export function deviceIconState(
     const accent = accentFor(opts.attribute, attributes[opts.attribute]);
     if (tinted) state.textColor = accent;
     else if (state.color === undefined) state.color = accent;
+  }
+
+  // Nothing above set a colour or an on/off state — no switch, lock, shade,
+  // leveled dimmer, or matched attribute — so a value-less device (a bare
+  // button) would otherwise ring nothing. Static, not state-driven: there is
+  // no on/off signal to be state-driven about.
+  if (!opts.accentStyle && state.color === undefined && state.on === undefined) {
+    state.color = opts.defaultAccentColor;
   }
 
   // Overrides last, so each one overrules a finished automatic answer rather
