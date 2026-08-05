@@ -2,6 +2,7 @@ import streamDeck from "@elgato/streamdeck";
 import { afterEach, expect, it, vi } from "vitest";
 import { ActivateScene } from "../../src/actions/activate-scene";
 import { hub } from "../../src/hubitat/hub";
+import { GLYPHS } from "../../src/render/glyph";
 import { startFakeHub, type FakeHub } from "../fixtures/fake-hub";
 
 const SCENE_DEVICE = {
@@ -100,7 +101,7 @@ it("defaults to the scene glyph rather than the generic Switch icon its capabili
   scene.onWillAppear({ action, payload: { settings: { deviceId: "9" } } } as never);
 
   const svg = decode(action.setImage.mock.calls.at(-1)?.[0] as string);
-  expect(svg).toContain("M13 2L3 14H12L11 22L21 10H12Z");
+  expect(svg).toContain(GLYPHS.scene);
 });
 
 it("shows the missing-device badge when the configured scene is not in the store", async () => {

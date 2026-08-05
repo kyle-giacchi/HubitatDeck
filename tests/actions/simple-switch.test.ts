@@ -2,6 +2,7 @@ import streamDeck from "@elgato/streamdeck";
 import { afterEach, expect, it, vi } from "vitest";
 import { SimpleSwitch } from "../../src/actions/simple-switch";
 import { hub } from "../../src/hubitat/hub";
+import { GLYPHS } from "../../src/render/glyph";
 import { startFakeHub, type FakeHub } from "../fixtures/fake-hub";
 
 const SWITCH_DEVICE = {
@@ -127,12 +128,12 @@ it("draws the button glyph for a pure button and the switch glyph for a Switch d
   const buttonAction = fakeAction("ctx-glyph-button");
   simple.onWillAppear({ action: buttonAction, payload: { settings: { deviceId: "5" } } } as never);
   const buttonSvg = decode(buttonAction.setImage.mock.calls.at(-1)?.[0] as string);
-  expect(buttonSvg).toContain("M3 3h18v18H3zM7 7v10h10v-10zM9 9h6v6H9z");
+  expect(buttonSvg).toContain(GLYPHS.button);
 
   const switchAction = fakeAction("ctx-glyph-switch");
   simple.onWillAppear({ action: switchAction, payload: { settings: { deviceId: "1" } } } as never);
   const switchSvg = decode(switchAction.setImage.mock.calls.at(-1)?.[0] as string);
-  expect(switchSvg).toContain("M1 4h7v2H1z");
+  expect(switchSvg).toContain(GLYPHS.switchOff);
 });
 
 it("shows the unconfigured badge when no device is chosen", async () => {
