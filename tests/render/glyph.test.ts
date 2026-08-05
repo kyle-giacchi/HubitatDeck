@@ -13,8 +13,8 @@ it("picks the most specific glyph when a device declares several capabilities", 
   expect(glyphFor(device(["Switch", "SwitchLevel"]))).toBe(GLYPHS.bulb);
   expect(glyphFor(device(["Lock", "Battery"]))).toBe(GLYPHS.lock);
   expect(glyphFor(device(["Switch", "ColorControl"]))).toBe(GLYPHS.bulb);
-  // A plain switch really is a plug.
-  expect(glyphFor(device(["Switch"]))).toBe(GLYPHS.plug);
+  // A plain switch has no shape of its own, so it spells out its state.
+  expect(glyphFor(device(["Switch"]))).toBe(GLYPHS.switchOff);
 });
 
 it("draws nothing for a device that only relays a number", () => {
@@ -49,8 +49,8 @@ it("swaps each glyph for the form its own state is in", () => {
   expect(glyphFor(sensing(["MotionSensor"], { motion: "inactive" }))).toBe(GLYPHS.motion);
   expect(glyphFor(sensing(["PresenceSensor"], { presence: "present" }))).toBe(GLYPHS.presenceHome);
   expect(glyphFor(sensing(["PresenceSensor"], { presence: "not present" }))).toBe(GLYPHS.presence);
-  expect(glyphFor(sensing(["Switch"], { switch: "on" }))).toBe(GLYPHS.plugOn);
-  expect(glyphFor(sensing(["Switch"], { switch: "off" }))).toBe(GLYPHS.plug);
+  expect(glyphFor(sensing(["Switch"], { switch: "on" }))).toBe(GLYPHS.switchOn);
+  expect(glyphFor(sensing(["Switch"], { switch: "off" }))).toBe(GLYPHS.switchOff);
   expect(glyphFor(sensing(["SwitchLevel"], { switch: "on" }))).toBe(GLYPHS.bulbOn);
   expect(glyphFor(sensing(["Lock"], { lock: "unlocked" }))).toBe(GLYPHS.lockOpen);
   expect(glyphFor(sensing(["Lock"], { lock: "locked" }))).toBe(GLYPHS.lock);
@@ -83,7 +83,7 @@ it("reads the operating state for a thermostat, pending states included", () => 
 
 it("only ever swaps a glyph for its own device's attribute", () => {
   // A thermostat that reports presence must not turn into a house, and a lock
-  // that reports `switch` must not turn into a plug.
+  // that reports `switch` must not turn into a switch glyph.
   expect(glyphFor(sensing(["Thermostat"], { presence: "present" }))).toBe(GLYPHS.thermostat);
   expect(glyphFor(sensing(["Lock"], { switch: "on", lock: "locked" }))).toBe(GLYPHS.lock);
   expect(glyphFor(sensing(["WaterSensor"], { motion: "active" }))).toBe(GLYPHS.water);

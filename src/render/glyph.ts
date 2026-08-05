@@ -8,16 +8,21 @@ import type { Device } from "../hubitat/types";
  */
 export const GLYPHS = {
   bulb: "M12 3a6 6 0 0 1 3 11.2V17H9v-2.8A6 6 0 0 1 12 3zM9 19h6v2H9z",
-  /** Rays are the "energized" mark, shared with `plugOn`. A hollowed-out bulb
-   *  would have said the same thing, but reversing an arc's sweep to punch the
-   *  hole is the one construction here that silently draws a solid brick. */
+  /** Rays are the "energized" mark. A hollowed-out bulb would have said the
+   *  same thing, but reversing an arc's sweep to punch the hole is the one
+   *  construction here that silently draws a solid brick. */
   bulbOn:
     "M12 3a6 6 0 0 1 3 11.2V17H9v-2.8A6 6 0 0 1 12 3zM9 19h6v2H9zM1.2 11.2h3v1.6h-3zM19.8 11.2h3v1.6h-3zM2.4 4.2L4.2 2.4 6.2 4.4 4.4 6.2zM19.8 2.4L21.6 4.2 19.6 6.2 17.8 4.4z",
-  /** A plug hanging below its socket. The gap is the whole message: `plugOn` is
-   *  the same shape slid up until the prongs disappear into the bar. */
-  plug: "M2 2h20v3.4H2zM9 7.6h1.8v3H9zM13.2 7.6H15v3h-1.8zM6.6 10.4h10.8v5.2a2 2 0 0 1-2 2H8.6a2 2 0 0 1-2-2zM11.1 17.6h1.8v4.4h-1.8z",
-  plugOn:
-    "M2 2h20v3.4H2zM9 5.4h1.8v3H9zM13.2 5.4H15v3h-1.8zM6.6 8.2h10.8v5.2a2 2 0 0 1-2 2H8.6a2 2 0 0 1-2-2zM11.1 15.4h1.8v4.4h-1.8zM1.2 10h3.4v1.6H1.2zM19.4 10h3.4v1.6h-3.4z",
+  /** Blocky "OFF", built the same way as every other glyph here — solid rects,
+   *  no stroke, no font. A plug said "this is a smart outlet"; a switch can be
+   *  a bulb, a fan, or anything else with no on/off shape of its own, so the
+   *  state itself, spelled out, is the only honest icon. */
+  switchOff:
+    "M1 4h7v2H1zM1 18h7v2H1zM1 4h2v16H1zM6 4h2v16H6zM9 4h2v16H9zM9 4h6v2H9zM9 10.5h5v2H9zM16 4h2v16H16zM16 4h6v2H16zM16 10.5h5v2H16z",
+  /** "ON", same construction: a hollow square for the O, two bars and a
+   *  diagonal for the N. */
+  switchOn:
+    "M2 4h9v2.5H2zM2 17.5h9v2.5H2zM2 4h2.5v16H2zM8.5 4h2.5v16H8.5zM13 4h2.5v16H13zM19.5 4h2.5v16H19.5zM13 4L16 4L22 20L19 20Z",
   lock: "M6 10h12v11H6zM9 10V7a3 3 0 0 1 6 0v3h-2V7a1 1 0 0 0-2 0v3z",
   /** The same body, shackle swung off to the left and standing open. */
   lockOpen: "M6 10h12v11H6zM6 10V7a3 3 0 0 1 6 0v1.5h-2V7a1 1 0 0 0-2 0v3z",
@@ -106,7 +111,7 @@ const BY_CAPABILITY: Array<[string, GlyphName]> = [
   ["MotionSensor", "motion"],
   ["WaterSensor", "water"],
   ["PresenceSensor", "presence"],
-  ["Switch", "plug"],
+  ["Switch", "switchOff"],
   ["Battery", "battery"],
 ];
 
@@ -123,7 +128,7 @@ const BY_CAPABILITY: Array<[string, GlyphName]> = [
  */
 const VARIANTS: Partial<Record<GlyphName, [string, Partial<Record<string, GlyphName>>]>> = {
   bulb: ["switch", { on: "bulbOn" }],
-  plug: ["switch", { on: "plugOn" }],
+  switchOff: ["switch", { on: "switchOn" }],
   lock: ["lock", { unlocked: "lockOpen" }],
   contact: ["contact", { open: "contactOpen" }],
   water: ["water", { wet: "waterWet" }],

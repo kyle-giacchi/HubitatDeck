@@ -96,8 +96,9 @@ a **Scene** (a Hubitat "Scene Activator" virtual switch) with one press.
 ## Key states
 
 Without a custom icon a key draws a built-in glyph chosen from the device's
-capabilities — a bulb for anything dimmable or colour-capable, a lock, a plug,
-a door, a leak sensor, and so on. A custom icon always replaces it.
+capabilities — a bulb for anything dimmable or colour-capable, a lock, an
+On/Off switch, a door, a leak sensor, and so on. A custom icon always replaces
+it.
 
 A device that only relays a number — weather, pressure, energy — gets no glyph
 at all. The reading is the key.

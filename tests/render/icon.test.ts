@@ -494,7 +494,7 @@ it("keys the render cache on the glyph too", () => {
 it("lets the user overrule each automatic choice independently", () => {
   const d = device({ switch: "on", battery: 12 }, ["Switch", "Battery"]);
   const auto = deviceIconState(d, "online", { attribute: "battery" });
-  expect(auto.glyph).toBe(GLYPHS.plugOn);
+  expect(auto.glyph).toBe(GLYPHS.switchOn);
   expect(auto.color).toBe(ACCENT.warn);
   expect(auto.level).toBe(12);
 
@@ -509,7 +509,7 @@ it("lets the user overrule each automatic choice independently", () => {
 
   const noGauge = deviceIconState(d, "online", { attribute: "battery", gaugeStyle: "off" });
   expect(noGauge.level).toBeUndefined();
-  expect(noGauge.glyph).toBe(GLYPHS.plugOn);
+  expect(noGauge.glyph).toBe(GLYPHS.switchOn);
   expect(noGauge.text).toBe("12%");
 });
 
