@@ -1,3 +1,5 @@
+import streamDeck from "@elgato/streamdeck";
+
 import type { HubEvent } from "./types";
 
 const BASE_DELAY_MS = 2_000;
@@ -70,7 +72,11 @@ export class EventSocket {
 
   #connect(): void {
     if (this.#stopped) return;
-    this.#opts.onStatus("connecting");
+    // Only the first attempt is "connecting". A retry means we already reported
+    // offline, and re-reporting connecting each time reads as healthy to the
+    // renderer — the whole deck would strobe offline→ok→offline every 2-30s for
+    // the length of the outage.
+    if (this.#attempt === 0) this.#opts.onStatus("connecting");
 
     let ws: WebSocket;
     try {
@@ -109,8 +115,8 @@ export class EventSocket {
     this.#opts.onStatus("offline");
     const delay = backoffDelay(this.#attempt++);
     const message = `[hubitat] eventsocket disconnected from ${this.#opts.host}, retrying (attempt ${this.#attempt}) in ${delay}ms`;
-    if (error === undefined) console.error(message);
-    else console.error(message, error);
+    if (error === undefined) streamDeck.logger.warn(message);
+    else streamDeck.logger.warn(message, error);
     this.#retryTimer = setTimeout(() => this.#connect(), delay);
   }
 }

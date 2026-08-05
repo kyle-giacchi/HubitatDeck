@@ -1,3 +1,4 @@
+import streamDeck from "@elgato/streamdeck";
 import { afterEach, expect, it, vi } from "vitest";
 import { startFakeHub, type FakeHub } from "../fixtures/fake-hub";
 import { EventSocket, backoffDelay, parseHubEvent } from "../../src/hubitat/events";
@@ -57,7 +58,7 @@ it("connects and delivers events", async () => {
 });
 
 it("reports offline and schedules a retry when the hub goes away", async () => {
-  const errorLog = vi.spyOn(console, "error").mockImplementation(() => {});
+  const warn = vi.spyOn(streamDeck.logger, "warn").mockImplementation(() => streamDeck.logger);
   hub = await startFakeHub();
   const statuses: string[] = [];
 
@@ -73,9 +74,28 @@ it("reports offline and schedules a retry when the hub goes away", async () => {
   await vi.waitFor(() => expect(statuses).toContain("offline"), { timeout: 5_000 });
 
   // Finding 1: each retry must be logged with the attempt number and the delay.
-  expect(errorLog).toHaveBeenCalledWith(expect.stringMatching(/attempt 1.*2000ms/));
-  errorLog.mockRestore();
+  expect(warn).toHaveBeenCalledWith(expect.stringMatching(/attempt 1.*2000ms/));
+  warn.mockRestore();
 });
+
+it("stays offline across retries instead of flapping back to connecting", async () => {
+  const warn = vi.spyOn(streamDeck.logger, "warn").mockImplementation(() => streamDeck.logger);
+  hub = await startFakeHub();
+  const statuses: string[] = [];
+
+  socket = new EventSocket({ host: hub.host, onEvent: () => {}, onStatus: (s) => statuses.push(s) });
+  socket.start();
+  await vi.waitFor(() => expect(statuses).toContain("online"));
+
+  await hub.close();
+  await vi.waitFor(() => expect(statuses).toContain("offline"), { timeout: 5_000 });
+  // Long enough for the 2s retry to fire and fail again. "connecting" renders as
+  // a healthy key, so one here means the whole deck strobes for the outage.
+  await new Promise((r) => setTimeout(r, 2_600));
+  expect(statuses.slice(statuses.indexOf("offline"))).not.toContain("connecting");
+
+  warn.mockRestore();
+}, 10_000);
 
 it("start() is idempotent and does not orphan a connection", async () => {
   hub = await startFakeHub();

@@ -1,3 +1,5 @@
+import streamDeck from "@elgato/streamdeck";
+
 import { HubitatAuthError, HubitatClient, isCloudUrl, isValidApiUrl, type Mode } from "./client";
 import { commandsFor } from "./commands";
 import { backoffDelay, EventSocket } from "./events";
@@ -23,6 +25,19 @@ const OPTIMISTIC: Record<string, { attribute: string; value?: string | number }>
   setHue: { attribute: "hue" },
   setSaturation: { attribute: "saturation" },
 };
+
+/** Every hub call below swallows its failure so one bad request cannot take the
+ *  deck down with it. That is right for the key and wrong for the log: without
+ *  this, DNS failure, timeout, a rejected token and a 500 all collapse into the
+ *  same silent `offline`. `client.ts` already builds the message; this is only
+ *  what stops it being discarded. */
+function logFailure(what: string, error: unknown): void {
+  const message = error instanceof Error ? error.message : String(error);
+  // HubitatUnreachableError carries the underlying fetch failure as `cause` —
+  // the only place "getaddrinfo ENOTFOUND" vs "timeout" survives.
+  const cause = error instanceof Error && error.cause instanceof Error ? ` (${error.cause.message})` : "";
+  streamDeck.logger.warn(`[hubitat] ${what} failed: ${message}${cause}`);
+}
 
 export class Hub {
   #client: HubitatClient | undefined;
@@ -179,6 +194,7 @@ export class Hub {
       return true;
     } catch (error) {
       if (generation !== this.#generation) return false; // superseded while awaiting
+      logFailure("device list refresh", error);
       if (error instanceof HubitatAuthError) {
         // Auth failure is terminal: stop the cloud poll too, or it keeps
         // hammering the hub with a known-bad token every 30s forever.
@@ -221,7 +237,10 @@ export class Hub {
     if (!this.#client) return undefined;
 
     const generation = this.#generation;
-    const value = await this.#client.deviceDetails(id).catch(() => null);
+    const value = await this.#client.deviceDetails(id).catch((error: unknown) => {
+      logFailure(`device details for ${id}`, error);
+      return null;
+    });
     // A dispose()/configure() while the fetch was in flight means this answer
     // belongs to a hub that is no longer ours; return it, but do not cache it.
     if (generation === this.#generation) this.#details.set(id, value);
@@ -262,6 +281,7 @@ export class Hub {
     try {
       await this.#client.sendCommand(id, command, value);
     } catch (error) {
+      logFailure(`command ${command} on device ${id}`, error);
       if (generation === this.#generation && error instanceof HubitatAuthError) {
         this.#clearPoll();
         this.#setStatus("unauthorized");
@@ -291,7 +311,10 @@ export class Hub {
   async modes(): Promise<Mode[]> {
     if (!this.#client) return [];
     if (this.#modes && Date.now() - this.#modes.at < MODES_TTL_MS) return this.#modes.value;
-    const value = await this.#client.listModes().catch(() => []);
+    const value = await this.#client.listModes().catch((error: unknown) => {
+      logFailure("mode list", error);
+      return [] as Mode[];
+    });
     // Don't cache a failure: the next caller should retry, not wait out the TTL.
     if (value.length > 0) this.#modes = { at: Date.now(), value };
     return value;
@@ -301,19 +324,29 @@ export class Hub {
     if (!this.#client) return false;
     return await this.#client.setMode(id).then(
       () => true,
-      () => false,
+      (error: unknown) => {
+        logFailure(`set mode ${id}`, error);
+        return false;
+      },
     );
   }
 
   async hsm(): Promise<string> {
-    return this.#client ? await this.#client.getHsm().catch(() => "unknown") : "unknown";
+    if (!this.#client) return "unknown";
+    return await this.#client.getHsm().catch((error: unknown) => {
+      logFailure("HSM state", error);
+      return "unknown";
+    });
   }
 
   async setHsm(state: string): Promise<boolean> {
     if (!this.#client) return false;
     return await this.#client.setHsm(state).then(
       () => true,
-      () => false,
+      (error: unknown) => {
+        logFailure(`set HSM to ${state}`, error);
+        return false;
+      },
     );
   }
 
@@ -346,7 +379,7 @@ export class Hub {
       try {
         listener(status);
       } catch (error) {
-        console.error("Hub status listener threw:", error);
+        streamDeck.logger.error("Hub status listener threw:", error);
       }
     }
   }

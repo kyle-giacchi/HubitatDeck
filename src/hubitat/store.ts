@@ -1,3 +1,5 @@
+import streamDeck from "@elgato/streamdeck";
+
 import type { Device, DeviceId, HubEvent } from "./types";
 
 type Listener = (device: Device | undefined) => void;
@@ -82,7 +84,7 @@ export class DeviceStore {
       try {
         listener(device);
       } catch (error) {
-        console.error(`DeviceStore listener for ${id} threw:`, error);
+        streamDeck.logger.error(`DeviceStore listener for ${id} threw:`, error);
       }
     }
   }
