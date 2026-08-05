@@ -1,4 +1,7 @@
+import { commandsFor, toggleCommand } from "../hubitat/commands";
 import type { CommandArgSpec, Device, DeviceDetails } from "../hubitat/types";
+
+export { commandsFor, toggleCommand };
 
 /** The commands worth putting in front of a user first, grouped by the
  *  capability that makes them relevant. This table no longer decides what is
@@ -81,16 +84,6 @@ export function commandArg(
   return { placeholder: spec.name || spec.type.toLowerCase() };
 }
 
-/** Every command the hub reports for this device, plus the synthetic toggle
- *  where it means something. Also the trust boundary `resolvePress` checks
- *  against — deliberately as wide as the hub itself, no wider. */
-export function commandsFor(device: Device): string[] {
-  // Some drivers report a real "toggle" of their own; the synthetic one must
-  // not double it up in the select.
-  const reported = device.commands;
-  return [...new Set(toggleCommand(device) ? ["toggle", ...reported] : reported)];
-}
-
 /** The commands CAPABILITY_COMMANDS promotes for this device, in declaration
  *  order. May name commands the device does not actually report; callers only
  *  ask about commands it does. */
@@ -126,22 +119,6 @@ export function commandOptions(device: Device): CommandOption[] {
 export function attributeForCommand(command: string): string {
   if (!command.startsWith("set") || command.length <= 3) return command;
   return command[3].toLowerCase() + command.slice(4);
-}
-
-export function toggleCommand(device: Device): string | undefined {
-  if (device.capabilities.includes("Switch")) {
-    return device.attributes.switch === "on" ? "off" : "on";
-  }
-  if (device.capabilities.includes("Lock")) {
-    return device.attributes.lock === "locked" ? "unlock" : "lock";
-  }
-  // A pure button (no Switch, no Lock — a Sonoff-style controller) has no
-  // on/off state to flip, but the default tapBehavior is still "toggle": a
-  // freshly-added key must do something on tap, not just alert.
-  if (device.capabilities.includes("PushableButton") && device.commands.includes("push")) {
-    return "push";
-  }
-  return undefined;
 }
 
 /** Next value above `current`, wrapping to the first. Used by tapBehavior "cycle". */

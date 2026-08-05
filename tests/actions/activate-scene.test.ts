@@ -55,6 +55,22 @@ it("pressing the key fires the scene's on command only", async () => {
   expect(action.showAlert).not.toHaveBeenCalled();
 });
 
+it("alerts instead of firing 'on' at a device that no longer reports it — ADR-0002 staleness guard", async () => {
+  fake = await startFakeHub();
+  fake.setDevices([{ ...SCENE_DEVICE, commands: [] }]); // reassigned to a driver with no "on"
+  await hub.configure({ apiUrl: fake.apiUrl, accessToken: fake.token });
+  await vi.waitFor(() => expect(hub.status).toBe("online"));
+
+  const scene = new ActivateScene();
+  const action = fakeAction("ctx-stale");
+
+  await scene.onKeyUp({ action, payload: { settings: { deviceId: "9" } } } as never);
+
+  expect(fake.requests.some((r) => r.includes("/devices/9/on"))).toBe(false);
+  expect(action.showAlert).toHaveBeenCalledTimes(1);
+  expect(action.showOk).not.toHaveBeenCalled();
+});
+
 function decode(dataUri: string): string {
   expect(dataUri.startsWith("data:image/svg+xml;base64,")).toBe(true);
   return Buffer.from(dataUri.split(",")[1], "base64").toString("utf8");

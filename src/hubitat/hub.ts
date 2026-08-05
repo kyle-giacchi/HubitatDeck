@@ -1,4 +1,5 @@
 import { HubitatAuthError, HubitatClient, isCloudUrl, isValidApiUrl, type Mode } from "./client";
+import { commandsFor } from "./commands";
 import { backoffDelay, EventSocket } from "./events";
 import { DeviceStore } from "./store";
 import type { ConnectionStatus, Device, DeviceDetails, DeviceId, GlobalSettings } from "./types";
@@ -210,6 +211,12 @@ export class Hub {
     if (!this.#client || this.#status === "unauthorized" || this.#status === "unconfigured") {
       return false;
     }
+    // The staleness guard from ADR-0002: does this device still report this
+    // command. One check here covers every caller, instead of each deciding
+    // it — or not — on its own.
+    const device = this.#store.get(id);
+    if (!device || !commandsFor(device).includes(command)) return false;
+
     const generation = this.#generation;
     try {
       await this.#client.sendCommand(id, command, value);

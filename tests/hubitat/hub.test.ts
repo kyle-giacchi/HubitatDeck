@@ -123,6 +123,15 @@ it("applies a command optimistically so the key does not lag the hub", async () 
   expect(hub.device("1")?.attributes.level).toBe(55);
 });
 
+it("refuses a command the device does not report — ADR-0002's staleness guard", async () => {
+  fake = await startFakeHub();
+  hub = new Hub();
+  await hub.configure({ apiUrl: fake.apiUrl, accessToken: fake.token });
+
+  expect(await hub.send("3", "on")).toBe(false); // device "3" reports no commands
+  expect(await hub.send("nonexistent", "on")).toBe(false);
+});
+
 it("polls a cloud endpoint every 30s instead of opening a socket", async () => {
   fake = await startFakeHub();
   const restoreDns = fakeCloudDns();

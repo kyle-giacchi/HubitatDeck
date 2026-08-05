@@ -22,7 +22,7 @@ ranges from the hub.
 ## Consequences
 
 This widened what a key may send. `commandsFor` is both the panel's command
-list and the check `resolvePress` runs before anything reaches the hub, so that
+list and the check `hub.send` runs before anything reaches the hub, so that
 check now means "does this device report this command", not "did we vet this
 command". It is a **staleness** guard — it stops a command saved against a
 previously-selected device from firing at the new one — and never a safety
