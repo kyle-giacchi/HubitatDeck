@@ -27,15 +27,11 @@
     </sdpi-item>
 
     <div class="grp">Appearance</div>
-    <sdpi-item label="Decimals" id="decimalsItem">
-      <sdpi-range setting="decimals" min="0" max="2" step="1" default="0" showlabels></sdpi-range>
-    </sdpi-item>
-
     <sdpi-item label="Icon">
       <sdpi-select setting="iconStyle" id="iconStyle" default=""></sdpi-select>
     </sdpi-item>
 
-    <sdpi-item label="Ring">
+    <sdpi-item label="Border Color">
       <sdpi-select setting="accentStyle" id="accentStyle" default="">
         <option value="" id="accentDefaultOption">Default (By value)</option>
         <option value="none">None</option>
@@ -43,11 +39,11 @@
       </sdpi-select>
     </sdpi-item>
 
-    <sdpi-item label="Ring Colour" id="accentColorItem" style="display:none">
+    <sdpi-item label="Ring Color" id="accentColorItem" style="display:none">
       <sdpi-color setting="accentColor" default="#3ddc84"></sdpi-color>
     </sdpi-item>
 
-    <sdpi-item label="Show Value">
+    <sdpi-item label="Show Attribute as text">
       <sdpi-select setting="textStyle" id="textStyle" default="">
         <option value="">Automatic (numbers only)</option>
         <option value="on">Always show</option>
@@ -55,11 +51,15 @@
       </sdpi-select>
     </sdpi-item>
 
-    <sdpi-item label="Value Size">
+    <sdpi-item label="Text Size" id="textSizeItem" style="display:none">
       <sdpi-range setting="textSize" min="16" max="72" step="4" default="60" showlabels></sdpi-range>
     </sdpi-item>
 
-    <sdpi-item label="Gauge">
+    <sdpi-item label="Decimals" id="decimalsItem" style="display:none">
+      <sdpi-range setting="decimals" min="0" max="2" step="1" default="0" showlabels></sdpi-range>
+    </sdpi-item>
+
+    <sdpi-item label="Ring Gauge">
       <sdpi-select setting="gaugeStyle" id="gaugeStyle" default="">
         <option value="">Automatic (by value)</option>
         <option value="off">Off</option>
@@ -72,6 +72,20 @@
 
     <script>
       const { streamDeckClient } = SDPIComponents;
+
+      // Whether the current reading is non-numeric, so decimals stays hidden
+      // even if the user forces text on — re-applied on every payload and
+      // every local textStyle toggle.
+      let nonNumeric = false;
+
+      // Text Size and Decimals only matter once text is actually drawn.
+      // "Always show" guarantees it; the "Automatic"/"Icon only" cases don't.
+      function applyTextVisibility() {
+        const textOn = document.getElementById("textStyle").value === "on";
+        document.getElementById("textSizeItem").style.display = textOn ? "" : "none";
+        document.getElementById("decimalsItem").style.display = textOn && !nonNumeric ? "" : "none";
+      }
+      document.getElementById("textStyle").addEventListener("change", applyTextVisibility);
 
       streamDeckClient.didReceiveGlobalSettings.subscribe(() => requestData());
       streamDeckClient.didReceiveSettings.subscribe(() => requestData());
@@ -93,8 +107,8 @@
         // Decimals only mean something for a number — the key prints "open" and
         // "closed" verbatim. Hide it only on a reading that proves non-numeric:
         // with nothing read yet the attribute could still turn out to be one.
-        const nonNumeric = payload.current !== "" && Number.isNaN(Number(payload.current));
-        document.getElementById("decimalsItem").style.display = nonNumeric ? "none" : "";
+        nonNumeric = payload.current !== "" && Number.isNaN(Number(payload.current));
+        applyTextVisibility();
 
         // Only meaningful once "Fixed colour" is chosen; a colour well the key
         // ignores reads as a broken setting.

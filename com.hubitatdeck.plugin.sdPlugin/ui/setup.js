@@ -123,7 +123,7 @@
             style="flex:none;cursor:pointer">&#8635;</button>
         </div>
       </sdpi-item>
-      <sdpi-item label="Default Ring Colour">
+      <sdpi-item label="Default On Accent Color">
         <sdpi-color setting="defaultOnStateAccentColor" global default="#3ddc84"></sdpi-color>
       </sdpi-item>
     </details>`;
