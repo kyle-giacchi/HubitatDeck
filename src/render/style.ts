@@ -300,8 +300,23 @@ export const ATTRIBUTE_STYLES: Record<string, AttributeStyle> = {
 /** A blind reports the same open/closed vocabulary under its own name. */
 ATTRIBUTE_STYLES.windowBlind = ATTRIBUTE_STYLES.windowShade;
 
-export function unitFor(attribute: string): string {
-  return ATTRIBUTE_STYLES[attribute]?.unit ?? "";
+/** The suffix printed after a reading.
+ *
+ *  Only `temperature` has anything to decide. `style` is the key's own override
+ *  — `"deg"` for a bare degree, `"F"`/`"C"` to state a scale outright — and it
+ *  changes *what the key prints*, never what scale the reading is read on. That
+ *  scale is a global setting, because it is a fact about the hub; the suffix is
+ *  a fact about one key, which is why a thermostat key saying "72°" can sit
+ *  beside a weather key saying "72°F". */
+export function unitFor(attribute: string, style?: string, unit?: TemperatureUnit): string {
+  if (attribute !== "temperature") return ATTRIBUTE_STYLES[attribute]?.unit ?? "";
+  if (style === "deg") return "°";
+  if (style === "F" || style === "C") return `°${style}`;
+  // Auto: the letter only when something actually declared a scale. The tint
+  // ramp reads an undeclared reading as Fahrenheit (see `accentFor`) because it
+  // has to pick something; printing an "F" nobody stated would be claiming to
+  // know it.
+  return `°${unit ?? ""}`;
 }
 
 export function labelFor(attribute: string, value: unknown): string | undefined {

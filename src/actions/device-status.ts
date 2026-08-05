@@ -10,6 +10,8 @@ import { DeviceKey, type KeySettings, type PanelAction } from "./rendered-action
 export type DeviceStatusSettings = KeySettings & {
   attribute?: string;
   decimals?: number;
+  /** "" auto, "deg", "F", or "C" — see `unitFor`. */
+  unitStyle?: string;
 };
 
 /** Attributes we know how to style (temperature, humidity, switch, ...) first,
@@ -38,6 +40,7 @@ export class DeviceStatus extends DeviceKey<DeviceStatusSettings> {
       ...super.iconOptions(settings, title),
       attribute: settings.attribute,
       decimals: Number(settings.decimals) || 0,
+      unitStyle: settings.unitStyle,
     };
   }
 

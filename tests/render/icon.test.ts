@@ -103,10 +103,26 @@ it("reads a temperature on the unit it is given", () => {
   const d = device({ temperature: 21 }, ["TemperatureMeasurement"]);
   const asC = deviceIconState(d, "online", { attribute: "temperature", temperatureUnit: "C" });
   const asF = deviceIconState(d, "online", { attribute: "temperature" });
-  // Same reading, same printed text — only the tint knows 21°C is a warm room
-  // and 21°F is a freezing one.
-  expect(asC.text).toBe(asF.text);
+  // Only the tint knows that 21°C is a warm room and 21°F is a freezing one.
   expect(asC.textColor).not.toBe(asF.textColor);
+  // A declared scale is printed; an undeclared one is read as Fahrenheit for
+  // the tint but must not claim an "F" nobody said.
+  expect(asC.text).toBe("21°C");
+  expect(asF.text).toBe("21°");
+});
+
+it("lets a key state its own temperature suffix without moving the scale", () => {
+  const d = device({ temperature: 21 }, ["TemperatureMeasurement"]);
+  const as = (unitStyle: string) =>
+    deviceIconState(d, "online", { attribute: "temperature", temperatureUnit: "C", unitStyle });
+  expect(as("deg").text).toBe("21°");
+  expect(as("F").text).toBe("21°F");
+  // The override is the printed suffix alone: 21 is still read on the Celsius
+  // scale, so a key labelled °F tints as the warm room it is. Mislabelling a
+  // reading is the user's call; silently reinterpreting it would not be.
+  expect(as("F").textColor).toBe(as("deg").textColor);
+  // Junk from a hand-edited settings file falls back to automatic.
+  expect(as("kelvin").text).toBe("21°C");
 });
 
 it("derives each of the four failure states", () => {

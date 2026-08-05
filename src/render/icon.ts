@@ -360,8 +360,12 @@ export type IconOptions = {
    *  title: that occupies the same strip. */
   showName?: boolean;
   /** The scale this device's temperature readings are on. Fahrenheit when
-   *  absent — see `accentFor`. */
+   *  absent — see `accentFor`. Global, because it is a fact about the hub. */
   temperatureUnit?: TemperatureUnit;
+  /** What this key prints after a temperature: "" auto, "deg" for a bare
+   *  degree, or "F"/"C" stated outright. Per-key, and only the suffix — it
+   *  never changes which scale the reading is read on. */
+  unitStyle?: string;
 };
 
 export function deviceIconState(
@@ -406,7 +410,8 @@ export function deviceIconState(
       label ??
       (asNumber !== undefined
         ? // toFixed throws RangeError below 0, and settings can be hand-edited.
-          asNumber.toFixed(Math.max(0, opts.decimals ?? 0)) + unitFor(opts.attribute)
+          asNumber.toFixed(Math.max(0, opts.decimals ?? 0)) +
+          unitFor(opts.attribute, opts.unitStyle, opts.temperatureUnit)
         : String(raw ?? "--"));
   }
 

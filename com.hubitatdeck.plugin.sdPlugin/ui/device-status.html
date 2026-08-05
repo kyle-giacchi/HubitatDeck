@@ -59,6 +59,16 @@
       <sdpi-range setting="decimals" min="0" max="2" step="1" default="0" showlabels></sdpi-range>
     </sdpi-item>
 
+    <!-- Temperature only: every other unit is fixed by the attribute. -->
+    <sdpi-item label="Unit" id="unitStyleItem" style="display:none">
+      <sdpi-select setting="unitStyle" id="unitStyle" default="">
+        <option value="">Automatic (as reported)</option>
+        <option value="deg">Degrees only (72°)</option>
+        <option value="F">Fahrenheit (72°F)</option>
+        <option value="C">Celsius (22°C)</option>
+      </sdpi-select>
+    </sdpi-item>
+
     <sdpi-item label="Ring Gauge">
       <sdpi-select setting="gaugeStyle" id="gaugeStyle" default="">
         <option value="">Automatic (by value)</option>
@@ -109,6 +119,11 @@
         // with nothing read yet the attribute could still turn out to be one.
         nonNumeric = payload.current !== "" && Number.isNaN(Number(payload.current));
         applyTextVisibility();
+
+        // Only temperature has a suffix worth arguing about — "%" and "W" are
+        // the attribute's own and not the user's to override.
+        document.getElementById("unitStyleItem").style.display =
+          payload.settings?.attribute === "temperature" ? "" : "none";
 
         // Only meaningful once "Fixed colour" is chosen; a colour well the key
         // ignores reads as a broken setting.

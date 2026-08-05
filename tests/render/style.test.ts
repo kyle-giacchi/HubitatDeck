@@ -14,6 +14,18 @@ it("carries the units that used to live in icon.ts", () => {
   expect(unitFor("pressure")).toBe("");
 });
 
+it("prints a temperature's suffix per key, and every other unit per attribute", () => {
+  expect(unitFor("temperature", "", "C")).toBe("°C");
+  expect(unitFor("temperature", "deg", "C")).toBe("°");
+  expect(unitFor("temperature", "C", "F")).toBe("°C");
+  // Automatic states a scale only when one was declared.
+  expect(unitFor("temperature", "", undefined)).toBe("°");
+  // Hand-edited junk falls back to automatic rather than printing itself.
+  expect(unitFor("temperature", "kelvin", "F")).toBe("°F");
+  // The override belongs to temperature alone: a battery is a percentage.
+  expect(unitFor("battery", "C", "C")).toBe("%");
+});
+
 it("titles the binary sensor states the hub reports in lower case", () => {
   expect(labelFor("contact", "open")).toBe("Open");
   expect(labelFor("contact", "closed")).toBe("Closed");
