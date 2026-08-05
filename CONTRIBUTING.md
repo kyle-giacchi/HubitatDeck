@@ -82,6 +82,37 @@ knowing:
 **Small, focused diffs.** One concern per PR. A refactor and a feature in the
 same commit takes three times as long to review.
 
+## Debugging a live plugin
+
+**A rebuild is not a reload.** `npx streamdeck restart` and `npm run watch`'s
+auto-restart can both report success while the old bundle keeps running. If
+the plugin isn't picking up your build, find the plugin's node process, check
+its start time against your build, and kill it — Stream Deck respawns it in a
+few seconds. Confirm with a fresh timestamp in
+`com.hubitatdeck.plugin.sdPlugin/logs/com.hubitatdeck.plugin.0.log`.
+
+`console.log`/`console.error` never reach that log. Use `streamDeck.logger`
+for anything you need to see.
+
+`streamdeck validate` may reject `manifest.json`'s `Nodejs.Version: "24"` —
+`@elgato/schemas` lags and only allows `"20"`. That specific error is schema
+lag, not a bug to fix.
+
+## Property inspectors
+
+The panels under `ui/` have two traps that cost hours if you don't know them:
+
+- **A panel never sees its own `setSettings`** — Stream Deck delivers that
+  write to the plugin only. A select whose contents depend on another select
+  is refreshed by the *action* pushing `sendToPropertyInspector` from its
+  `onDidReceiveSettings`, not by the panel itself.
+- **Never call `getSettings()` from a `didReceiveSettings` handler** — the
+  reply *is* a `didReceiveSettings` event, dispatched to every subscriber. It
+  loops.
+- `sdpi-select`'s `dataSource` attribute is an event *name* the component
+  fetches with, not an array. To fill a select from data the panel already
+  holds, write `<option>` children (`setOptions()` in `ui/setup.js`).
+
 ## Rendering and icons
 
 Key images are SVG strings from `src/render/icon.ts` — no canvas, no DOM. Two
