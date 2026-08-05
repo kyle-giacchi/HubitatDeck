@@ -468,12 +468,28 @@ it("rings a value-less device statically in the global default colour", () => {
   expect(custom.color).toBe("#abcdef");
   const none = deviceIconState(button, "online", { accentStyle: "none", defaultAccentColor: "#123456" });
   expect(none.color).toBeUndefined();
+});
 
-  // A device that DOES have a real signal (a switch) is never touched by it,
-  // including a plain on/off switch — "Default (By value)" stays as it was.
+it("also stands in for the built-in on-state green on a real switch/lock", () => {
+  // "On" with no bulb colour or tinted attribute gets the global default too
+  // — one setting recolours every action's on-state ring, not just buttons'.
   const onSwitch = deviceIconState(device({ switch: "on" }), "online", { defaultAccentColor: "#123456" });
   expect(onSwitch.on).toBe(true);
-  expect(onSwitch.color).toBeUndefined();
+  expect(onSwitch.color).toBe("#123456");
+
+  // "Off" is untouched — only the on-state green is being replaced.
+  const offSwitch = deviceIconState(device({ switch: "off" }), "online", { defaultAccentColor: "#123456" });
+  expect(offSwitch.on).toBe(false);
+  expect(offSwitch.color).toBeUndefined();
+
+  // A bulb's own colour still wins over the global default.
+  const coloredBulb = deviceIconState(device({ switch: "on", hue: 50, saturation: 100 }), "online", {
+    defaultAccentColor: "#123456",
+  });
+  expect(coloredBulb.color).not.toBe("#123456");
+
+  // No global colour configured yet: falls back to the built-in on/off green.
+  expect(deviceIconState(device({ switch: "on" }), "online").color).toBeUndefined();
 });
 
 it("keeps the dimmer arc rules the table migration could have quietly dropped", () => {

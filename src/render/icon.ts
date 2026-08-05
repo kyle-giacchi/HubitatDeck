@@ -278,8 +278,9 @@ export type IconOptions = {
   /** "" auto, "none", or "custom" with accentColor. */
   accentStyle?: string;
   accentColor?: string;
-  /** The global fallback ring colour for a value-less device on "" — see the
-   *  no-signal check below. Unused by any device that has a real signal. */
+  /** The global fallback ring colour on "": stands in for a value-less
+   *  device's static ring, and for the built-in on-state green everywhere
+   *  else — see the check near the end of `deviceIconState`. */
   defaultAccentColor?: string;
   /** "" auto, or "off". */
   gaugeStyle?: string;
@@ -400,11 +401,12 @@ export function deviceIconState(
     else if (state.color === undefined) state.color = accent;
   }
 
-  // Nothing above set a colour or an on/off state — no switch, lock, shade,
-  // leveled dimmer, or matched attribute — so a value-less device (a bare
-  // button) would otherwise ring nothing. Static, not state-driven: there is
-  // no on/off signal to be state-driven about.
-  if (!opts.accentStyle && state.color === undefined && state.on === undefined) {
+  // The global fallback stands in for the built-in "on" green everywhere,
+  // not only on a value-less device (a bare button, ringed statically since
+  // it has no on/off signal to begin with) — a switch/lock/shade left "on"
+  // with no bulb colour or attribute tint gets it too, so one setting
+  // recolours every action's on-state ring instead of just the buttons'.
+  if (!opts.accentStyle && state.color === undefined && state.on !== false) {
     state.color = opts.defaultAccentColor;
   }
 
