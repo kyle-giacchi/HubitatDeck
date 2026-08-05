@@ -23,11 +23,25 @@ export const ACCENT = {
   /** Something is wrong: device missing, hub offline or refusing us, a battery
    *  about to strand a device. The only red — nothing else may use it. */
   error: "#d64545",
-  /** Notable but not a fault, e.g. a wet leak sensor, a thermostat cooling. */
+  /** The cold end of a temperature's **Text Tint** ramp. No longer a border
+   *  colour at all: a wet sensor is a threshold (amber) and a cooling
+   *  thermostat says so with its glyph, so this and `heat` now exist only as
+   *  the two ends of that ramp. */
   info: "#4aa3d6",
-  /** Heat. Warm but not an error, so it cannot be red. */
+  /** The hot end of the same ramp. Warm but not an error, so it cannot be red. */
   heat: "#e2703a",
 } as const;
+
+/** Not a colour: the marker an attribute returns to say "on, and nothing is the
+ *  matter". `deviceIconState` swaps it for the user's **Default Accent** — see
+ *  CONTEXT.md and ADR-0008.
+ *
+ *  A marker rather than returning the green directly, because returning a real
+ *  colour is exactly the bug this replaced: it filled the colour slot, so the
+ *  global accent setting found nothing to fill and never reached a contact
+ *  sensor, a valve, a shade, or a healthy battery. Deliberately not a valid CSS
+ *  colour, so a leak fails a test rather than drawing something plausible. */
+export const RESTING_ACCENT = "resting";
 
 /** Which scale a temperature reading is on. Only `temperature` cares; it is
  *  passed to every accent so a second temperature-shaped attribute (a setpoint)
@@ -112,7 +126,7 @@ export const ATTRIBUTE_STYLES: Record<string, AttributeStyle> = {
     // Amber, not red: a low battery is a chore, not a fault. And only at 20%,
     // where the glyph drops to its near-empty form too — a cell at 45% is
     // ordinary, and amber on ordinary is what teaches you to ignore amber.
-    accent: (v) => (Number(v) <= 20 ? ACCENT.warn : ACCENT.on),
+    accent: (v) => (Number(v) <= 20 ? ACCENT.warn : RESTING_ACCENT),
   },
   level: { unit: "%", gauge: PERCENT },
   position: { unit: "%", gauge: PERCENT },
@@ -123,14 +137,20 @@ export const ATTRIBUTE_STYLES: Record<string, AttributeStyle> = {
   voltage: { unit: "V" },
 
   // Binary states. Each rings only when it has something to say.
-  switch: { labels: { on: "On", off: "Off" }, accent: (v) => (v === "on" ? ACCENT.on : ACCENT.off) },
+  switch: {
+    labels: { on: "On", off: "Off" },
+    accent: (v) => (v === "on" ? RESTING_ACCENT : ACCENT.off),
+  },
+  // Locked is the resting state and unlocked is the one worth seeing, so this
+  // reads the same way `contact` does. It used to be inverted — unlocked rang
+  // green — which coloured the notable state as the unremarkable one.
   lock: {
     labels: { locked: "Locked", unlocked: "Unlocked" },
-    accent: (v) => (v === "locked" ? ACCENT.off : ACCENT.on),
+    accent: (v) => (v === "locked" ? RESTING_ACCENT : ACCENT.warn),
   },
   contact: {
     labels: { open: "Open", closed: "Closed" },
-    accent: (v) => (v === "open" ? ACCENT.warn : ACCENT.on),
+    accent: (v) => (v === "open" ? ACCENT.warn : RESTING_ACCENT),
   },
   // A shade is an actuator, not a sensor, so closed rings grey the way a switch
   // does — it is a state the user set, not an alarm. Mid-travel rings amber
@@ -150,11 +170,11 @@ export const ATTRIBUTE_STYLES: Record<string, AttributeStyle> = {
           ? ACCENT.off
           : v === "unknown"
             ? undefined
-            : ACCENT.on,
+            : RESTING_ACCENT,
   },
-  // Three states, not two, and the glyph can only carry the shape — the ring is
-  // what makes heating orange and cooling blue. Idle rings nothing: a thermostat
-  // spends most of its life there and it is not a state worth a colour.
+  // No accent at all: heating vs cooling is a *mode*, and colour is spent on
+  // the resting/threshold distinction. The `thermostatHeat`/`thermostatCool`
+  // glyphs already differ by an arrow and carry it alone — see ADR-0008.
   thermostatOperatingState: {
     labels: {
       idle: "Idle",
@@ -164,12 +184,6 @@ export const ATTRIBUTE_STYLES: Record<string, AttributeStyle> = {
       "pending cool": "Cooling",
       "fan only": "Fan",
     },
-    accent: (v) =>
-      String(v).endsWith("heat") || v === "heating"
-        ? ACCENT.heat
-        : String(v).endsWith("cool") || v === "cooling"
-          ? ACCENT.info
-          : undefined,
   },
   motion: {
     labels: { active: "Motion", inactive: "Clear" },
@@ -177,13 +191,15 @@ export const ATTRIBUTE_STYLES: Record<string, AttributeStyle> = {
     // green "nothing is happening" is noise, so only motion rings.
     accent: (v) => (v === "active" ? ACCENT.warn : undefined),
   },
+  // Amber, with the other thresholds. Water where it should not be is the whole
+  // reason the sensor exists; blue read as a reading rather than as a problem.
   water: {
     labels: { wet: "Wet", dry: "Dry" },
-    accent: (v) => (v === "wet" ? ACCENT.info : undefined),
+    accent: (v) => (v === "wet" ? ACCENT.warn : undefined),
   },
   presence: {
     labels: { present: "Home", "not present": "Away" },
-    accent: (v) => (v === "present" ? ACCENT.on : ACCENT.off),
+    accent: (v) => (v === "present" ? RESTING_ACCENT : ACCENT.off),
   },
 
   // Life safety. Amber, not red, however much a firing alarm wants it: red is
@@ -227,7 +243,7 @@ export const ATTRIBUTE_STYLES: Record<string, AttributeStyle> = {
   // the whole reason the key exists.
   valve: {
     labels: { open: "Open", closed: "Closed" },
-    accent: (v) => (v === "open" ? ACCENT.on : ACCENT.off),
+    accent: (v) => (v === "open" ? RESTING_ACCENT : ACCENT.off),
   },
   door: {
     labels: {

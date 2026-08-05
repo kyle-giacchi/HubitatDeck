@@ -5,6 +5,7 @@ import {
   ATTRIBUTE_STYLES,
   gaugeFor,
   labelFor,
+  RESTING_ACCENT,
   unitFor,
   type TemperatureUnit,
 } from "./style";
@@ -488,6 +489,12 @@ export function deviceIconState(
     if (tinted) state.textColor = accent;
     else if (state.color === undefined) state.color = accent;
   }
+
+  // A resting attribute yields the slot rather than filling it with a colour
+  // of its own — that yielding is what lets the global accent reach a contact
+  // sensor or a healthy battery at all (ADR-0008). Unconditional and before the
+  // overrides below, so the marker can never survive into the renderer.
+  if (state.color === RESTING_ACCENT) state.color = opts.defaultAccentColor ?? ACCENT.on;
 
   // The global fallback stands in for the built-in "on" green everywhere,
   // not only on a value-less device (a bare button, ringed statically since

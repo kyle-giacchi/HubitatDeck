@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { accentFor, ACCENT, ATTRIBUTE_STYLES, gaugeFor, hasAccentSignal, labelFor, temperatureUnitFrom, unitFor } from "../../src/render/style";
+import { accentFor, ACCENT, ATTRIBUTE_STYLES, gaugeFor, hasAccentSignal, labelFor, RESTING_ACCENT, temperatureUnitFrom, unitFor } from "../../src/render/style";
 
 it("carries the units that used to live in icon.ts", () => {
   expect(unitFor("temperature")).toBe("°");
@@ -31,11 +31,11 @@ it("titles the binary sensor states the hub reports in lower case", () => {
 });
 
 it("colours a battery by how alarming it is", () => {
-  expect(accentFor("battery", 90)).toBe(ACCENT.on);
-  expect(accentFor("battery", 50)).toBe(ACCENT.on);
+  expect(accentFor("battery", 90)).toBe(RESTING_ACCENT);
+  expect(accentFor("battery", 50)).toBe(RESTING_ACCENT);
   // Amber only at the 20% the glyph goes near-empty at: a cell at 45% is
   // ordinary, and amber on ordinary teaches you to ignore amber.
-  expect(accentFor("battery", 21)).toBe(ACCENT.on);
+  expect(accentFor("battery", 21)).toBe(RESTING_ACCENT);
   expect(accentFor("battery", 20)).toBe(ACCENT.warn);
   expect(accentFor("battery", 1)).toBe(ACCENT.warn);
   // Declared but never reported. Number(null) is 0, which would ring amber.
@@ -45,13 +45,51 @@ it("colours a battery by how alarming it is", () => {
 
 it("colours a binary sensor by its state, alerting only on the notable one", () => {
   expect(accentFor("contact", "open")).toBe(ACCENT.warn);
-  expect(accentFor("contact", "closed")).toBe(ACCENT.on);
+  expect(accentFor("contact", "closed")).toBe(RESTING_ACCENT);
   expect(accentFor("motion", "active")).toBe(ACCENT.warn);
   expect(accentFor("motion", "inactive")).toBeUndefined();
-  expect(accentFor("water", "wet")).toBe(ACCENT.info);
+  // Amber with the other thresholds, not blue: water where it should not be is
+  // the whole reason the sensor is on the deck.
+  expect(accentFor("water", "wet")).toBe(ACCENT.warn);
   expect(accentFor("water", "dry")).toBeUndefined();
-  expect(accentFor("presence", "present")).toBe(ACCENT.on);
+  expect(accentFor("presence", "present")).toBe(RESTING_ACCENT);
   expect(accentFor("presence", "not present")).toBe(ACCENT.off);
+});
+
+it("reads a lock the way it reads a contact: locked is the resting state", () => {
+  // This used to be inverted — unlocked rang green — which coloured the state
+  // worth noticing as the unremarkable one.
+  expect(accentFor("lock", "locked")).toBe(RESTING_ACCENT);
+  expect(accentFor("lock", "unlocked")).toBe(ACCENT.warn);
+});
+
+it("gives a thermostat's operating state no colour at all", () => {
+  // Heating vs cooling is a mode, and colour is spent on resting vs threshold.
+  // The thermostatHeat/thermostatCool glyphs carry it alone (ADR-0008).
+  for (const state of ["heating", "cooling", "pending heat", "pending cool", "idle", "fan only"]) {
+    expect(accentFor("thermostatOperatingState", state), state).toBeUndefined();
+  }
+  // The labels stay: the key still prints "Heating".
+  expect(labelFor("thermostatOperatingState", "pending heat")).toBe("Heating");
+});
+
+it("never lets the resting marker reach a key as a colour", () => {
+  // It is not a CSS colour, so a leak draws nothing rather than something
+  // plausible. deviceIconState swaps it for the Default Accent; these are the
+  // attributes that hand it over.
+  expect(RESTING_ACCENT).not.toMatch(/^#/);
+  const resting: Array<[string, string | number]> = [
+    ["switch", "on"],
+    ["lock", "locked"],
+    ["contact", "closed"],
+    ["presence", "present"],
+    ["valve", "open"],
+    ["windowShade", "open"],
+    ["battery", 80],
+  ];
+  for (const [attribute, value] of resting) {
+    expect(accentFor(attribute, value), attribute).toBe(RESTING_ACCENT);
+  }
 });
 
 it("rings the alarm sensors only once they have fired", () => {
@@ -75,7 +113,7 @@ it("rings the alarm sensors only once they have fired", () => {
 it("rings the two actuators the way it rings a shade, minus the open garage", () => {
   // A valve the user closed is a state they set, not an alarm; a garage door
   // left open is the entire reason that key is on the deck.
-  expect(accentFor("valve", "open")).toBe(ACCENT.on);
+  expect(accentFor("valve", "open")).toBe(RESTING_ACCENT);
   expect(accentFor("valve", "closed")).toBe(ACCENT.off);
   expect(accentFor("door", "open")).toBe(ACCENT.warn);
   expect(accentFor("door", "opening")).toBe(ACCENT.warn);

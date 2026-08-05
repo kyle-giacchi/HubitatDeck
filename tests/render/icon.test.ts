@@ -500,6 +500,40 @@ it("rings a value-less device statically in the global default colour", () => {
   expect(none.color).toBeUndefined();
 });
 
+it("reaches the attribute-driven devices the old ranking locked it out of", () => {
+  // The bug ADR-0006 intended to fix but couldn't: these attributes returned a
+  // literal green, which filled the colour slot, so the global setting found
+  // nothing to fill and never reached them. They now yield it instead.
+  const resting: Array<[string, Record<string, string | number>, string[]]> = [
+    ["contact", { contact: "closed" }, ["ContactSensor"]],
+    ["presence", { presence: "present" }, ["PresenceSensor"]],
+    ["valve", { valve: "open" }, ["Valve"]],
+    ["battery", { battery: 80 }, ["Battery"]],
+    ["lock", { lock: "locked" }, ["Lock"]],
+  ];
+  for (const [attribute, attributes, capabilities] of resting) {
+    const state = deviceIconState(device(attributes, capabilities), "online", {
+      attribute,
+      defaultAccentColor: "#123456",
+    });
+    expect(state.color, attribute).toBe("#123456");
+  }
+
+  // The marker never survives, even with no global colour set — it falls back
+  // to the built-in green rather than leaving "resting" in the SVG.
+  const noGlobal = deviceIconState(device({ contact: "closed" }, ["ContactSensor"]), "online", {
+    attribute: "contact",
+  });
+  expect(noGlobal.color).toBe(ACCENT.on);
+
+  // A threshold still outranks the global colour: that is the whole point of it.
+  const wet = deviceIconState(device({ water: "wet" }, ["WaterSensor"]), "online", {
+    attribute: "water",
+    defaultAccentColor: "#123456",
+  });
+  expect(wet.color).toBe(ACCENT.warn);
+});
+
 it("also stands in for the built-in on-state green on a real switch/lock", () => {
   // "On" with no bulb colour or tinted attribute gets the global default too
   // — one setting recolours every action's on-state ring, not just buttons'.
