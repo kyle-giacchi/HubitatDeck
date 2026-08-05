@@ -9,7 +9,7 @@ import {
   unitFor,
   type TemperatureUnit,
 } from "./style";
-import { glyphByName, glyphFor } from "./glyph";
+import { glyphFor } from "./glyph";
 
 const SIZE = 144;
 const CENTRE = SIZE / 2;
@@ -396,11 +396,9 @@ export function deviceIconState(
   if (opts.showName) state.name = device.label;
   const attributes = device.attributes;
 
-  // An unrecognised name falls back to the automatic choice rather than to a
-  // blank key: settings can be hand-edited, and a glyph we renamed later must
-  // not silently erase itself.
-  state.glyph =
-    opts.iconStyle === "none" ? undefined : (glyphByName(opts.iconStyle) ?? glyphFor(device));
+  // The override names a *family*; `glyphFor` still swaps it to the variant
+  // the device's own state calls for.
+  state.glyph = opts.iconStyle === "none" ? undefined : glyphFor(device, opts.iconStyle);
 
   // Whether the reading is a word the glyph and ring already say ("Motion",
   // "Clear", "Open") rather than a number no icon can express ("71°").

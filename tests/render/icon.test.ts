@@ -629,8 +629,9 @@ it("lets the user overrule each automatic choice independently", () => {
   expect(noIcon.color).toBe(ACCENT.warn);
   expect(noIcon.level).toBe(12);
 
+  // The override names the family; the switch being on still picks the half.
   const named = deviceIconState(d, "online", { attribute: "battery", iconStyle: "bulbOff" });
-  expect(named.glyph).toBe(GLYPHS.bulbOff);
+  expect(named.glyph).toBe(GLYPHS.bulbOn);
 
   const noGauge = deviceIconState(d, "online", { attribute: "battery", gaugeStyle: "off" });
   expect(noGauge.level).toBeUndefined();

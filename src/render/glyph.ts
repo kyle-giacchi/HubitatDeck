@@ -152,67 +152,43 @@ export type GlyphName = keyof typeof GLYPHS;
 /** In table order, for the property inspector's option list. */
 export const GLYPH_NAMES = Object.keys(GLYPHS) as GlyphName[];
 
-/** Human labels for the same table, in the same order — what the property
- *  inspector's "Icon" picker actually renders. Kept next to `GLYPHS` so a new
- *  glyph ships with its label instead of a picker edit three files away. */
-const GLYPH_LABELS: Record<GlyphName, string> = {
-  bulbOff: "Bulb (off)",
-  bulbOn: "Bulb (on)",
-  switchOff: "Switch (off)",
-  switchOn: "Switch (on)",
-  lockLocked: "Lock (locked)",
-  lockOpen: "Lock (unlocked)",
-  contactClosed: "Door / window (closed)",
-  contactOpen: "Door / window (open)",
-  motionStill: "Motion (still)",
-  motionActive: "Motion (moving)",
-  waterDry: "Leak (dry)",
-  waterWet: "Leak (wet)",
-  presenceAway: "Presence (away)",
-  presenceHome: "Presence (home)",
-  thermostatIdle: "Thermostat (idle)",
-  thermostatHeat: "Thermostat (heating)",
-  thermostatCool: "Thermostat (cooling)",
-  fanOff: "Fan (off)",
-  fanOn: "Fan (on)",
-  blindOpen: "Blind (open)",
-  blindMid: "Blind (part open)",
-  blindClosed: "Blind (closed)",
-  shadeOpen: "Shade (open)",
-  shadeMid: "Shade (part open)",
-  shadeClosed: "Shade (closed)",
-  batteryMid: "Battery (mid)",
-  batteryHalf: "Battery (half)",
-  batteryLow: "Battery (near empty)",
-  batteryFull: "Battery (full)",
-  button: "Button",
-  scene: "Scene",
-  smokeClear: "Smoke (clear)",
-  smokeDetected: "Smoke (detected)",
-  carbonMonoxideClear: "Carbon monoxide (clear)",
-  carbonMonoxideDetected: "Carbon monoxide (detected)",
-  accelerationStill: "Vibration (still)",
-  accelerationActive: "Vibration (shaking)",
-  shockStill: "Shock (still)",
-  shockActive: "Shock (detected)",
-  tamperSecure: "Tamper (secure)",
-  tamperDetected: "Tamper (detected)",
-  soundQuiet: "Sound (quiet)",
-  soundDetected: "Sound (detected)",
-  valveClosed: "Valve (closed)",
-  valveOpen: "Valve (open)",
-  doorClosed: "Door (closed)",
-  doorOpen: "Door (open)",
-  garageDoorClosed: "Garage door (closed)",
-  garageDoorOpen: "Garage door (open)",
-};
+/** The **families** the property inspector's "Icon" picker offers: one entry
+ *  per device shape, named by its resting glyph. The state variants (bulb on,
+ *  lock open, battery low) are not choices — `glyphFor` swaps to them from the
+ *  device's own state, so picking "Bulb" gets both halves of the pair. Kept
+ *  next to `GLYPHS` so a new family ships with its label instead of a picker
+ *  edit three files away. */
+const FAMILIES: Array<[GlyphName, string]> = [
+  ["bulbOff", "Bulb"],
+  ["switchOff", "Switch"],
+  ["lockLocked", "Lock"],
+  ["contactClosed", "Door / window"],
+  ["motionStill", "Motion"],
+  ["waterDry", "Leak"],
+  ["presenceAway", "Presence"],
+  ["thermostatIdle", "Thermostat"],
+  ["fanOff", "Fan"],
+  ["blindOpen", "Blind"],
+  ["shadeOpen", "Shade"],
+  ["batteryMid", "Battery"],
+  ["button", "Button"],
+  ["scene", "Scene"],
+  ["smokeClear", "Smoke"],
+  ["carbonMonoxideClear", "Carbon monoxide"],
+  ["accelerationStill", "Vibration"],
+  ["shockStill", "Shock"],
+  ["tamperSecure", "Tamper"],
+  ["soundQuiet", "Sound"],
+  ["valveClosed", "Valve"],
+  ["doorClosed", "Door"],
+  ["garageDoorClosed", "Garage door"],
+];
 
-/** The picker's option list, built from the same table `glyphFor` reads —
- *  a new glyph appears in every panel without an HTML edit. */
-export const GLYPH_OPTIONS: Array<{ value: GlyphName; label: string }> = GLYPH_NAMES.map((name) => ({
-  value: name,
-  label: GLYPH_LABELS[name],
-}));
+/** The picker's option list. A settings file naming a variant directly still
+ *  resolves — `glyphFor` accepts any key of `GLYPHS` — it just isn't offered. */
+export const GLYPH_OPTIONS: Array<{ value: GlyphName; label: string }> = FAMILIES.map(
+  ([value, label]) => ({ value, label }),
+);
 
 /** One capability's defaults: the resting **Glyph** for its family, and the
  *  **Primary Attribute** a key on this device is about. Either may be absent —
@@ -344,20 +320,33 @@ const VARIANTS: Partial<Record<GlyphName, [string, Partial<Record<string, GlyphN
  *  that only relays a number (weather, pressure, energy). The generic circle
  *  said nothing the reading did not, and it crowded the reading to make room
  *  for itself. */
-export function glyphFor(device: Device): string | undefined {
+export function glyphFor(device: Device, override?: string): string | undefined {
+  // An unrecognised name falls back to the automatic choice rather than to a
+  // blank key: settings can be hand-edited, and a glyph we renamed later must
+  // not silently erase itself.
+  const picked = override && override in GLYPHS ? (override as GlyphName) : undefined;
   for (const [capability, name, attribute] of BY_CAPABILITY) {
     if (!device.capabilities.includes(capability)) continue;
+    const base = picked ?? name;
     // A matched row with no glyph is an answer, not a miss: it stops the search
     // so a thermometer cannot fall through and draw the battery below it.
-    if (!name) return undefined;
-    const variant = VARIANTS[name];
-    const chosen = variant && variant[1][String(device.attributes[variant[0]])];
-    // A numeric Primary Attribute has no enum to key a VARIANTS map off, so its
-    // stages carry the glyph instead — the same ladder that colours the ring.
-    const staged = attribute ? thresholdFor(attribute, device.attributes[attribute])?.glyph : undefined;
-    return GLYPHS[chosen ?? staged ?? name];
+    if (!base) return undefined;
+    // The Threshold Ladder belongs to the capability's own family, so it only
+    // applies where the user hasn't picked a different one — a key overridden
+    // to "Bulb" must not turn back into a battery bar at 15%.
+    return GLYPHS[stateOf(device, base, base === name ? attribute : undefined)];
   }
-  return undefined;
+  return picked ? GLYPHS[stateOf(device, picked, undefined)] : undefined;
+}
+
+/** The state variant of one family for one device: the enum map first, then a
+ *  numeric Primary Attribute's **Threshold Ladder** — a number has no enum to
+ *  key `VARIANTS` off, so its stages carry the glyph instead. */
+function stateOf(device: Device, base: GlyphName, attribute: string | undefined): GlyphName {
+  const variant = VARIANTS[base];
+  const chosen = variant && variant[1][String(device.attributes[variant[0]])];
+  const staged = attribute ? thresholdFor(attribute, device.attributes[attribute])?.glyph : undefined;
+  return chosen ?? staged ?? base;
 }
 
 /** The attribute this device is *about* — see CONTEXT.md. `undefined` for a
@@ -369,10 +358,4 @@ export function primaryAttributeFor(device: Device): string | undefined {
     if (device.capabilities.includes(capability)) return attribute;
   }
   return undefined;
-}
-
-/** An explicit override, resolved through the table so that a hand-edited
- *  settings file can only ever name a path we wrote. */
-export function glyphByName(name: string | undefined): string | undefined {
-  return name && name in GLYPHS ? GLYPHS[name as GlyphName] : undefined;
 }

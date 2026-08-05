@@ -147,9 +147,9 @@ constraints that bite people:
   them would reset a Celsius hub to Fahrenheit on every reconnect and cloud
   poll. The user's global `temperatureUnit` overrides all of it.
 - Glyph path data is the one drawn value not passed through `escapeXml`. It is
-  safe only because `glyphByName` resolves through the table and returns
-  `undefined` for anything else. Never widen that to accept a raw path from
-  settings.
+  safe only because `glyphFor` resolves an `iconStyle` override through the
+  table (`override in GLYPHS`) and ignores anything else. Never widen that to
+  accept a raw path from settings.
 
 ## Submitting
 

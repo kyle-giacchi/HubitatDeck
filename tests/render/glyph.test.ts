@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { GLYPH_NAMES, GLYPHS, glyphByName, glyphFor, primaryAttributeFor } from "../../src/render/glyph";
+import { GLYPH_NAMES, GLYPH_OPTIONS, GLYPHS, glyphFor, primaryAttributeFor } from "../../src/render/glyph";
 import type { Device } from "../../src/hubitat/types";
 
 function device(capabilities: string[]): Device {
@@ -195,19 +195,33 @@ it("resolves the glyph and the primary attribute from the same matched row", () 
 });
 
 it("resolves an explicit override by name and refuses anything else", () => {
-  expect(glyphByName("bulbOff")).toBe(GLYPHS.bulbOff);
-  expect(glyphByName("lockLocked")).toBe(GLYPHS.lockLocked);
+  const d = sensing(["MotionSensor"], { motion: "active", switch: "on" });
+  // The override picks the family; the device's own state still picks the half.
+  expect(glyphFor(d, "bulbOff")).toBe(GLYPHS.bulbOn);
+  expect(glyphFor(d, "lockLocked")).toBe(GLYPHS.lockLocked);
+  // An override on a device no capability row matched still draws.
+  expect(glyphFor(device(["PressureMeasurement"]), "scene")).toBe(GLYPHS.scene);
+  // The Threshold Ladder stays with its own family.
+  expect(glyphFor(sensing(["Battery"], { battery: "5" }), "bulbOff")).toBe(GLYPHS.bulbOff);
+  expect(glyphFor(sensing(["Battery"], { battery: "5" }), "batteryMid")).toBe(GLYPHS.batteryLow);
   // A hand-edited settings file must not get arbitrary text into the markup.
-  expect(glyphByName('"/><script>')).toBeUndefined();
-  expect(glyphByName("")).toBeUndefined();
-  expect(glyphByName(undefined)).toBeUndefined();
+  expect(glyphFor(d, '"/><script>')).toBe(GLYPHS.motionActive);
+  expect(glyphFor(d, "")).toBe(GLYPHS.motionActive);
 });
 
-it("offers every glyph in the table to the property inspector", () => {
+it("offers one option per family, never a state variant", () => {
   expect(GLYPH_NAMES).toEqual(Object.keys(GLYPHS));
   // Nothing in the list can be missing its path, or the panel offers an option
   // that draws an empty key.
   for (const name of GLYPH_NAMES) expect(GLYPHS[name].length).toBeGreaterThan(0);
+  // Every offered value is a real glyph, and no two families share one.
+  const values = GLYPH_OPTIONS.map((o) => o.value);
+  expect(new Set(values).size).toBe(values.length);
+  for (const v of values) expect(GLYPHS[v]).toBeDefined();
+  // A variant of an offered family is never offered itself.
+  expect(values).not.toContain("bulbOn");
+  expect(values).not.toContain("batteryLow");
+  for (const o of GLYPH_OPTIONS) expect(o.label).toBeTruthy();
 });
 
 it("keeps every path inside the 24x24 box it is scaled from", () => {

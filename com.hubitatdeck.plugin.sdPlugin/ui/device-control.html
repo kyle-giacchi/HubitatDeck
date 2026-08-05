@@ -345,7 +345,7 @@
         // built to press and the only way back once an attribute is picked.
         setOptions(
           "attribute",
-          payload.attributes.length
+          payload.attributes?.length
             ? [{ value: "", label: "Automatic (device state)" }, ...payload.attributes]
             : [],
           "Select a device first",
