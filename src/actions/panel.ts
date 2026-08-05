@@ -27,6 +27,9 @@ export type DevicesPayload = PanelCommon & {
   defaultCommand?: string;
   arg?: CommandArg | null;
   longPressArg?: CommandArg | null;
+  /** `#rrggbb` the selected bulb is showing now, so an unset colour picker
+   *  opens on it. Display only — never saved into the key's settings. */
+  colorSeed?: string;
   cycle?: number[];
 };
 

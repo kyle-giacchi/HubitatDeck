@@ -56,6 +56,26 @@ export const SAMPLE_DEVICES = [
       { name: "heatingSetpoint", currentValue: 68 },
     ],
   },
+  {
+    id: "5",
+    name: "Generic Zigbee RGBW Light",
+    label: "Lamp",
+    capabilities: ["Switch", "SwitchLevel", "ColorControl", "ColorTemperature"],
+    commands: [
+      { command: "on" },
+      { command: "off" },
+      { command: "setLevel" },
+      { command: "setColor" },
+      { command: "setColorTemperature" },
+    ],
+    attributes: [
+      { name: "switch", currentValue: "on" },
+      { name: "level", currentValue: 100 },
+      { name: "hue", currentValue: 0 },
+      { name: "saturation", currentValue: 100 },
+      { name: "colorMode", currentValue: "RGB" },
+    ],
+  },
 ];
 
 export type FakeHub = {

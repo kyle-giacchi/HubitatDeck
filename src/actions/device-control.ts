@@ -8,6 +8,7 @@ import {
 import { hub } from "../hubitat/hub";
 import { byLabel } from "../hubitat/store";
 import type { Device } from "../hubitat/types";
+import { hexToHsv, hsvToHex } from "../render/icon";
 import { createPressTimer } from "../render/press-timer";
 import {
   attributeForCommand,
@@ -38,6 +39,62 @@ function clamp(command: string, value: string | number | undefined): string | nu
   if (value === undefined || arg === undefined || !("min" in arg)) return value;
   const n = Number(value);
   return Number.isNaN(n) ? value : Math.min(Math.max(n, arg.min), arg.max);
+}
+
+/** setColor takes a map, not a scalar. The panel stores the swatch's hex, so
+ *  this is where it becomes something the hub understands. Anything that is not
+ *  a hex colour goes through untouched — the hub rejects what it cannot read,
+ *  and #12's logging now says so.
+ *
+ *  ponytail: no optimistic update. hub.ts's OPTIMISTIC table is one command to
+ *  one attribute and setColor writes three; on a local hub the socket event
+ *  lands in milliseconds anyway. Widen the table if cloud users (30s poll)
+ *  complain about the lag. */
+function colorValue(value: string | number | undefined): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const hsv = hexToHsv(value);
+  return hsv && JSON.stringify(hsv);
+}
+
+/** `#rrggbb` for the colour a bulb is showing right now, so the panel's picker
+ *  opens on it rather than on white.
+ *
+ *  Undefined in colour-temperature mode: hue and saturation survive the switch
+ *  to CT and would seed the swatch with a colour the bulb is not showing. Same
+ *  staleness rule the render path applies (icon.ts). */
+function currentColorHex(device: Device): string | undefined {
+  if (device.attributes.colorMode === "CT") return undefined;
+  const hue = Number(device.attributes.hue);
+  const saturation = Number(device.attributes.saturation);
+  if (Number.isNaN(hue) || Number.isNaN(saturation)) return undefined;
+  const level = Number(device.attributes.level);
+  return hsvToHex(hue, saturation, Number.isNaN(level) ? 100 : level);
+}
+
+/** Before the picker, setColor's Value was a hand-typed Hubitat map. Convert it
+ *  to the hex the picker speaks, once — anything that is not such a map, an
+ *  already-migrated hex included, is left exactly as it was. Out-of-range
+ *  numbers clamp rather than disqualify: `{"hue":300}` (degrees, the likely
+ *  typo) clamps to the top of the 0-100 wheel and lands on red — wrong, but
+ *  visible in the swatch and correctable, where leaving it strands the key
+ *  showing JSON in a hex field. */
+function migrateColorMap(value: string | number | undefined): string | undefined {
+  if (typeof value !== "string" || !value.trim().startsWith("{")) return undefined;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(value);
+  } catch {
+    return undefined;
+  }
+  if (typeof parsed !== "object" || parsed === null) return undefined;
+
+  const map = parsed as Record<string, unknown>;
+  if (map.hue === undefined) return undefined;
+  const to100 = (raw: unknown, fallback: number) => {
+    const n = Number(raw);
+    return Number.isNaN(n) ? fallback : Math.min(Math.max(n, 0), 100);
+  };
+  return hsvToHex(to100(map.hue, 0), to100(map.saturation, 100), to100(map.level, 100));
 }
 
 function parseCycleValues(raw: string | undefined): number[] {
@@ -80,6 +137,10 @@ export function resolvePress(
     const current = Number(device.attributes[attribute]);
     const next = nextCycleValue(values, Number.isNaN(current) ? undefined : current);
     return { command, value: clamp(command, next) };
+  }
+
+  if (command === "setColor") {
+    return { command, value: colorValue(settings.value) ?? settings.value };
   }
 
   return { command, value: clamp(command, settings.value) };
@@ -162,8 +223,24 @@ export class DeviceControl extends DeviceKey<DeviceControlSettings> {
       if (staleValue("longPressValue", longPressArg)) stale.push("longPressValue");
     }
 
-    if (stale.length) {
-      settings = { ...settings, ...Object.fromEntries(stale.map((key) => [key, undefined])) };
+    // Both edits to the saved settings ride in one write: clearing what no
+    // longer applies, and the one-shot colour migration below.
+    const patch: Partial<DeviceControlSettings> = Object.fromEntries(
+      stale.map((key) => [key, undefined]),
+    );
+    for (const [command, value] of [
+      ["command", "value"],
+      ["longPressCommand", "longPressValue"],
+    ] as const) {
+      // hasOwn, not a truthiness check: a pruned key is *present* and
+      // undefined, and migrating it would put back what was just cleared.
+      if (kept[command] !== "setColor" || Object.hasOwn(patch, value)) continue;
+      const hex = migrateColorMap(kept[value]);
+      if (hex) patch[value] = hex;
+    }
+
+    if (Object.keys(patch).length) {
+      settings = { ...settings, ...patch };
       await panel.setSettings(settings);
     }
 
@@ -185,6 +262,10 @@ export class DeviceControl extends DeviceKey<DeviceControlSettings> {
       // "setColorTemperature", and a value the hub ignores looks like a bug.
       arg: arg ?? null,
       longPressArg: longPressArg ?? null,
+      // What the bulb is showing now, so the colour picker opens on it instead
+      // of on white. Display only — never written into `value`, so an untouched
+      // key still sends no argument at all.
+      colorSeed: selected ? currentColorHex(selected) : undefined,
       // What the typed-in list actually parses to, in press order. "25, 50 100"
       // silently becomes a single value; echoing the result is the only way the
       // user finds out before the key misbehaves. Sorted because that is the

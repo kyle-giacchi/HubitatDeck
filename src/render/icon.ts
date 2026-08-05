@@ -87,6 +87,63 @@ export function hsvToCss(hue: number, saturation: number, level: number): string
   return `hsl(${degrees}, ${Math.round(saturation)}%, ${lightness}%)`;
 }
 
+/** `#rrggbb` -> Hubitat's 0-100 hue/saturation/level, or undefined for anything
+ *  that is not a six-digit hex colour.
+ *
+ *  Deliberately *not* the inverse of `hsvToCss`: that one floors lightness at
+ *  22% so a dim bulb stays visible on a key, which is a drawing decision. Baked
+ *  into a value sent to the hub it would be a lie — a bulb asked for black
+ *  would come back on at 22%. */
+export function hexToHsv(
+  hex: string,
+): { hue: number; saturation: number; level: number } | undefined {
+  const match = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
+  if (!match) return undefined;
+
+  const [r, g, b] = [0, 2, 4].map((at) => parseInt(match[1].slice(at, at + 2), 16) / 255);
+  const max = Math.max(r, g, b);
+  const span = max - Math.min(r, g, b);
+
+  let degrees = 0;
+  if (span !== 0) {
+    if (max === r) degrees = 60 * (((g - b) / span) % 6);
+    else if (max === g) degrees = 60 * ((b - r) / span + 2);
+    else degrees = 60 * ((r - g) / span + 4);
+  }
+
+  const saturation = max === 0 ? 0 : span / max;
+  return {
+    // Hue is meaningless with no saturation, and rounding noise there would
+    // make the same white produce different values on different keys.
+    hue: saturation === 0 ? 0 : Math.round((((degrees % 360) + 360) % 360) / 3.6),
+    saturation: Math.round(saturation * 100),
+    level: Math.round(max * 100),
+  };
+}
+
+/** The other direction, for seeding the panel's colour picker from what a bulb
+ *  is currently showing. Same reason as `hexToHsv` for not going through
+ *  `hsvToCss`: the swatch has to match the bulb, not the key. */
+export function hsvToHex(hue: number, saturation: number, level: number): string {
+  const h = (Math.min(Math.max(hue, 0), 100) / 100) * 6;
+  const s = Math.min(Math.max(saturation, 0), 100) / 100;
+  const v = Math.min(Math.max(level, 0), 100) / 100;
+
+  const sector = Math.floor(h) % 6;
+  const offset = h - Math.floor(h);
+  const [p, q, t] = [v * (1 - s), v * (1 - s * offset), v * (1 - s * (1 - offset))];
+  const rgb = [
+    [v, t, p],
+    [q, v, p],
+    [p, v, t],
+    [p, q, v],
+    [t, p, v],
+    [v, p, q],
+  ][sector];
+
+  return `#${rgb.map((c) => Math.round(c * 255).toString(16).padStart(2, "0")).join("")}`;
+}
+
 /** Approximate blackbody colour, clamped to the range bulbs actually support. */
 export function kelvinToCss(kelvin: number): string {
   const k = Math.min(Math.max(kelvin, 2000), 6500);
@@ -407,9 +464,13 @@ export function deviceIconState(
     state.level = gaugeFor(opts.attribute, num(attributes[opts.attribute]));
   }
 
+  // hue and saturation survive a switch into colour-temperature mode, where
+  // they go on describing a colour the bulb stopped showing — so in CT mode the
+  // kelvin below is the only truth, not merely the fallback.
+  const ct = attributes.colorMode === "CT";
   const hue = num(attributes.hue);
   const saturation = num(attributes.saturation);
-  if (state.on && hue !== undefined && saturation !== undefined) {
+  if (state.on && !ct && hue !== undefined && saturation !== undefined) {
     state.color = hsvToCss(hue, saturation, level ?? 100);
   }
 

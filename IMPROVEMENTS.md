@@ -21,11 +21,13 @@ until marked.
    `src/actions/base.ts` (`commandOptions`, label at line ~105), falling back
    to de-camelCasing.
 
-3. **Color picker for `setColor`** (M)
-   The Value box for a color bulb asks for hand-typed JSON
-   (`{"hue":50,"saturation":100,"level":80}`, placeholder at `base.ts:54`).
-   Swap in a color input in `ui/device-control.html`'s `valueField`, convert
-   to Hubitat's 0–100 hue JSON in the plugin.
+3. **Color picker for `setColor`** (M) — *done 2026-08-05*
+   The Value box for a color bulb asked for hand-typed JSON. Now a swatch and
+   a hex field share the Value row (`valueField` in `ui/device-control.html`),
+   the picker seeded from the bulb's current colour; `hexToHsv` in `icon.ts`
+   builds Hubitat's 0–100 map at press time. Saved JSON migrates to hex once.
+   Fixed alongside: a bulb in CT mode rendered its stale `hue`/`saturation`
+   instead of its colour temperature.
 
 4. **Keys flash red↔normal while the hub is down** (S) — *done 2026-08-05*
    `src/hubitat/events.ts:70` emits `"connecting"` on every retry;
@@ -169,6 +171,6 @@ until marked.
 
 #12, #4, #2, #14 and #15 are done (2026-08-05). #13 (reload script) was left:
 the CLAUDE.md recipe works and nothing has been paged by it twice yet. #10
-(README drift) was already fixed by the docs pass in `bed0ed3`/`9ddc7ef`. #1 (device filter) and #3
-(color picker) are the biggest configuration wins but M-sized — worth their
-own pass.
+(README drift) was already fixed by the docs pass in `bed0ed3`/`9ddc7ef`. #3
+(color picker) is done. #1 (device filter) is the remaining top-tier
+configuration win — deferred deliberately, not blocked.

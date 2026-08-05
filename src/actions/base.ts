@@ -94,10 +94,13 @@ export function commandLabel(command: string): string {
  *  `{min,max}` is ours and only ours: `/devices/{id}/commands` reports argument
  *  names and types but never a range, so these are the numbers `clamp` enforces
  *  and the panel promises. `{values}` and `{placeholder}` can come from either
- *  source. */
+ *  source.
+ *
+ *  `color` is not a fourth kind: it is free text *plus* a swatch, so the
+ *  placeholder stays the hint for the field half of the pair. */
 export type CommandArg =
   | { min: number; max: number }
-  | { placeholder: string }
+  | { placeholder: string; color?: true }
   | { values: string[] };
 
 const COMMAND_ARGS: Record<string, CommandArg> = {
@@ -112,7 +115,9 @@ const COMMAND_ARGS: Record<string, CommandArg> = {
   // 68 is a sane room in Fahrenheit and a sauna in Celsius.
   setHeatingSetpoint: { placeholder: "e.g. 68" },
   setCoolingSetpoint: { placeholder: "e.g. 74" },
-  setColor: { placeholder: '{"hue":50,"saturation":100,"level":80}' },
+  // The panel pairs this with a colour picker and stores its hex; the hub gets
+  // the hue/saturation/level map, built in device-control.ts.
+  setColor: { placeholder: "#rrggbb", color: true },
 };
 
 /** `undefined` means the command takes no argument.

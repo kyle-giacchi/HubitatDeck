@@ -475,3 +475,110 @@ it("pushes no arg for a command the new device does not have", async () => {
     spy.mockRestore();
   }
 });
+
+const bulb = (attributes: Device["attributes"] = {}) =>
+  device(["Switch", "ColorControl"], ["on", "off", "setColor"], attributes);
+
+it("sends setColor the hue/saturation/level map behind the swatch's hex", () => {
+  expect(
+    resolvePress(bulb(), { deviceId: "1", tapBehavior: "set", command: "setColor", value: "#ff0000" }),
+  ).toEqual({ command: "setColor", value: '{"hue":0,"saturation":100,"level":100}' });
+});
+
+it("passes a setColor value that is not a hex colour through untouched", () => {
+  // The hub rejects what it cannot read, and logs why — better than a key that
+  // silently sends nothing.
+  const settings = { deviceId: "1", tapBehavior: "set" as const, command: "setColor", value: "puce" };
+  expect(resolvePress(bulb(), settings)).toEqual({ command: "setColor", value: "puce" });
+});
+
+it("migrates a hand-typed setColor map to the hex the picker speaks, once", async () => {
+  fake = await startFakeHub();
+  const written: Array<Record<string, unknown>> = [];
+  const pushes: Array<Record<string, unknown>> = [];
+  const spy = vi
+    .spyOn(streamDeck.ui, "sendToPropertyInspector")
+    .mockImplementation(async (payload: unknown) => {
+      pushes.push(payload as Record<string, unknown>);
+    });
+
+  try {
+    await hub.configure({ apiUrl: fake.apiUrl, accessToken: fake.token });
+
+    const control = new DeviceControl();
+    // Device "5" is the RGBW light. Hue 300 is the likely typo — degrees on a
+    // 0-100 scale — and clamps to 100 rather than disqualifying the whole map.
+    // 100 is the top of the hue wheel, so it lands back on red.
+    await control.onSendToPlugin({
+      action: {
+        id: "key-1",
+        getSettings: async () => ({
+          deviceId: "5",
+          command: "setColor",
+          value: '{"hue":0,"saturation":100,"level":100}',
+          longPressCommand: "setColor",
+          longPressValue: '{"hue":300}',
+        }),
+        setSettings: async (s: unknown) => {
+          written.push(s as Record<string, unknown>);
+        },
+      },
+      payload: { event: "getDevices" },
+    } as never);
+
+    expect(written).toHaveLength(1);
+    expect(written[0].value).toBe("#ff0000");
+    expect(written[0].longPressValue).toBe("#ff0000");
+
+    // Already migrated: nothing left that parses as a map, so no second write.
+    written.length = 0;
+    await control.onSendToPlugin({
+      action: {
+        id: "key-2",
+        getSettings: async () => ({ deviceId: "5", command: "setColor", value: "#ff0000" }),
+        setSettings: async (s: unknown) => {
+          written.push(s as Record<string, unknown>);
+        },
+      },
+      payload: { event: "getDevices" },
+    } as never);
+    expect(written).toHaveLength(0);
+  } finally {
+    spy.mockRestore();
+  }
+});
+
+it("seeds the picker from the bulb's colour, but not in colour-temperature mode", async () => {
+  fake = await startFakeHub();
+  const pushes: Array<Record<string, unknown>> = [];
+  const spy = vi
+    .spyOn(streamDeck.ui, "sendToPropertyInspector")
+    .mockImplementation(async (payload: unknown) => {
+      pushes.push(payload as Record<string, unknown>);
+    });
+
+  try {
+    await hub.configure({ apiUrl: fake.apiUrl, accessToken: fake.token });
+
+    const control = new DeviceControl();
+    const ask = async (id: string) =>
+      control.onSendToPlugin({
+        action: { id, getSettings: async () => ({ deviceId: "5" }), setSettings: async () => {} },
+        payload: { event: "getDevices" },
+      } as never);
+
+    await ask("key-1");
+    expect(pushes[0].colorSeed).toBe("#ff0000");
+
+    // hue/saturation stay behind after a switch to CT and would seed the
+    // swatch with a colour the bulb is no longer showing. The socket has to be
+    // up first — emit() broadcasts to whoever is connected and drops the rest.
+    await vi.waitFor(() => expect(hub.status).toBe("online"));
+    fake.emit({ source: "DEVICE", deviceId: "5", name: "colorMode", value: "CT" });
+    await vi.waitFor(() => expect(hub.device("5")?.attributes.colorMode).toBe("CT"));
+    await ask("key-2");
+    expect(pushes[pushes.length - 1].colorSeed).toBeUndefined();
+  } finally {
+    spy.mockRestore();
+  }
+});

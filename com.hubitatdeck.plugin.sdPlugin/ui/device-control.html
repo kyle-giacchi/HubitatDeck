@@ -101,6 +101,8 @@
       let defaultCommand;
       // Whether the selected device has any on/off signal — see setAccentDefaultLabel.
       let accentByValue;
+      // The colour the selected bulb is showing now, for an unset swatch.
+      let colorSeed;
 
       // The settings most recently delivered, so a write from this panel (the
       // merged command select, the cycle checkbox — neither carries `setting`,
@@ -135,19 +137,51 @@
       // focus while the user is typing in it.
       function valueField(slotId, fieldId, setting, a) {
         const slot = document.getElementById(slotId);
-        const tag = a && "values" in a ? "sdpi-select" : "sdpi-textfield";
+        const tag = a && "values" in a ? "sdpi-select" : a && a.color ? "color" : "sdpi-textfield";
         if (slot.dataset.kind !== tag) {
           slot.dataset.kind = tag;
-          const el = document.createElement(tag);
-          el.setAttribute("setting", setting);
-          el.id = fieldId;
-          slot.replaceChildren(el);
+          if (tag === "color") {
+            // A swatch and the hex behind it, sharing the one Value row —
+            // sdpi-item is a two-column grid, so they need a flex wrapper to
+            // share the cell (same trick as the Clear icon button in setup.js).
+            // Only one of the two can carry `setting`, and leaving it on the
+            // textfield keeps sdpi's own auto-save doing the work; the picker
+            // is driven by hand below.
+            slot.innerHTML =
+              `<div style="display:flex;gap:8px;align-items:center;width:100%">` +
+              `<input type="color" id="${fieldId}Swatch" style="flex:none;cursor:pointer" />` +
+              `<sdpi-textfield setting="${setting}" id="${fieldId}" style="flex:1"></sdpi-textfield>` +
+              `</div>`;
+            document.getElementById(`${fieldId}Swatch`).addEventListener("change", (e) => {
+              // The panel never sees its own setSettings, so the hex field has
+              // to be updated here too or it goes on showing the old colour.
+              document.getElementById(fieldId).value = e.target.value;
+              streamDeckClient.setSettings({ ...currentSettings, [setting]: e.target.value });
+            });
+          } else {
+            const el = document.createElement(tag);
+            el.setAttribute("setting", setting);
+            el.id = fieldId;
+            slot.replaceChildren(el);
+          }
         }
         if (tag === "sdpi-select") {
           setOptions(fieldId, a.values.map((v) => ({ value: v, label: v })), "");
         } else {
           document.getElementById(fieldId).setAttribute("placeholder", hint(a));
+          if (tag === "color") syncSwatch(fieldId, currentSettings[setting]);
         }
+      }
+
+      // The swatch carries no `setting`, so nothing updates it on its own. A
+      // saved hex wins; failing that the bulb's current colour, so a fresh key
+      // opens on what the light is actually doing. Never written back into
+      // settings — an untouched Value still sends no argument.
+      function syncSwatch(fieldId, value) {
+        const swatch = document.getElementById(`${fieldId}Swatch`);
+        if (!swatch) return;
+        const saved = String(value ?? "");
+        swatch.value = /^#[0-9a-f]{6}$/i.test(saved) ? saved : (colorSeed ?? "#ffffff");
       }
 
       // A command taking no argument gets no Value box at all — the hub
@@ -233,6 +267,7 @@
         cycle = payload.cycle;
         defaultCommand = payload.defaultCommand;
         accentByValue = payload.accentByValue;
+        colorSeed = payload.colorSeed;
         // Why the list is empty is the Hub status line's job to explain.
         setOptions("deviceId", payload.devices, "No devices — see Hub above");
         setOptions("command", payload.commands, "Select a device first", COMMAND_GROUPS);

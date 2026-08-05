@@ -1,7 +1,9 @@
 import { expect, it } from "vitest";
 import {
   deviceIconState,
+  hexToHsv,
   hsvToCss,
+  hsvToHex,
   kelvinToCss,
   RENDER_CACHE_MAX,
   renderCacheSize,
@@ -684,4 +686,42 @@ it("drops a state word the glyph and ring already say, but never a number", () =
   expect(
     deviceIconState(motion, "online", { attribute: "motion", iconStyle: "none" }).text,
   ).toBe("Motion");
+});
+
+it("converts hex to Hubitat's 0-100 hue/saturation/level", () => {
+  expect(hexToHsv("#ff0000")).toEqual({ hue: 0, saturation: 100, level: 100 });
+  expect(hexToHsv("#00ff00")).toEqual({ hue: 33, saturation: 100, level: 100 });
+  expect(hexToHsv("#0000ff")).toEqual({ hue: 67, saturation: 100, level: 100 });
+  // Brightness is the picked colour's own, not the bulb's current level.
+  expect(hexToHsv("#800000")).toEqual({ hue: 0, saturation: 100, level: 50 });
+  // Hue is pinned at zero saturation so the same white cannot produce two values.
+  expect(hexToHsv("#ffffff")).toEqual({ hue: 0, saturation: 0, level: 100 });
+  expect(hexToHsv("#000000")).toEqual({ hue: 0, saturation: 0, level: 0 });
+  expect(hexToHsv("FF0000")).toEqual({ hue: 0, saturation: 100, level: 100 });
+});
+
+it("rejects anything that is not a six-digit hex colour", () => {
+  for (const bad of ["", "#fff", "red", '{"hue":50}', "#gggggg", "#ff00000"]) {
+    expect(hexToHsv(bad)).toBeUndefined();
+  }
+});
+
+it("round-trips hsv through hex", () => {
+  for (const hex of ["#ff0000", "#00ff00", "#0000ff", "#123456", "#ffffff", "#000000"]) {
+    const hsv = hexToHsv(hex)!;
+    expect(hexToHsv(hsvToHex(hsv.hue, hsv.saturation, hsv.level))).toEqual(hsv);
+  }
+});
+
+it("keeps a bulb in CT mode showing its colour temperature, not stale hue", () => {
+  // hue/saturation survive the switch to CT, so without the guard the key goes
+  // on rendering the colour the bulb stopped showing.
+  const bulb = device(
+    { switch: "on", hue: 0, saturation: 100, level: 100, colorTemperature: 6500, colorMode: "CT" },
+    ["Switch", "ColorControl", "ColorTemperature"],
+  );
+  expect(deviceIconState(bulb, "online").color).toBe(kelvinToCss(6500));
+
+  const rgb = { ...bulb, attributes: { ...bulb.attributes, colorMode: "RGB" } };
+  expect(deviceIconState(rgb, "online").color).toBe(hsvToCss(0, 100, 100));
 });
