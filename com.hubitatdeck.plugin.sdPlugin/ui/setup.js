@@ -129,7 +129,7 @@
       </sdpi-item>
     </details>
     <details id="appearanceDetails">
-      <summary>Appearance &mdash; every key</summary>
+      <summary style="color:#3ba55d">Global Configuration</summary>
       <sdpi-item label="Default On Accent Color">
         <sdpi-color setting="defaultOnStateAccentColor" global default="#3ddc84"></sdpi-color>
       </sdpi-item>
