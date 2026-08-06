@@ -151,14 +151,16 @@ white at 70°, orange at 90° and up. That scale is Fahrenheit, converted from
 Celsius when the reading is on that scale — see **Temperature Units** below.
 
 All of it can be overruled per key, under **Appearance**: **Icon** picks a
-specific glyph or none, **Border Color** fixes a colour or turns the ring off,
-**Ring Gauge** turns the arc off, and **Text Size** sets the size of the number
-(60px by default; long readings still shrink to fit). Every one defaults to
-Automatic.
+specific glyph or none, **Color Method** sources the ring and icon colour from
+Global Settings, a **Fixed Color** (**Active Color**), or turns colour off
+entirely, **Border** decides only whether the ring is drawn — Active On (the
+default, same as before), Always On, or Off — **Ring Gauge** turns the arc
+off, and **Text Size** sets the size of the number (60px by default; long
+readings still shrink to fit). Every one defaults to Automatic.
 
 The hub's global settings (next to the API URL and access token) include a
-**Default On Accent Color** — the colour "Automatic" and "Default" border
-colours use for any device that is on, in place of the built-in green.
+**Default On Accent Color** — the colour "Automatic" and "Global Settings"
+Color Method use for any device that is on, in place of the built-in green.
 
 They also include **Temperature Units**, which decides how a temperature is
 coloured — 21 is a warm room in Celsius and a freezing one in Fahrenheit, and

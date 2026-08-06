@@ -23,6 +23,7 @@ export type KeySettings = {
   iconStyle?: string;
   accentStyle?: string;
   accentColor?: string;
+  borderStyle?: string;
   gaugeStyle?: string;
   gaugeColor?: string;
   textStyle?: string;
@@ -282,6 +283,7 @@ export abstract class DeviceKey<S extends KeySettings & JsonObject> extends Rend
       iconStyle: settings.iconStyle,
       accentStyle: settings.accentStyle,
       accentColor: settings.accentColor,
+      borderStyle: settings.borderStyle,
       defaultAccentColor: hub.defaultOnStateAccentColor,
       // Override first, then whatever this device's own events declared, then
       // Fahrenheit (accentFor's default). Read here rather than captured, for

@@ -17,16 +17,26 @@
     </sdpi-item>
 
     <div class="grp">Appearance</div>
-    <sdpi-item label="Border">
+    <sdpi-item label="Color Method">
       <sdpi-select setting="accentStyle" id="accentStyle" default="">
-        <option value="" id="accentDefaultOption">Default (By value)</option>
+        <option value="" id="accentDefaultOption">Global Settings (By value)</option>
         <option value="none">None</option>
-        <option value="custom">Fixed colour</option>
+        <option value="custom">Fixed Color</option>
       </sdpi-select>
     </sdpi-item>
 
-    <sdpi-item label="Border Color" id="accentColorItem" style="display:none">
+    <sdpi-item label="Active Color" id="accentColorItem" style="display:none">
       <sdpi-color setting="accentColor" default="#3ddc84"></sdpi-color>
+    </sdpi-item>
+
+    <!-- Visibility only — Color Method above decides what colour it (and the
+         icon) would use. -->
+    <sdpi-item label="Border">
+      <sdpi-select setting="borderStyle" id="borderStyle" default="">
+        <option value="">Active On</option>
+        <option value="always">Always On</option>
+        <option value="off">Off</option>
+      </sdpi-select>
     </sdpi-item>
 
     <sdpi-item label="Custom Icon">

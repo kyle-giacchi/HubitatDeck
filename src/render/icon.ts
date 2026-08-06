@@ -64,6 +64,10 @@ export type IconState = {
   /** Caption along the bottom, e.g. the device's name. Only ever set when the
    *  key has no title of its own — Stream Deck draws that in the same strip. */
   name?: string;
+  /** Whether the border ring is forced on/off rather than following whether
+   *  there's a colour to show. `undefined` is "Active On" — draw it only when
+   *  `accent()` has something to say. */
+  border?: "always" | "off";
   /** Base64 data URI of a user-supplied icon. */
   customIcon?: string;
   /** SVG path data for a built-in glyph, on a 24x24 box. Drawn only when no
@@ -242,9 +246,15 @@ function draw(state: IconState): string {
   ];
 
   const ring = accent(state);
-  if (ring) {
+  // "Active On" (the default, `border` undefined) draws only when there's a
+  // colour; "Off" never draws; "Always On" draws even with none, falling back
+  // to the off-grey since there's no state colour to fall back to instead.
+  const showBorder =
+    state.kind === "ok" &&
+    (state.border === "off" ? false : state.border === "always" ? true : Boolean(ring));
+  if (showBorder) {
     parts.push(
-      `<rect x="4" y="4" width="${SIZE - 8}" height="${SIZE - 8}" rx="14" fill="none" stroke="${ring}" stroke-width="8"/>`,
+      `<rect x="4" y="4" width="${SIZE - 8}" height="${SIZE - 8}" rx="14" fill="none" stroke="${ring ?? COLORS.off}" stroke-width="8"/>`,
     );
   }
 
@@ -346,9 +356,14 @@ export type IconOptions = {
   customIcon?: string;
   /** "" auto, "none", or a glyph name. */
   iconStyle?: string;
-  /** "" auto, "none", or "custom" with accentColor. */
+  /** Color Method: "" Global Settings, "none", or "custom" with accentColor
+   *  as the Active Color. */
   accentStyle?: string;
   accentColor?: string;
+  /** Border: "" (Active On), "always", or "off" — visibility only, independent
+   *  of accentStyle/accentColor, which decide the colour it (and the icon)
+   *  would use. */
+  borderStyle?: string;
   /** The global fallback ring colour on "": stands in for a value-less
    *  device's static ring, and for the built-in on-state green everywhere
    *  else — see the check near the end of `deviceIconState`. */
@@ -524,6 +539,10 @@ export function deviceIconState(
     state.textColor = undefined;
   } else if (opts.accentStyle === "custom" && opts.accentColor) {
     state.color = opts.accentColor;
+  }
+
+  if (opts.borderStyle === "always" || opts.borderStyle === "off") {
+    state.border = opts.borderStyle;
   }
 
   return state;

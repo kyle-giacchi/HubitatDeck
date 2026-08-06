@@ -63,13 +63,14 @@
     setOptions(id, [{ value: "", label: automaticLabel }, { value: "none", label: "No Icon" }, ...(glyphs ?? [])]);
   };
 
-  // The Ring select's default option means two different things depending on
-  // whether the selected device has any on/off signal (see keyControls in
-  // style.ts) — the plugin decides which and pushes it with every "devices"
-  // event, since only it knows the device's attributes/capabilities.
+  // The Color Method select's default option means two different things
+  // depending on whether the selected device has any on/off signal (see
+  // keyControls in style.ts) — the plugin decides which and pushes it with
+  // every "devices" event, since only it knows the device's
+  // attributes/capabilities.
   window.setAccentDefaultLabel = (byValue) => {
     const option = document.getElementById("accentDefaultOption");
-    if (option) option.textContent = byValue === false ? "Default" : "Default (By value)";
+    if (option) option.textContent = byValue === false ? "Global Settings" : "Global Settings (By value)";
   };
 
   window.setOptions = (id, options, placeholder, groupOrder) => {

@@ -8,7 +8,7 @@ import { DeviceKey, type KeySettings, type PanelAction } from "./rendered-action
 
 export type ActivateSceneSettings = Pick<
   KeySettings,
-  "deviceId" | "customIcon" | "iconStyle" | "accentStyle" | "accentColor"
+  "deviceId" | "customIcon" | "iconStyle" | "accentStyle" | "accentColor" | "borderStyle"
 >;
 
 @action({ UUID: "com.hubitatdeck.plugin.activate-scene" })

@@ -8,7 +8,7 @@ import { DeviceKey, type KeySettings, type PanelAction } from "./rendered-action
 
 export type SimpleSwitchSettings = Pick<
   KeySettings,
-  "deviceId" | "customIcon" | "iconStyle" | "accentStyle" | "accentColor"
+  "deviceId" | "customIcon" | "iconStyle" | "accentStyle" | "accentColor" | "borderStyle"
 >;
 
 /** A pure button (no Switch/Lock) — grouped above everything else in the

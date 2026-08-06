@@ -378,6 +378,25 @@ it("signals device state with the ring and leaves a plain stat's unringed", () =
   );
 });
 
+it("Border's visibility is independent of Color Method", () => {
+  const sensor = device({ pressure: 1013 }, ["PressureMeasurement"]);
+
+  // "Active On" (default): unchanged, no signal means no ring.
+  const active = deviceIconState(sensor, "online", { attribute: "pressure" });
+  expect(ringStroke(decode(renderIcon(active)))).toBeUndefined();
+
+  // "Always On": a ring even with nothing to colour it, falling back to grey.
+  const always = deviceIconState(sensor, "online", { attribute: "pressure", borderStyle: "always" });
+  expect(ringStroke(decode(renderIcon(always)))).toBe(ACCENT.off);
+
+  // "Off": no ring even on a device that would otherwise draw one.
+  const button = device({ switch: "on" }, ["Switch"]);
+  const off = deviceIconState(button, "online", { borderStyle: "off" });
+  expect(ringStroke(decode(renderIcon(off)))).toBeUndefined();
+  // The icon's own fill is untouched by Border — only the ring disappears.
+  expect(off.color).toBe(ACCENT.on);
+});
+
 function glyphFill(svg: string): string {
   const match = svg.match(/<g transform="translate[^"]*" fill="([^"]*)"/);
   if (!match) throw new Error("no glyph group found");
