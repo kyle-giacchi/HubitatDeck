@@ -62,6 +62,21 @@ that draws the device's own on/off state. Configure:
   reading, or any of the dozens of fields a chatty driver reports.
 - **Currently** — the live reading behind the chosen attribute, so you can
   confirm the pair without going to look at the key.
+- **Show Attribute as text** — print the reading as text over the icon
+  (Automatic shows text only for a numeric reading; Icon only never prints
+  it).
+- **Text Size**, **Decimals** — shown only once text is guaranteed. Decimals
+  applies to a numeric reading only.
+- **Temp Unit** — which scale this device's reading is *already on*. Most
+  drivers say so themselves and Automatic defers to the global **Temperature
+  Units** setting; a cloud or weather driver often reports a bare number with
+  no unit at all, and this is where you tell the plugin which it is. It
+  decides how the reading is coloured, warm to cool.
+- **Unit Label** — what gets printed after a temperature: `72°`, `72°F`, or
+  `72°C`. This one never changes the number or the colour, only the suffix,
+  so a thermostat key reading `72°` can sit beside a weather key reading
+  `72°F`. Temperature only — every other unit belongs to the attribute, not
+  to you.
 - **On Press** — Nothing (a display-only key), Toggle (on/off or lock/unlock),
   send a specific command with a value, or cycle through a list of values
   (e.g. brightness levels) each press.
@@ -83,16 +98,6 @@ grouped by how likely you are to want it:
 Commands that take a fixed set of values — a thermostat mode, a fan speed —
 show a dropdown of the values the hub accepts rather than a text box. Commands
 that take no value show no Value field at all.
-
-Text over the icon is configured here too, alongside the shared Appearance
-options below:
-
-- **Show Attribute as text** — print the reading as text over the icon
-  (Automatic shows text only for a numeric reading; Icon only never prints
-  it).
-- **Text Size**, **Decimals**, **Unit** — shown only once text is guaranteed.
-  Decimals applies to a numeric reading only, and Unit only to temperature —
-  every other unit belongs to the attribute, not to you.
 
 ### Simple Switch
 
@@ -154,9 +159,10 @@ All of it can be overruled per key, under **Appearance**: **Icon** picks a
 specific glyph or none, **Color Method** sources the ring and icon colour from
 Global Settings, a **Fixed Color** (**Active Color**), or turns colour off
 entirely, **Border** decides only whether the ring is drawn — Active On (the
-default, same as before), Always On, or Off — **Ring Gauge** turns the arc
-off, and **Text Size** sets the size of the number (60px by default; long
-readings still shrink to fit). Every one defaults to Automatic.
+default, same as before), Always On, or Off — and **Ring Gauge** turns the arc
+off. Every one defaults to Automatic. How the *reading* prints — whether at
+all, how big, to how many decimals, on which scale and with which suffix —
+sits with the attribute it describes, up under **Device**.
 
 The hub's global settings (next to the API URL and access token) include a
 **Default On Accent Color** — the colour "Automatic" and "Global Settings"
@@ -168,9 +174,13 @@ there is nothing in the number to tell them apart. On **Automatic** each device
 is read on the scale it reports; Hubitat states that only over the local event
 socket, so a device that has not reported since Stream Deck started, and every
 device on a cloud connection, falls back to Fahrenheit. Setting Fahrenheit or
-Celsius explicitly overrides all of that, including a device that reports a
-different scale from the rest of the hub. The reading itself always prints as
-plain `°`, on either scale.
+Celsius explicitly overrides all of that.
+
+One global setting cannot describe two devices on different scales, though —
+a hub on Fahrenheit alongside a weather driver reporting Celsius. That is what
+the per-key **Temp Unit** is for: it names the scale for one device and beats
+the global setting. Leave it on Automatic and the global setting applies as
+before. What gets *printed* is separate again — see **Unit Label**.
 
 Keys are labelled with the Stream Deck's own title field (right-click the key
 → *Title*), which is drawn along the bottom of the image, so nothing the plugin

@@ -28,6 +28,23 @@
       <div id="currentValue" style="font-size:9pt;line-height:1.4;color:#969696"></div>
     </sdpi-item>
 
+    <!-- Whether the reading is drawn at all, and everything about how it
+         reads once it is. This select gates the four rows below it (see
+         applyTextVisibility), so it has to sit above them — they used to be
+         split across two sections, which left Decimals appearing and
+         disappearing from a control the user had to scroll past to reach. -->
+    <sdpi-item label="Show Attribute as text">
+      <sdpi-select setting="textStyle" id="textStyle" default="">
+        <option value="">Automatic (numbers only)</option>
+        <option value="on">Always show</option>
+        <option value="off">Icon only</option>
+      </sdpi-select>
+    </sdpi-item>
+
+    <sdpi-item label="Text Size" id="textSizeItem" style="display:none">
+      <sdpi-range setting="textSize" min="16" max="72" step="4" default="60" showlabels></sdpi-range>
+    </sdpi-item>
+
     <sdpi-item label="Decimals" id="decimalsItem" style="display:none">
       <sdpi-select setting="decimals" default="0">
         <option value="0">0</option>
@@ -48,6 +65,20 @@
         <option value="">Automatic (Global Setting)</option>
         <option value="F">Fahrenheit</option>
         <option value="C">Celsius</option>
+      </sdpi-select>
+    </sdpi-item>
+
+    <!-- Temperature only: every other unit is fixed by the attribute. Sits
+         directly under Temp Unit because the two are easy to confuse and the
+         distinction only survives if they are read together — that one says
+         which scale the number is on, this one only what gets printed after
+         it. Hence "Label": it never changes the number. -->
+    <sdpi-item label="Unit Label" id="unitStyleItem" style="display:none">
+      <sdpi-select setting="unitStyle" id="unitStyle" default="">
+        <option value="">Automatic (as reported)</option>
+        <option value="deg">Degrees only (72°)</option>
+        <option value="F">Fahrenheit (72°F)</option>
+        <option value="C">Celsius (22°C)</option>
       </sdpi-select>
     </sdpi-item>
 
@@ -115,28 +146,6 @@
         <option value="">Active On</option>
         <option value="always">Always On</option>
         <option value="off">Off</option>
-      </sdpi-select>
-    </sdpi-item>
-
-    <sdpi-item label="Show Attribute as text">
-      <sdpi-select setting="textStyle" id="textStyle" default="">
-        <option value="">Automatic (numbers only)</option>
-        <option value="on">Always show</option>
-        <option value="off">Icon only</option>
-      </sdpi-select>
-    </sdpi-item>
-
-    <sdpi-item label="Text Size" id="textSizeItem" style="display:none">
-      <sdpi-range setting="textSize" min="16" max="72" step="4" default="60" showlabels></sdpi-range>
-    </sdpi-item>
-
-    <!-- Temperature only: every other unit is fixed by the attribute. -->
-    <sdpi-item label="Unit" id="unitStyleItem" style="display:none">
-      <sdpi-select setting="unitStyle" id="unitStyle" default="">
-        <option value="">Automatic (as reported)</option>
-        <option value="deg">Degrees only (72°)</option>
-        <option value="F">Fahrenheit (72°F)</option>
-        <option value="C">Celsius (22°C)</option>
       </sdpi-select>
     </sdpi-item>
 
