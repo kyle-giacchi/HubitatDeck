@@ -30,6 +30,11 @@ export type DeviceControlSettings = KeySettings & {
   decimals?: number;
   /** "" auto, "deg", "F", or "C" — see `unitFor`. */
   unitStyle?: string;
+  /** "" defers to the global "Temperature Units" setting, "F"/"C" states the
+   *  scale this device's own raw number is already on — a cloud/weather
+   *  driver whose readings carry no unit metadata needs this per device, since
+   *  a single global setting cannot describe two devices on different scales. */
+  sourceUnit?: "" | "F" | "C";
   command?: string;
   value?: string | number;
   /** "none" is a key that only displays: a sensor has nothing to send, and a
@@ -198,11 +203,18 @@ export class DeviceControl extends DeviceKey<DeviceControlSettings> {
   }
 
   protected override iconOptions(settings: DeviceControlSettings, title: string): IconOptions {
+    const base = super.iconOptions(settings, title);
     return {
-      ...super.iconOptions(settings, title),
+      ...base,
       attribute: settings.attribute,
       decimals: Number(settings.decimals) || 0,
       unitStyle: settings.unitStyle,
+      // Per-key wins over the global override — it's a fact about this one
+      // device's reading, not the hub as a whole.
+      temperatureUnit:
+        settings.sourceUnit === "F" || settings.sourceUnit === "C"
+          ? settings.sourceUnit
+          : base.temperatureUnit,
     };
   }
 

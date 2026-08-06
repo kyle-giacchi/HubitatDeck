@@ -28,6 +28,29 @@
       <div id="currentValue" style="font-size:9pt;line-height:1.4;color:#969696"></div>
     </sdpi-item>
 
+    <sdpi-item label="Decimals" id="decimalsItem" style="display:none">
+      <sdpi-select setting="decimals" default="0">
+        <option value="0">0</option>
+        <option value="1">1</option>
+        <option value="2">2</option>
+        <option value="3">3</option>
+        <option value="4">4</option>
+      </sdpi-select>
+    </sdpi-item>
+
+    <!-- What scale this device's own raw number is already on — a
+         cloud/weather driver reports a bare number with no unit metadata, so
+         one global setting can't describe it alongside a Hubitat device on a
+         different scale. "Automatic" defers to the global "Temperature
+         Units" setting below. -->
+    <sdpi-item label="Temp Unit" id="tempUnitItem" style="display:none">
+      <sdpi-select setting="sourceUnit" default="">
+        <option value="">Automatic (Global Setting)</option>
+        <option value="F">Fahrenheit</option>
+        <option value="C">Celsius</option>
+      </sdpi-select>
+    </sdpi-item>
+
     <div class="grp">Press</div>
     <!-- One dropdown to everything a press can do: the synthetic "toggle"
          entry when the device has one, then every real command, grouped
@@ -35,6 +58,10 @@
          separate "Send a command" step to click through first. -->
     <sdpi-item label="On Press">
       <sdpi-select id="command" placeholder="Select a command"></sdpi-select>
+    </sdpi-item>
+
+    <sdpi-item label="On Long Press">
+      <sdpi-select setting="longPressCommand" id="longPressCommand" placeholder="Nothing"></sdpi-select>
     </sdpi-item>
 
     <sdpi-item label="Value" id="valueItem">
@@ -58,11 +85,6 @@
          than only as a key that skips one. -->
     <sdpi-item label="Cycles Through" id="cycleHintItem" style="display:none">
       <div id="cycleHint" style="font-size:9pt;line-height:1.4;color:#969696"></div>
-    </sdpi-item>
-
-    <div class="grp">Long Press</div>
-    <sdpi-item label="On Long Press">
-      <sdpi-select setting="longPressCommand" id="longPressCommand" placeholder="Nothing"></sdpi-select>
     </sdpi-item>
 
     <sdpi-item label="Long Press Value" id="longPressValueItem">
@@ -106,10 +128,6 @@
 
     <sdpi-item label="Text Size" id="textSizeItem" style="display:none">
       <sdpi-range setting="textSize" min="16" max="72" step="4" default="60" showlabels></sdpi-range>
-    </sdpi-item>
-
-    <sdpi-item label="Decimals" id="decimalsItem" style="display:none">
-      <sdpi-range setting="decimals" min="0" max="2" step="1" default="0" showlabels></sdpi-range>
     </sdpi-item>
 
     <!-- Temperature only: every other unit is fixed by the attribute. -->
@@ -396,6 +414,9 @@
           payload.current === "" ? "no reading yet" : payload.current;
         numeric = payload.numeric !== false;
         isTemperature = payload.temperature === true;
+        // Drives the accent-colour ramp too (see accentFor), so it stays
+        // visible even when the reading itself is icon-only.
+        document.getElementById("tempUnitItem").style.display = isTemperature ? "" : "none";
 
         // No arc is possible for this device, so the control that turns one off
         // has nothing to turn off — see keyControls.
