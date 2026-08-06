@@ -249,12 +249,13 @@
 
         // Cycle only ever works on a numeric range — parseCycleValues drops
         // anything else, so the checkbox does not exist for a command it
-        // could not act on.
-        const numeric = Boolean(arg) && "min" in arg;
-        const cycling = numeric && currentSettings.tapBehavior === "cycle";
+        // could not act on. Not the `numeric` above: that one is about the
+        // *reading* the key draws, this one about the *argument* it sends.
+        const cyclable = Boolean(arg) && "min" in arg;
+        const cycling = cyclable && currentSettings.tapBehavior === "cycle";
 
         document.getElementById("command").value = commandValue(currentSettings);
-        document.getElementById("cycleCheckboxItem").style.display = numeric ? "" : "none";
+        document.getElementById("cycleCheckboxItem").style.display = cyclable ? "" : "none";
         document.getElementById("cycleCheckbox").checked = cycling;
         document.getElementById("cycleItem").style.display = cycling ? "" : "none";
 
