@@ -81,16 +81,21 @@ it("maps colour temperature to warm and cool", () => {
   expect(kelvinToCss(2000)).not.toBe(kelvinToCss(6500));
 });
 
-it("rings and captions the two actuators that speak neither switch nor shade", () => {
+it("rings the two actuators that speak neither switch nor shade", () => {
   // A Device Control key on a garage door or a valve passes no attribute, so
-  // before this the key drew its glyph and nothing else.
+  // before this the key drew its glyph and nothing else. The word itself stays
+  // off: the open/closed glyph already says it, the same rule every state word
+  // follows — textStyle "on" is how you ask for it back.
   const garage = deviceIconState(device({ door: "open" }, ["GarageDoorControl"]), "online");
   expect(garage.color).toBe(ACCENT.warn);
-  expect(garage.text).toBe("Open");
+  expect(garage.text).toBeUndefined();
+  expect(
+    deviceIconState(device({ door: "open" }, ["GarageDoorControl"]), "online", { textStyle: "on" }).text,
+  ).toBe("Open");
 
   const valve = deviceIconState(device({ valve: "closed" }, ["Valve"]), "online");
   expect(valve.color).toBe(ACCENT.off);
-  expect(valve.text).toBe("Closed");
+  expect(valve.text).toBeUndefined();
 
   // An explicitly chosen attribute still wins, the same as everywhere else.
   const chosen = deviceIconState(device({ door: "open", battery: 90 }, ["GarageDoorControl"]), "online", {
@@ -160,9 +165,13 @@ it("derives switch, level, colour, and lock state", () => {
   );
   expect(bulb.color).toBe("hsl(180, 100%, 57%)");
 
+  // A lock has no on/off: its ring is the lock attribute's own accent, resting
+  // when locked and amber when not — the same answer whether the key names the
+  // attribute or leaves it on Automatic.
   const lock = deviceIconState(device({ lock: "locked" }, ["Lock"]), "online");
-  expect(lock.on).toBe(false);
-  expect(lock.text).toBe("Locked");
+  expect(lock.color).toBe(ACCENT.on);
+  expect(deviceIconState(device({ lock: "unlocked" }, ["Lock"]), "online").color).toBe(ACCENT.warn);
+  expect(lock.text).toBeUndefined();
 });
 
 it("reads a shade from position and windowShade, not from switch or level", () => {
@@ -171,23 +180,23 @@ it("reads a shade from position and windowShade, not from switch or level", () =
 
   // Position is the reading; the state word only rings.
   const part = shade({ windowShade: "partially open", position: 60 });
-  expect(part).toMatchObject({ text: "60%", level: 60, on: true, glyph: GLYPHS.shadeMid });
+  expect(part).toMatchObject({ text: "60%", level: 60, color: ACCENT.on, glyph: GLYPHS.shadeMid });
 
-  // Closed reads like a switch that is off, mid-travel like something in flux.
-  expect(shade({ windowShade: "closed", position: 0 }).on).toBe(false);
+  // Closed rings like a switch that is off, mid-travel like something in flux.
+  expect(shade({ windowShade: "closed", position: 0 }).color).toBe(ACCENT.off);
   expect(deviceIconState(device({ windowShade: "opening" }, ["WindowShade"]), "online", {
     attribute: "windowShade",
     textStyle: "on",
   })).toMatchObject({ text: "Opening", color: ACCENT.warn });
 
-  // No position reported: the word is all there is, and it must not be raw.
-  expect(shade({ windowShade: "closed" }).text).toBe("Closed");
+  // No position reported: the glyph and the ring are all there is.
+  expect(shade({ windowShade: "closed" }).text).toBeUndefined();
 
   // A blind speaks the same vocabulary under its own attribute name.
   const blind = deviceIconState(device({ windowBlind: "open", tilt: 30 }, ["WindowBlind"]), "online", {
     attribute: "tilt",
   });
-  expect(blind).toMatchObject({ text: "30%", level: 30, on: true, glyph: GLYPHS.blindOpen });
+  expect(blind).toMatchObject({ text: "30%", level: 30, color: ACCENT.on, glyph: GLYPHS.blindOpen });
 });
 
 it("formats a chosen attribute with the requested precision", () => {
@@ -557,10 +566,12 @@ it("also stands in for the built-in on-state green on a real switch/lock", () =>
   expect(onSwitch.on).toBe(true);
   expect(onSwitch.color).toBe("#123456");
 
-  // "Off" is untouched — only the on-state green is being replaced.
+  // "Off" is untouched — only the on-state green is being replaced. The switch
+  // style names the off grey outright now that Automatic reads the attribute;
+  // it is the same grey `accent()` fell back to from `on: false`.
   const offSwitch = deviceIconState(device({ switch: "off" }), "online", { defaultAccentColor: "#123456" });
   expect(offSwitch.on).toBe(false);
-  expect(offSwitch.color).toBeUndefined();
+  expect(offSwitch.color).toBe(ACCENT.off);
 
   // A bulb's own colour still wins over the global default.
   const coloredBulb = deviceIconState(device({ switch: "on", hue: 50, saturation: 100 }), "online", {
@@ -568,8 +579,8 @@ it("also stands in for the built-in on-state green on a real switch/lock", () =>
   });
   expect(coloredBulb.color).not.toBe("#123456");
 
-  // No global colour configured yet: falls back to the built-in on/off green.
-  expect(deviceIconState(device({ switch: "on" }), "online").color).toBeUndefined();
+  // No global colour configured yet: falls back to the built-in on green.
+  expect(deviceIconState(device({ switch: "on" }), "online").color).toBe(ACCENT.on);
 });
 
 it("keeps the dimmer arc rules the table migration could have quietly dropped", () => {

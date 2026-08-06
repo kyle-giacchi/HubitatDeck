@@ -10,7 +10,7 @@ import type { JsonObject } from "@elgato/utils";
 
 import { hub } from "../hubitat/hub";
 import type { Device } from "../hubitat/types";
-import { GLYPH_OPTIONS } from "../render/glyph";
+import { GLYPH_OPTIONS, primaryAttributeFor } from "../render/glyph";
 import { deviceIconState, renderIcon, type IconOptions } from "../render/icon";
 import { keyControls, temperatureUnitFrom, TUNABLE_LADDERS } from "../render/style";
 import { CLEAR_ICON, OPTION_REQUESTS, type PanelBody } from "./panel";
@@ -152,7 +152,14 @@ export abstract class RenderedAction<S extends JsonObject> extends SingletonActi
             // row. See `keyControls`.
             ...(() => {
               const s = settings as KeySettings & { attribute?: string };
-              return keyControls(s.deviceId ? hub.device(s.deviceId) : undefined, s.attribute);
+              const device = s.deviceId ? hub.device(s.deviceId) : undefined;
+              // The *effective* attribute, the same one `deviceIconState`
+              // draws from: on Automatic the key still reads its device's
+              // Primary Attribute, so the rows have to be offered for it.
+              return keyControls(
+                device,
+                s.attribute || (device && primaryAttributeFor(device)),
+              );
             })(),
           }
         : {}),

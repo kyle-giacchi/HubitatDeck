@@ -55,7 +55,9 @@ that draws the device's own on/off state. Configure:
 
 - **Device** — picked from the devices your Maker API app exposes.
 - **Attribute** — which reading to draw. Leave it on Automatic to show the
-  device's own primary state (a bulb's on/off, a lock's locked/unlocked);
+  device's own primary state — the reading its main capability names, so a
+  bulb draws its level, a lock its locked/unlocked ring, a thermometer its
+  temperature;
   pick one to show a specific value instead — temperature, battery, a sensor
   reading, or any of the dozens of fields a chatty driver reports.
 - **Currently** — the live reading behind the chosen attribute, so you can

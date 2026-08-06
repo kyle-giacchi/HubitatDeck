@@ -9,7 +9,7 @@ import {
   unitFor,
   type TemperatureUnit,
 } from "./style";
-import { glyphFor } from "./glyph";
+import { glyphFor, primaryAttributeFor } from "./glyph";
 
 const SIZE = 144;
 const CENTRE = SIZE / 2;
@@ -400,15 +400,20 @@ export function deviceIconState(
   // the device's own state calls for.
   state.glyph = opts.iconStyle === "none" ? undefined : glyphFor(device, opts.iconStyle);
 
+  // What this key is *about*: the user's pick, or — when they left it on
+  // Automatic — the **Primary Attribute** the device's capability row names.
+  // Deriving it from `BY_CAPABILITY` rather than restating the ranking here is
+  // what keeps the glyph, the reading and the ring on one capability: a lock
+  // that is also a battery draws, prints and rings as a lock.
+  const attribute = opts.attribute || primaryAttributeFor(device);
+
   // Whether the reading is a word the glyph and ring already say ("Motion",
   // "Clear", "Open") rather than a number no icon can express ("71°").
   let stateWord = false;
 
-  // An explicitly requested attribute wins: it is the whole reason the key's
-  // Attribute picker exists.
-  if (opts.attribute) {
-    const raw = attributes[opts.attribute];
-    const label = labelFor(opts.attribute, raw);
+  if (attribute) {
+    const raw = attributes[attribute];
+    const label = labelFor(attribute, raw);
     stateWord = label !== undefined;
     const asNumber = num(raw);
     state.text =
@@ -416,63 +421,42 @@ export function deviceIconState(
       (asNumber !== undefined
         ? // toFixed throws RangeError below 0, and settings can be hand-edited.
           asNumber.toFixed(Math.max(0, opts.decimals ?? 0)) +
-          unitFor(opts.attribute, opts.unitStyle, opts.temperatureUnit)
-        : String(raw ?? "--"));
+          unitFor(attribute, opts.unitStyle, opts.temperatureUnit)
+        : // Only a reading the user asked for is worth printing raw: an
+          // Automatic key on a device that reports nothing yet should stay
+          // blank rather than say "--".
+          (opts.attribute ? String(raw ?? "--") : undefined));
   }
 
   if (typeof attributes.switch === "string") {
     state.on = attributes.switch === "on";
   }
 
-  if (typeof attributes.lock === "string") {
-    state.on = attributes.lock === "unlocked";
-    if (!opts.attribute) state.text = labelFor("lock", attributes.lock) ?? String(attributes.lock);
-  }
-
   const level = num(attributes.level);
   if (level !== undefined && device.capabilities.includes("SwitchLevel")) {
     state.level = level;
-    // Device Control sets no attribute, so a dimmer drew a bare arc with no
-    // number against it. Not while off: the hub keeps reporting the last level,
-    // and "60%" on a dark key reads as a lie rather than as a memory.
-    if (state.text === undefined && state.on !== false) state.text = `${Math.round(level)}%`;
+    if (state.text === undefined) state.text = `${Math.round(level)}%`;
+    // The hub keeps reporting the last level while a dimmer is off, and "60%"
+    // on a dark key reads as a lie rather than as a memory. Only on Automatic:
+    // an attribute the user picked is one they asked to see.
+    if (state.on === false && !opts.attribute && attribute === "level") state.text = undefined;
   }
 
-  // Shades: `position` is the reading worth printing — "Part Open" says less
-  // than "60%" — and `windowShade` carries the ring. Neither is `switch` or
-  // `level`, so without this a shade key drew a glyph and nothing else.
+  // The one device whose reading and whose signal are different attributes:
+  // `position` is what a shade prints — "60%" says more than "Part Open" — and
+  // `windowShade` is what it rings, so the capability row cannot name both.
   const shade = attributes.windowShade ?? attributes.windowBlind;
-  if (typeof shade === "string") {
-    state.on = shade !== "closed";
-    if (!opts.attribute) state.text = labelFor("windowShade", shade) ?? String(shade);
+  if (typeof shade === "string" && state.color === undefined) {
+    state.color = accentFor("windowShade", shade);
   }
 
   const position = num(attributes.position);
-  if (state.level === undefined && position !== undefined) {
-    state.level = position;
-    if (!opts.attribute) state.text = `${Math.round(position)}%`;
-  }
+  if (state.level === undefined && position !== undefined) state.level = position;
 
-  // Garage doors and valves are actuators with their own vocabulary — neither
-  // `switch` nor `windowShade` — so a Device Control key on one drew its glyph
-  // and nothing else: no ring, no reading. `on` is not enough for either, since
-  // an open garage rings amber rather than green (style.ts), so the colour is
-  // written straight in. Only into an empty slot, the same rule as everything
-  // below: an explicitly chosen attribute still wins.
-  for (const name of ["door", "valve"] as const) {
-    const value = attributes[name];
-    if (typeof value !== "string") continue;
-    if (state.color === undefined) state.color = accentFor(name, value);
-    if (!opts.attribute && state.text === undefined) {
-      state.text = labelFor(name, value) ?? value;
-    }
-    break;
-  }
-
-  // A chosen attribute with bounds gets the same arc, when a dimmer has not
-  // already claimed it.
-  if (state.level === undefined && opts.attribute) {
-    state.level = gaugeFor(opts.attribute, num(attributes[opts.attribute]));
+  // An attribute with bounds gets the same arc, when a dimmer or a shade has
+  // not already claimed it.
+  if (state.level === undefined && attribute) {
+    state.level = gaugeFor(attribute, num(attributes[attribute]));
   }
 
   // hue and saturation survive a switch into colour-temperature mode, where
@@ -493,9 +477,9 @@ export function deviceIconState(
   // Last, and only into an empty slot. `accent()` reads state.color ahead of
   // on/off, so writing here gets the ranking — bulb colour, then attribute,
   // then switch or lock — without a fourth branch over there.
-  if (opts.attribute) {
-    const tinted = ATTRIBUTE_STYLES[opts.attribute]?.tintsText;
-    const accent = accentFor(opts.attribute, attributes[opts.attribute], opts.temperatureUnit);
+  if (attribute) {
+    const tinted = ATTRIBUTE_STYLES[attribute]?.tintsText;
+    const accent = accentFor(attribute, attributes[attribute], opts.temperatureUnit);
     if (tinted) state.textColor = accent;
     else if (state.color === undefined) state.color = accent;
   }
