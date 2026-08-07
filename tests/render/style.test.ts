@@ -89,6 +89,24 @@ it("colours a binary sensor by its state, alerting only on the notable one", () 
   expect(accentFor("presence", "not present")).toBe(ACCENT.off);
 });
 
+it("gives every named state of a binary attribute a colour, over the whole table", () => {
+  // The rule CONTRIBUTING.md pins: active accents, notable alerts, inactive
+  // greys — and inactive is `ACCENT.off` *outright*. `undefined` there is not
+  // "no ring", it is an empty slot that `deviceIconState` fills with the global
+  // Default Accent, so a closed window would ring as though it were open. This
+  // is table-wide rather than per-attribute so a new binary attribute cannot be
+  // added with the resting half left out.
+  for (const [attribute, style] of Object.entries(ATTRIBUTE_STYLES)) {
+    if (!style.labels || !style.accent) continue;
+    for (const value of Object.keys(style.labels)) {
+      // "unknown" is the one exemption: a shade or door that cannot say where it
+      // is has no state to colour, so it genuinely draws nothing.
+      if (value === "unknown") continue;
+      expect(accentFor(attribute, value), `${attribute}=${value}`).toBeDefined();
+    }
+  }
+});
+
 it("reads a lock the way it reads a contact: locked is the resting state", () => {
   // This used to be inverted — unlocked rang green — which coloured the state
   // worth noticing as the unremarkable one.

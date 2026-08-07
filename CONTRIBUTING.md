@@ -136,6 +136,26 @@ constraints that bite people:
   Adding a glyph family to `VARIANTS` without a matching entry in
   `ATTRIBUTE_STYLES` gets you a key that changes shape and rings nothing, which
   is exactly what happened to the eight alarm sensors. Add both.
+- **Active accents, notable alerts, inactive greys.** One rule runs through
+  every binary state in `ATTRIBUTE_STYLES`, and it is settled — changing it
+  needs a justification in the PR, not a preference:
+  - **Active** (`switch` on, `valve` open, `presence` present, `lock` locked,
+    `windowShade` open) returns `RESTING_ACCENT`, the marker `deviceIconState`
+    swaps for the user's Default Accent. Never a literal colour — returning one
+    fills the slot and locks the global setting out, which is the bug ADR-0008
+    was written for.
+  - **Notable** (`contact` open, `door` open, `lock` unlocked, motion detected,
+    a wet leak sensor, any fired alarm flag) returns `ACCENT.warn`.
+  - **Inactive** (`switch` off, closed door/window/shade/valve, motion clear,
+    leak dry, every quiet alarm flag) returns **`ACCENT.off`** — grey, and
+    grey *outright*. Do not return `undefined` for it. An empty slot is filled
+    by the Default Accent fallback in `deviceIconState`, so a closed window and
+    a clear smoke detector end up wearing the on-state colour, and a deck where
+    every quiet sensor is lit is one where the sensor that fired goes unnoticed.
+  `undefined` means only "this reading is not a state at all" — a plain number
+  with no bounds. Gradient attributes are the documented exception: `temperature`
+  spends its colour on the text via `tintsText` (and is excluded from the accent
+  fallback for that reason), and `battery` colours by its **Threshold Ladder**.
 - **Red is only ever a fault**, and `tests/render/style.test.ts` enforces it
   over the whole table. No attribute accent may return `ACCENT.error` — not a
   flat battery, not a firing smoke alarm. Red means "this key cannot tell you
