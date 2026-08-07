@@ -220,12 +220,15 @@ const BY_CAPABILITY: CapabilityRow[] = [
   ["GarageDoorControl", "garageDoorClosed", "door"],
   ["DoorControl", "doorClosed", "door"],
   ["Valve", "valveClosed", "valve"],
-  ["ColorControl", "bulbOff", "level"],
-  ["ColorTemperature", "bulbOff", "level"],
-  ["SwitchLevel", "bulbOff", "level"],
+  // Above the bulbs, for the same reason the shades are: a fan controller
+  // drives its speed through SwitchLevel and reports plain Switch as well, so
+  // ranked below them every real fan draws a light bulb.
   // `switch`, not `speed`: same reasoning as the fan's VARIANTS entry below —
   // nothing in ATTRIBUTE_STYLES reads a fan speed yet.
   ["FanControl", "fanOff", "switch"],
+  ["ColorControl", "bulbOff", "level"],
+  ["ColorTemperature", "bulbOff", "level"],
+  ["SwitchLevel", "bulbOff", "level"],
   // The temperature, not the operating state: what a thermostat key is *for*
   // is the number. The operating state still drives the glyph via VARIANTS.
   ["Thermostat", "thermostatIdle", "temperature"],
