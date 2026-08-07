@@ -135,15 +135,17 @@ it.
 A device that only relays a number — weather, pressure, energy — gets no glyph
 at all. The reading is the key.
 
-The ring around a key carries state. A switch rings green or grey, a lock rings
-by whether it is unlocked, and a colour bulb rings in its own colour. A sensor
-rings from its reading: a battery under 50% is amber, an open door is amber,
-motion is amber while it is detected, a wet leak sensor is blue. Smoke, carbon
-monoxide, sound, vibration, shock, and tamper all ring amber once they fire and
-nothing at all while they rest — a deck where every quiet sensor is lit is a
-deck where the one that isn't goes unnoticed. A garage door rings amber while it
-is open, a valve rings like a switch, and a reading with nothing notable to say
-draws no ring at all.
+The ring around a key carries state, and one rule runs through all of it: the
+active state gets a colour and the inactive state goes grey. A switch that is on
+rings in your accent colour and off rings grey; so does a valve, a shade, a
+presence sensor that is home, and a lock that is locked. Anything worth
+noticing rings amber instead — an unlocked lock, an open door or window, motion
+while it is detected, a wet leak sensor, and smoke, carbon monoxide, sound,
+vibration, shock, or tamper once they fire. When those same sensors are quiet
+they are grey, not lit: a deck where every quiet sensor wears the accent colour
+is a deck where the one that fired goes unnoticed. A colour bulb overrides all
+of it and rings in its own colour, and a plain number with nothing notable to
+say draws no ring at all.
 
 Red is reserved for faults, alarms included. A key that goes red when the hub is
 unreachable *and* red when a smoke detector fires can only mean "something", so

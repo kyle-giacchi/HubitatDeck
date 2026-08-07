@@ -549,7 +549,6 @@ it("reaches the attribute-driven devices the old ranking locked it out of", () =
   // literal green, which filled the colour slot, so the global setting found
   // nothing to fill and never reached them. They now yield it instead.
   const resting: Array<[string, Record<string, string | number>, string[]]> = [
-    ["contact", { contact: "closed" }, ["ContactSensor"]],
     ["presence", { presence: "present" }, ["PresenceSensor"]],
     ["valve", { valve: "open" }, ["Valve"]],
     ["battery", { battery: 80 }, ["Battery"]],
@@ -565,10 +564,39 @@ it("reaches the attribute-driven devices the old ranking locked it out of", () =
 
   // The marker never survives, even with no global colour set — it falls back
   // to the built-in green rather than leaving "resting" in the SVG.
-  const noGlobal = deviceIconState(device({ contact: "closed" }, ["ContactSensor"]), "online", {
-    attribute: "contact",
+  const noGlobal = deviceIconState(device({ presence: "present" }, ["PresenceSensor"]), "online", {
+    attribute: "presence",
   });
   expect(noGlobal.color).toBe(ACCENT.on);
+
+  // The other half of the same rule: an inactive binary state is grey, and the
+  // global accent must not reach it. This is what a bare `undefined` used to
+  // let through — a closed window and a clear motion sensor rang on-state.
+  const inactive: Array<[string, Record<string, string | number>, string[]]> = [
+    ["contact", { contact: "closed" }, ["ContactSensor"]],
+    ["motion", { motion: "inactive" }, ["MotionSensor"]],
+    ["door", { door: "closed" }, ["DoorControl"]],
+    ["windowShade", { windowShade: "closed" }, ["WindowShade"]],
+    ["presence", { presence: "not present" }, ["PresenceSensor"]],
+    ["water", { water: "dry" }, ["WaterSensor"]],
+    ["smoke", { smoke: "clear" }, ["SmokeDetector"]],
+  ];
+  for (const [attribute, attributes, capabilities] of inactive) {
+    const state = deviceIconState(device(attributes, capabilities), "online", {
+      attribute,
+      defaultAccentColor: "#123456",
+    });
+    expect(state.color, attribute).toBe(ACCENT.off);
+  }
+
+  // A tinted reading spends its colour on the number, so the global accent must
+  // not ring it as well — the ring would contradict the tint.
+  const temp = deviceIconState(device({ temperature: 71 }, ["TemperatureMeasurement"]), "online", {
+    attribute: "temperature",
+    defaultAccentColor: "#123456",
+  });
+  expect(temp.color).toBeUndefined();
+  expect(temp.textColor).toBeDefined();
 
   // A threshold still outranks the global colour: that is the whole point of it.
   const wet = deviceIconState(device({ water: "wet" }, ["WaterSensor"]), "online", {

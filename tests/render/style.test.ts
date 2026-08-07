@@ -74,14 +74,17 @@ it("reads a ladder from the severe end, and only for a real number", () => {
 });
 
 it("colours a binary sensor by its state, alerting only on the notable one", () => {
+  // Inactive is grey, never `undefined`: an empty slot is filled by the global
+  // Default Accent in `deviceIconState`, so returning nothing would ring a
+  // closed window and a clear motion sensor in the on-state colour.
   expect(accentFor("contact", "open")).toBe(ACCENT.warn);
-  expect(accentFor("contact", "closed")).toBe(RESTING_ACCENT);
+  expect(accentFor("contact", "closed")).toBe(ACCENT.off);
   expect(accentFor("motion", "active")).toBe(ACCENT.warn);
-  expect(accentFor("motion", "inactive")).toBeUndefined();
+  expect(accentFor("motion", "inactive")).toBe(ACCENT.off);
   // Amber with the other thresholds, not blue: water where it should not be is
   // the whole reason the sensor is on the deck.
   expect(accentFor("water", "wet")).toBe(ACCENT.warn);
-  expect(accentFor("water", "dry")).toBeUndefined();
+  expect(accentFor("water", "dry")).toBe(ACCENT.off);
   expect(accentFor("presence", "present")).toBe(RESTING_ACCENT);
   expect(accentFor("presence", "not present")).toBe(ACCENT.off);
 });
@@ -111,7 +114,6 @@ it("never lets the resting marker reach a key as a colour", () => {
   const resting: Array<[string, string | number]> = [
     ["switch", "on"],
     ["lock", "locked"],
-    ["contact", "closed"],
     ["presence", "present"],
     ["valve", "open"],
     ["windowShade", "open"],
@@ -122,20 +124,22 @@ it("never lets the resting marker reach a key as a colour", () => {
   }
 });
 
-it("rings the alarm sensors only once they have fired", () => {
+it("alerts the alarm sensors only once they have fired, and greys them at rest", () => {
   // The eight families that got glyphs before they got styles: without an entry
   // here a smoke detector changed shape and rang nothing.
   expect(accentFor("smoke", "detected")).toBe(ACCENT.warn);
   expect(accentFor("smoke", "tested")).toBe(ACCENT.warn);
-  expect(accentFor("smoke", "clear")).toBeUndefined();
+  expect(accentFor("smoke", "clear")).toBe(ACCENT.off);
   expect(accentFor("carbonMonoxide", "detected")).toBe(ACCENT.warn);
+  expect(accentFor("carbonMonoxide", "clear")).toBe(ACCENT.off);
   expect(accentFor("tamper", "detected")).toBe(ACCENT.warn);
-  expect(accentFor("tamper", "clear")).toBeUndefined();
+  expect(accentFor("tamper", "clear")).toBe(ACCENT.off);
   expect(accentFor("shock", "detected")).toBe(ACCENT.warn);
+  expect(accentFor("shock", "clear")).toBe(ACCENT.off);
   expect(accentFor("sound", "detected")).toBe(ACCENT.warn);
-  expect(accentFor("sound", "not detected")).toBeUndefined();
+  expect(accentFor("sound", "not detected")).toBe(ACCENT.off);
   expect(accentFor("acceleration", "active")).toBe(ACCENT.warn);
-  expect(accentFor("acceleration", "inactive")).toBeUndefined();
+  expect(accentFor("acceleration", "inactive")).toBe(ACCENT.off);
   expect(labelFor("smoke", "detected")).toBe("Smoke");
   expect(labelFor("sound", "not detected")).toBe("Quiet");
 });

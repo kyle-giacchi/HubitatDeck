@@ -82,8 +82,10 @@ export type AttributeStyle = {
    *  orders of magnitude, where a linear arc sits at zero for every real
    *  indoor value. */
   gauge?: { min: number; max: number; log?: true };
-  /** Ring colour from the reading itself. `undefined` draws no ring — a
-   *  resting sensor should not look like a state. */
+  /** Ring colour from the reading itself. `undefined` draws no ring — but note
+   *  that it also leaves the slot open for the global **Default Accent**, so a
+   *  binary state that means "inactive" must return `ACCENT.off` outright
+   *  rather than nothing, or it ends up wearing the on-state colour. */
   accent?: (value: number | string, unit: TemperatureUnit) => string | undefined;
   /** Stages for a numeric reading, **most severe first** — first match wins, the
    *  same rule as `BY_CAPABILITY`. A matched stage's colour outranks `accent`;
@@ -187,9 +189,11 @@ export const ATTRIBUTE_STYLES: Record<string, AttributeStyle> = {
     labels: { locked: "Locked", unlocked: "Unlocked" },
     accent: (v) => (v === "locked" ? RESTING_ACCENT : ACCENT.warn),
   },
+  // Closed is inactive, so it rings grey like a switch that is off — a window
+  // the user shut is not a state worth an accent. Open is the notable one.
   contact: {
     labels: { open: "Open", closed: "Closed" },
-    accent: (v) => (v === "open" ? ACCENT.warn : RESTING_ACCENT),
+    accent: (v) => (v === "open" ? ACCENT.warn : ACCENT.off),
   },
   // A shade is an actuator, not a sensor, so closed rings grey the way a switch
   // does — it is a state the user set, not an alarm. Mid-travel rings amber
@@ -226,15 +230,17 @@ export const ATTRIBUTE_STYLES: Record<string, AttributeStyle> = {
   },
   motion: {
     labels: { active: "Motion", inactive: "Clear" },
-    // Resting is the normal case and by far the common one: a deck-wide wall of
-    // green "nothing is happening" is noise, so only motion rings.
-    accent: (v) => (v === "active" ? ACCENT.warn : undefined),
+    // Resting is the normal case and by far the common one, so it rings the
+    // same grey an off switch does — dim, not accented, and never the global
+    // green: a deck-wide wall of "nothing is happening" in the accent colour is
+    // what makes the one key that fired invisible.
+    accent: (v) => (v === "active" ? ACCENT.warn : ACCENT.off),
   },
   // Amber, with the other thresholds. Water where it should not be is the whole
   // reason the sensor exists; blue read as a reading rather than as a problem.
   water: {
     labels: { wet: "Wet", dry: "Dry" },
-    accent: (v) => (v === "wet" ? ACCENT.warn : undefined),
+    accent: (v) => (v === "wet" ? ACCENT.warn : ACCENT.off),
   },
   presence: {
     labels: { present: "Home", "not present": "Away" },
@@ -250,31 +256,30 @@ export const ATTRIBUTE_STYLES: Record<string, AttributeStyle> = {
   // amber but reads differently.
   smoke: {
     labels: { clear: "Clear", detected: "Smoke", tested: "Test" },
-    accent: (v) => (v === "clear" ? undefined : ACCENT.warn),
+    accent: (v) => (v === "clear" ? ACCENT.off : ACCENT.warn),
   },
   carbonMonoxide: {
     labels: { clear: "Clear", detected: "CO", tested: "Test" },
-    accent: (v) => (v === "clear" ? undefined : ACCENT.warn),
+    accent: (v) => (v === "clear" ? ACCENT.off : ACCENT.warn),
   },
 
   // Flags, not readings. Each rests silent for months at a time, so like
-  // `motion` only the fired state rings — a wall of green "nothing happened"
-  // is what makes the one key that means something invisible.
+  // `motion` the resting state is grey and only the fired state accents.
   tamper: {
     labels: { clear: "Secure", detected: "Tamper" },
-    accent: (v) => (v === "detected" ? ACCENT.warn : undefined),
+    accent: (v) => (v === "detected" ? ACCENT.warn : ACCENT.off),
   },
   shock: {
     labels: { clear: "Clear", detected: "Shock" },
-    accent: (v) => (v === "detected" ? ACCENT.warn : undefined),
+    accent: (v) => (v === "detected" ? ACCENT.warn : ACCENT.off),
   },
   sound: {
     labels: { "not detected": "Quiet", detected: "Sound" },
-    accent: (v) => (v === "detected" ? ACCENT.warn : undefined),
+    accent: (v) => (v === "detected" ? ACCENT.warn : ACCENT.off),
   },
   acceleration: {
     labels: { inactive: "Still", active: "Moving" },
-    accent: (v) => (v === "active" ? ACCENT.warn : undefined),
+    accent: (v) => (v === "active" ? ACCENT.warn : ACCENT.off),
   },
 
   // Actuators, so the same rule as windowShade: the state the user set rings

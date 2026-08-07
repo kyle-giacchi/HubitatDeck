@@ -510,7 +510,15 @@ export function deviceIconState(
   // it has no on/off signal to begin with) — a switch/lock/shade left "on"
   // with no bulb colour or attribute tint gets it too, so one setting
   // recolours every action's on-state ring instead of just the buttons'.
-  if (!opts.accentStyle && state.color === undefined && state.on !== false) {
+  // Not for an attribute that tints its text: a temperature has already spent
+  // its colour on the number, and ringing it as well says "state" beside a
+  // reading that has none — and says it in a colour that contradicts the tint.
+  if (
+    !opts.accentStyle &&
+    state.color === undefined &&
+    state.on !== false &&
+    !(attribute && ATTRIBUTE_STYLES[attribute]?.tintsText)
+  ) {
     state.color = opts.defaultAccentColor;
   }
 
