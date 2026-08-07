@@ -220,7 +220,11 @@ it("labels a dimmer's arc with its level, but not while it is off", () => {
   // Device Control picks no attribute, so without this a dimmer drew a bare arc.
   expect(deviceIconState(device({ switch: "on", level: 60 }, dimmable), "online").text).toBe("60%");
   // Off keys keep reporting their last level; printing it reads as a live value.
-  expect(deviceIconState(device({ switch: "off", level: 60 }, dimmable), "online").text).toBeUndefined();
+  const off = deviceIconState(device({ switch: "off", level: 60 }, dimmable), "online");
+  expect(off.text).toBeUndefined();
+  // And the arc goes with it — it says the same thing louder, and `level` has a
+  // PERCENT gauge of its own that puts it straight back if the clear is early.
+  expect(off.level).toBeUndefined();
   // An explicitly chosen attribute still wins — that is Device Status' job.
   expect(
     deviceIconState(device({ switch: "on", level: 60, temperature: 70 }, dimmable), "online", {
@@ -242,6 +246,9 @@ it("shrinks long text to fit the key instead of running off it", () => {
     const size = fontSize(decode(renderIcon({ kind: "ok", text })));
     expect(size * text.length * 0.6, text).toBeLessThanOrEqual(144);
   }
+  // Not below legibility though: shrink-to-fit alone put a long driver string
+  // at ~7px, which is not a smaller reading, it is no reading.
+  expect(fontSize(decode(renderIcon({ kind: "ok", text: "pending cool then heat" })))).toBeGreaterThanOrEqual(16);
 });
 
 it("draws a reading at the requested size, and at 60px when none is asked for", () => {

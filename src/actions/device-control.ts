@@ -190,6 +190,10 @@ export class DeviceControl extends DeviceKey<DeviceControlSettings> {
 
   override onKeyDown(ev: KeyDownEvent<DeviceControlSettings>): void {
     const settings = ev.payload.settings;
+    // A press whose keyUp never arrives — profile switch, deck sleep, a Stream
+    // Deck restart mid-hold — leaves the old timer's timeout live and
+    // unreachable, and it fires onLongPress on a key nobody is holding.
+    this.#timers.get(ev.action.id)?.cancel();
     const timer = createPressTimer({
       onTap: () => void this.#press(ev, settings, false),
       onLongPress: () => void this.#press(ev, settings, true),

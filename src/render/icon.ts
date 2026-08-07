@@ -237,7 +237,12 @@ export function renderIcon(state: IconState): string {
  *  220/length. */
 function textSize(state: IconState): number {
   if (!state.text) return 0;
-  return Math.min(state.textSize ?? TEXT_SIZE_DEFAULT, Math.round(220 / state.text.length));
+  // Floored the same way the name line is: past ~30 characters the fit shrinks
+  // to single digits, and an unreadable reading is worse than a clipped one.
+  return Math.max(
+    16,
+    Math.min(state.textSize ?? TEXT_SIZE_DEFAULT, Math.round(220 / state.text.length)),
+  );
 }
 
 function draw(state: IconState): string {
@@ -447,21 +452,26 @@ export function deviceIconState(
     state.on = attributes.switch === "on";
   }
 
+  let dimmerOff = false;
   const level = num(attributes.level);
   if (level !== undefined && device.capabilities.includes("SwitchLevel")) {
     state.level = level;
     if (state.text === undefined) state.text = `${Math.round(level)}%`;
     // The hub keeps reporting the last level while a dimmer is off, and "60%"
-    // on a dark key reads as a lie rather than as a memory. Only on Automatic:
-    // an attribute the user picked is one they asked to see.
-    if (state.on === false && !opts.attribute && attribute === "level") state.text = undefined;
+    // on a dark key reads as a lie rather than as a memory. The arc says the
+    // same thing louder, so it goes with the text — not one without the other.
+    // Only on Automatic: an attribute the user picked is one they asked to see.
+    if (state.on === false && !opts.attribute && attribute === "level") {
+      state.text = undefined;
+      dimmerOff = true;
+    }
   }
 
   // The one device whose reading and whose signal are different attributes:
   // `position` is what a shade prints — "60%" says more than "Part Open" — and
   // `windowShade` is what it rings, so the capability row cannot name both.
   const shade = attributes.windowShade ?? attributes.windowBlind;
-  if (typeof shade === "string" && state.color === undefined) {
+  if (typeof shade === "string") {
     state.color = accentFor("windowShade", shade);
   }
 
@@ -473,6 +483,10 @@ export function deviceIconState(
   if (state.level === undefined && attribute) {
     state.level = gaugeFor(attribute, num(attributes[attribute]));
   }
+
+  // After the last writer, or `level`'s own PERCENT gauge puts the arc straight
+  // back — the two fallbacks above both re-derive it from the same attribute.
+  if (dimmerOff) state.level = undefined;
 
   // hue and saturation survive a switch into colour-temperature mode, where
   // they go on describing a colour the bulb stopped showing — so in CT mode the
@@ -519,6 +533,9 @@ export function deviceIconState(
   // or a healthy battery at all (ADR-0008). Unconditional and before the
   // overrides below, so the marker can never survive into the renderer.
   if (state.color === RESTING_ACCENT) state.color = onColor ?? ACCENT.on;
+  // Same marker, same swap: a tinting attribute puts it in textColor instead,
+  // and the sentinel is not a colour any renderer can draw.
+  if (state.textColor === RESTING_ACCENT) state.textColor = onColor ?? ACCENT.on;
 
   // The same colour stands in for the built-in "on" green everywhere, not only
   // on a value-less device (a bare button, ringed statically since it has no
