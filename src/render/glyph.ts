@@ -128,6 +128,16 @@ export const GLYPHS = {
   /** The same cone with a sound wave banded off its corner. */
   soundDetected:
     "M4 9h4l6-5v16l-6-5H4zM15.5 4.5a8.5 8.5 0 0 1 0 15l-1.4-1.9a6.2 6.2 0 0 0 0-11.2zM17.8 6.5c2.3 1.9 2.3 9.1 0 11z",
+  // A speaker *cabinet* seen face-on: shell, interior punched out, tweeter and
+  // woofer floating in it. Not the `soundQuiet` cone — that silhouette belongs
+  // to the sound sensor, and a Sonos next to a glass-break detector has to be
+  // tellable apart at key size, the same reason the CO alarm is a hexagon.
+  speakerOff:
+    "M4 2h14v20H4zM6 4v16h10V4zM11 5.8a1.7 1.7 0 1 1 0 3.4 1.7 1.7 0 0 1 0-3.4zM11 11.3a3.2 3.2 0 1 1 0 6.4 3.2 3.2 0 0 1 0-6.4z",
+  /** The same cabinet with two waves off its edge — the fanOn treatment: the
+   *  silhouette does not change, something is just coming out of it now. */
+  speakerOn:
+    "M4 2h14v20H4zM6 4v16h10V4zM11 5.8a1.7 1.7 0 1 1 0 3.4 1.7 1.7 0 0 1 0-3.4zM11 11.3a3.2 3.2 0 1 1 0 6.4 3.2 3.2 0 0 1 0-6.4zM20 9a6 6 0 0 1 0 6l-1.2-0.7a4.6 4.6 0 0 0 0-4.6zM22 6.6a9.5 9.5 0 0 1 0 10.8l-1.3-0.8a8 8 0 0 0 0-9.2z",
   // A ball valve: pipe on both sides, body in the middle, lever on top.
   // Crossways over the pipe reads "shut" the way a real handle does.
   valveClosed: "M1 11h6v2H1zM17 11h6v2H17zM12 7a5 5 0 1 1 0 10 5 5 0 0 1 0-10zM11 2h2v5h-2z",
@@ -179,6 +189,7 @@ const FAMILIES: Array<[GlyphName, string]> = [
   ["shockStill", "Shock"],
   ["tamperSecure", "Tamper"],
   ["soundQuiet", "Sound"],
+  ["speakerOff", "Speaker"],
   ["valveClosed", "Valve"],
   ["doorClosed", "Door"],
   ["garageDoorClosed", "Garage door"],
@@ -312,6 +323,11 @@ const VARIANTS: Partial<Record<GlyphName, [string, Partial<Record<string, GlyphN
   smokeClear: ["smoke", { detected: "smokeDetected" }],
   carbonMonoxideClear: ["carbonMonoxide", { detected: "carbonMonoxideDetected" }],
   soundQuiet: ["sound", { detected: "soundDetected" }],
+  // `switch`, not `mute` or `status`: a speaker is only ever this glyph because
+  // the user picked it in the Icon picker (no capability row draws it — see
+  // BY_CAPABILITY), and `switch` is the one attribute the amp, the smart plug
+  // driving it, and most Sonos/Chromecast drivers all agree on.
+  speakerOff: ["switch", { on: "speakerOn" }],
   accelerationStill: ["acceleration", { active: "accelerationActive" }],
   shockStill: ["shock", { detected: "shockActive" }],
   tamperSecure: ["tamper", { detected: "tamperDetected" }],

@@ -225,6 +225,11 @@ it("offers one option per family, never a state variant", () => {
   // A variant of an offered family is never offered itself.
   expect(values).not.toContain("bulbOn");
   expect(values).not.toContain("batteryLow");
+  expect(values).not.toContain("speakerOn");
+  // Offered but unreachable from any capability: no BY_CAPABILITY row draws a
+  // speaker, so the picker is the only way in — and it still has to swap state.
+  expect(glyphFor(sensing(["AudioVolume"], { switch: "on" }), "speakerOff")).toBe(GLYPHS.speakerOn);
+  expect(glyphFor(sensing(["AudioVolume"], { switch: "off" }), "speakerOff")).toBe(GLYPHS.speakerOff);
   for (const o of GLYPH_OPTIONS) expect(o.label).toBeTruthy();
 });
 
