@@ -21,7 +21,7 @@
       <sdpi-select setting="accentStyle" id="accentStyle" default="">
         <option value="" id="accentDefaultOption">Global Settings (By value)</option>
         <option value="none">None</option>
-        <option value="custom">Fixed Color</option>
+        <option value="custom">Override On Color</option>
       </sdpi-select>
     </sdpi-item>
 
@@ -55,7 +55,7 @@
         // Why the list is empty is the Hub status line's job to explain.
         setOptions("deviceId", payload.devices, "No buttons or switches — see Hub above", DEVICE_GROUPS);
 
-        // Only meaningful once "Fixed colour" is chosen; a colour well the key
+        // Only meaningful once "Override On Color" is chosen; a colour well the key
         // ignores reads as a broken setting.
         document.getElementById("accentColorItem").style.display =
           payload.settings?.accentStyle === "custom" ? "" : "none";

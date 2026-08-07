@@ -156,6 +156,17 @@ constraints that bite people:
   with no bounds. Gradient attributes are the documented exception: `temperature`
   spends its colour on the text via `tintsText` (and is excluded from the accent
   fallback for that reason), and `battery` colours by its **Threshold Ladder**.
+- **A per-key colour override fills the on-state slot; it never paints over the
+  rule.** `accentStyle: "custom"` (**Override On Color**) resolves into
+  `onColor` in `deviceIconState`, the same variable the global Default Accent
+  feeds, and that is the *only* place it is applied. It therefore recolours the
+  active state — including standing a bulb's own colour down, since both answer
+  "what colour is this key when it's on" — and leaves inactive grey and notable
+  amber exactly where they were. Do not reintroduce an override that assigns
+  `state.color` at the end of the function: that is what put the on-state colour
+  on an away presence sensor and a closed window. Only `"none"` clears the ring
+  wholesale, and it has to clear `state.on` and `state.textColor` with it or
+  `accent()` falls back to on/off and rings the key anyway.
 - **Red is only ever a fault**, and `tests/render/style.test.ts` enforces it
   over the whole table. No attribute accent may return `ACCENT.error` — not a
   flat battery, not a firing smoke alarm. Red means "this key cannot tell you

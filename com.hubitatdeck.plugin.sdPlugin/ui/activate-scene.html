@@ -25,7 +25,7 @@
       <sdpi-select setting="accentStyle" id="accentStyle" default="">
         <option value="" id="accentDefaultOption">Global Settings (By value)</option>
         <option value="none">None</option>
-        <option value="custom">Fixed Color</option>
+        <option value="custom">Override On Color</option>
       </sdpi-select>
     </sdpi-item>
 
@@ -59,7 +59,7 @@
         setOptions("deviceId", payload.devices, "No scenes — see Hub above");
         setGlyphOptions("iconStyle", payload.glyphs, "Automatic (scene icon)");
 
-        // Only meaningful once "Fixed colour" is chosen; a colour well the key
+        // Only meaningful once "Override On Color" is chosen; a colour well the key
         // ignores reads as a broken setting.
         document.getElementById("accentColorItem").style.display =
           payload.settings?.accentStyle === "custom" ? "" : "none";

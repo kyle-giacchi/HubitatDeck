@@ -159,8 +159,12 @@ Celsius when the reading is on that scale — see **Temperature Units** below.
 
 All of it can be overruled per key, under **Appearance**: **Icon** picks a
 specific glyph or none, **Color Method** sources the ring and icon colour from
-Global Settings, a **Fixed Color** (**Active Color**), or turns colour off
-entirely, **Border** decides only whether the ring is drawn — Active On (the
+Global Settings, from an **Override On Color** (the **Active Color** well), or
+turns colour off entirely. Override On Color replaces the accent for *this key
+only* — it stands in for the global Default On Accent Color rather than
+painting over everything, so the key still greys when its device goes inactive
+and still goes amber when something is notable. **Border** decides only whether
+the ring is drawn — Active On (the
 default, same as before), Always On, or Off — and **Ring Gauge** turns the arc
 off. Every one defaults to Automatic. How the *reading* prints — whether at
 all, how big, to how many decimals, on which scale and with which suffix —

@@ -480,12 +480,18 @@ export function deviceIconState(
   const ct = attributes.colorMode === "CT";
   const hue = num(attributes.hue);
   const saturation = num(attributes.saturation);
-  if (state.on && !ct && hue !== undefined && saturation !== undefined) {
+  // An **Override On Color** stands the bulb's own colour down rather than
+  // being painted over it further below: the two are both answers to "what
+  // colour is this key when it's on", and the user's answer wins. Skipping it
+  // here rather than overwriting it later is what keeps the override out of the
+  // *inactive* and *notable* colours, which are not that question.
+  const bulbColor = !(opts.accentStyle === "custom" && opts.accentColor);
+  if (bulbColor && state.on && !ct && hue !== undefined && saturation !== undefined) {
     state.color = hsvToCss(hue, saturation, level ?? 100);
   }
 
   const kelvin = num(attributes.colorTemperature);
-  if (state.on && state.color === undefined && kelvin !== undefined) {
+  if (bulbColor && state.on && state.color === undefined && kelvin !== undefined) {
     state.color = kelvinToCss(kelvin);
   }
 
@@ -499,27 +505,36 @@ export function deviceIconState(
     else if (state.color === undefined) state.color = accent;
   }
 
-  // A resting attribute yields the slot rather than filling it with a colour
-  // of its own — that yielding is what lets the global accent reach a contact
-  // sensor or a healthy battery at all (ADR-0008). Unconditional and before the
-  // overrides below, so the marker can never survive into the renderer.
-  if (state.color === RESTING_ACCENT) state.color = opts.defaultAccentColor ?? ACCENT.on;
+  // **Override On Color** is a per-key stand-in for the global Default Accent,
+  // not a paint-over: it fills the same slot, so it recolours the active state
+  // and leaves the rest of the language alone. A key set to it still greys when
+  // its device goes inactive and still goes amber when something is notable —
+  // which is the point of the colour rule, and is exactly what the old
+  // unconditional override at the bottom of this function broke.
+  const onColor =
+    opts.accentStyle === "custom" && opts.accentColor ? opts.accentColor : opts.defaultAccentColor;
 
-  // The global fallback stands in for the built-in "on" green everywhere,
-  // not only on a value-less device (a bare button, ringed statically since
-  // it has no on/off signal to begin with) — a switch/lock/shade left "on"
-  // with no bulb colour or attribute tint gets it too, so one setting
-  // recolours every action's on-state ring instead of just the buttons'.
+  // A resting attribute yields the slot rather than filling it with a colour
+  // of its own — that yielding is what lets the accent reach a contact sensor
+  // or a healthy battery at all (ADR-0008). Unconditional and before the
+  // overrides below, so the marker can never survive into the renderer.
+  if (state.color === RESTING_ACCENT) state.color = onColor ?? ACCENT.on;
+
+  // The same colour stands in for the built-in "on" green everywhere, not only
+  // on a value-less device (a bare button, ringed statically since it has no
+  // on/off signal to begin with) — a switch/lock/shade left "on" with no bulb
+  // colour or attribute tint gets it too, so one setting recolours every
+  // action's on-state ring instead of just the buttons'.
   // Not for an attribute that tints its text: a temperature has already spent
   // its colour on the number, and ringing it as well says "state" beside a
   // reading that has none — and says it in a colour that contradicts the tint.
   if (
-    !opts.accentStyle &&
+    opts.accentStyle !== "none" &&
     state.color === undefined &&
     state.on !== false &&
     !(attribute && ATTRIBUTE_STYLES[attribute]?.tintsText)
   ) {
-    state.color = opts.defaultAccentColor;
+    state.color = onColor;
   }
 
   // Overrides last, so each one overrules a finished automatic answer rather
@@ -545,9 +560,11 @@ export function deviceIconState(
     state.color = undefined;
     state.on = undefined;
     state.textColor = undefined;
-  } else if (opts.accentStyle === "custom" && opts.accentColor) {
-    state.color = opts.accentColor;
   }
+  // No "custom" branch here on purpose. It used to overwrite `state.color`
+  // outright, which painted an away presence sensor, a closed window and a
+  // clear smoke detector in the on-state colour — it is applied as `onColor`
+  // above instead, into the one slot the active state uses.
 
   if (opts.borderStyle === "always" || opts.borderStyle === "off") {
     state.border = opts.borderStyle;

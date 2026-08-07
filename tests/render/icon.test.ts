@@ -707,22 +707,55 @@ it("silences or fixes the ring on request", () => {
   expect(silent.on).toBeUndefined();
   expect(ringStroke(decode(renderIcon(silent)))).toBeUndefined();
 
-  const fixed = deviceIconState(d, "online", {
+  // "Override On Color" replaces the *on-state* colour and nothing else, so a
+  // low battery still rings amber under it — notable outranks a per-key accent
+  // exactly as it outranks the global one.
+  const overridden = deviceIconState(d, "online", {
     attribute: "battery",
     accentStyle: "custom",
     accentColor: "#ff00ff",
   });
-  expect(fixed.color).toBe("#ff00ff");
-  // Even over a bulb's own colour: an explicit choice beats every guess.
+  expect(overridden.color).toBe(ACCENT.warn);
+
+  // It does reach the on-state itself, over a bulb's own colour: both answer
+  // "what colour is this key when it's on", and the user's answer wins.
   const bulb = device({ switch: "on", hue: 50, saturation: 100, level: 100 }, ["ColorControl"]);
   expect(
     deviceIconState(bulb, "online", { accentStyle: "custom", accentColor: "#ff00ff" }).color,
   ).toBe("#ff00ff");
+  expect(
+    deviceIconState(device({ switch: "on" }), "online", {
+      attribute: "switch",
+      accentStyle: "custom",
+      accentColor: "#ff00ff",
+    }).color,
+  ).toBe("#ff00ff");
+
+  // And it obeys the same grey rule the global accent does: an inactive state
+  // is grey under an override too, which is what a paint-everything "Fixed
+  // colour" got wrong — an away presence sensor wore the on colour.
+  for (const [attribute, attributes, capabilities] of [
+    ["switch", { switch: "off" }, ["Switch"]],
+    ["presence", { presence: "not present" }, ["PresenceSensor"]],
+    ["contact", { contact: "closed" }, ["ContactSensor"]],
+    ["motion", { motion: "inactive" }, ["MotionSensor"]],
+  ] as Array<[string, Record<string, string | number>, string[]]>) {
+    const state = deviceIconState(device(attributes, capabilities), "online", {
+      attribute,
+      accentStyle: "custom",
+      accentColor: "#ff00ff",
+    });
+    expect(state.color, attribute).toBe(ACCENT.off);
+  }
 
   // "custom" with nothing picked yet must not blank the ring mid-edit.
   expect(deviceIconState(d, "online", { attribute: "battery", accentStyle: "custom" }).color).toBe(
     ACCENT.warn,
   );
+  expect(
+    deviceIconState(device({ switch: "on" }), "online", { attribute: "switch", accentStyle: "custom" })
+      .color,
+  ).toBe(ACCENT.on);
 });
 
 it("paints the gauge with the Border's colour unless told otherwise", () => {
