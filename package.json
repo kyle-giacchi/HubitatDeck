@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "build": "rollup -c",
+    "pack": "rollup -c && streamdeck pack com.hubitatdeck.plugin.sdPlugin --force --output .",
     "watch": "rollup -c -w --watch.onEnd=\"streamdeck restart com.hubitatdeck.plugin\"",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
