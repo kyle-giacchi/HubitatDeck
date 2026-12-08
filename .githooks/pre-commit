@@ -4,7 +4,33 @@
 # No CI and a commit-after-every-change workflow means this is the only thing
 # that runs the suite. Both are fast (a few seconds); if that stops being true,
 # drop the tests here and keep the type-check rather than skipping the gate.
+#
+# Checks the commit, not the working tree: unstaged and untracked changes are
+# stashed for the run, so another change in flight cannot pass (or fail) this
+# one. `commit -a` / `commit <paths>` use a temporary index (GIT_INDEX_FILE) and
+# merges cannot be stashed; those run against the working tree as before.
 set -e
+
+git_dir=$(git rev-parse --git-dir)
+stashed=
+if [ -z "$GIT_INDEX_FILE" ] || [ "$GIT_INDEX_FILE" = "$git_dir/index" ] || [ "$GIT_INDEX_FILE" = ".git/index" ]; then
+  if [ ! -f "$git_dir/MERGE_HEAD" ] && [ -n "$(git status --porcelain --untracked-files=all | grep -v '^[MADRC] ' || true)" ]; then
+    before=$(git rev-parse -q --verify refs/stash || true)
+    git stash push -q --keep-index --include-untracked -m "pre-commit: unstaged"
+    after=$(git rev-parse -q --verify refs/stash || true)
+    [ "$before" != "$after" ] && stashed=1
+  fi
+fi
+
+restore() {
+  # reset + pop --index restores index and working tree exactly, including
+  # files that were partly staged (a plain pop can conflict on those).
+  if [ -n "$stashed" ]; then
+    git reset -q --hard
+    git stash pop -q --index
+  fi
+}
+trap restore EXIT
 
 npm run typecheck
 npm test
