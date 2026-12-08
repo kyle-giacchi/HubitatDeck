@@ -1,7 +1,7 @@
 import { action, type KeyUpEvent } from "@elgato/streamdeck";
 
 import { hub } from "../hubitat/hub";
-import { activate, looksStale, options, validate, type HubTarget } from "../hubitat/target";
+import { activate, isActive, looksStale, options, validate, type HubTarget } from "../hubitat/target";
 import type { ConnectionStatus } from "../hubitat/types";
 import { renderIcon, statusIconState, type IconState } from "../render/icon";
 import { RenderedAction, type PanelAction } from "./rendered-action";
@@ -21,7 +21,9 @@ function iconState(status: ConnectionStatus, settings: HubControlSettings): Icon
   if (!target || !value) return { kind: "unconfigured", customIcon };
 
   if (looksStale(target, value, status)) return { kind: "missing", customIcon };
-  return { kind: "ok", on: true, customIcon };
+  // Lit while the current state is unknown, as before: that is only a hub
+  // without HSM or a failed read, and dimming then would look like a fault.
+  return { kind: "ok", on: isActive(target, value) !== false, customIcon };
 }
 
 @action({ UUID: "com.hubitatdeck.plugin.hub-control" })
@@ -57,8 +59,9 @@ export class HubControl extends RenderedAction<HubControlSettings> {
   }
 
   /** Unlike Device Control/Status there is no single device to watch here —
-   *  the key only reflects hub connection status — but that status still
-   *  changes while the key is showing, so it still needs a live subscription. */
+   *  the key reflects hub connection status and whether its mode/HSM state is
+   *  the current one — but both change while the key is showing, so it still
+   *  needs live subscriptions. */
   protected override bind(
     settings: HubControlSettings,
     setImage: (image: string) => void,
@@ -66,8 +69,12 @@ export class HubControl extends RenderedAction<HubControlSettings> {
     const draw = (status: ConnectionStatus = hub.status) =>
       setImage(renderIcon(iconState(status, settings)));
 
-    const unsubscribe = hub.onStatus(draw);
+    const unsubStatus = hub.onStatus(draw);
+    const unsubLocation = hub.onLocation(draw);
     draw();
-    return unsubscribe;
+    return () => {
+      unsubStatus();
+      unsubLocation();
+    };
   }
 }

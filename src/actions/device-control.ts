@@ -71,11 +71,7 @@ function clamp(command: string, value: string | number | undefined): string | nu
  *  this is where it becomes something the hub understands. Anything that is not
  *  a hex colour goes through untouched — the hub rejects what it cannot read,
  *  and #12's logging now says so.
- *
- *  ponytail: no optimistic update. hub.ts's OPTIMISTIC table is one command to
- *  one attribute and setColor writes three; on a local hub the socket event
- *  lands in milliseconds anyway. Widen the table if cloud users (30s poll)
- *  complain about the lag. */
+ *  hub.ts's OPTIMISTIC table applies the map's hue/saturation/level locally. */
 function colorValue(value: string | number | undefined): string | undefined {
   if (typeof value !== "string") return undefined;
   const hsv = hexToHsv(value);

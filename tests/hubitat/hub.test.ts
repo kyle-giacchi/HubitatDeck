@@ -3,6 +3,9 @@ import { afterEach, expect, it, vi } from "vitest";
 import { SAMPLE_DEVICES, startFakeHub, type FakeHub } from "../fixtures/fake-hub";
 import { CLOUD_POLL_MS, Hub, MODES_TTL_MS } from "../../src/hubitat/hub";
 
+// One refresh reads the device list, the mode list and HSM state.
+const REFRESH_REQUESTS = 3;
+
 let fake: FakeHub;
 let fake2: FakeHub | undefined;
 let hub: Hub;
@@ -139,6 +142,54 @@ it("applies a command optimistically so the key does not lag the hub", async () 
   expect(hub.device("1")?.attributes.level).toBe(55);
 });
 
+it("applies setColor and setColorTemperature optimistically, mode included", async () => {
+  fake = await startFakeHub();
+  hub = new Hub();
+  await hub.configure({ apiUrl: fake.apiUrl, accessToken: fake.token });
+
+  const map = JSON.stringify({ hue: 33, saturation: 80, level: 60 });
+  expect(await hub.send("5", "setColor", map)).toBe(true);
+  expect(hub.device("5")?.attributes).toMatchObject({ hue: 33, saturation: 80, level: 60, colorMode: "RGB" });
+
+  expect(await hub.send("5", "setColorTemperature", 3000)).toBe(true);
+  expect(hub.device("5")?.attributes).toMatchObject({ colorTemperature: 3000, colorMode: "CT" });
+
+  // A value that is not a colour map changes nothing locally.
+  expect(await hub.send("5", "setColor", "not json")).toBe(true);
+  expect(hub.device("5")?.attributes.colorMode).toBe("CT");
+});
+
+it("seeds mode and HSM from the hub, then tracks LOCATION socket events", async () => {
+  fake = await startFakeHub();
+  hub = new Hub();
+  await hub.configure({ apiUrl: fake.apiUrl, accessToken: fake.token });
+  await vi.waitFor(() => expect(fake.connectionCount).toBe(1));
+
+  expect(hub.currentMode).toBe("Day");
+  expect(hub.hsmStatus).toBe("disarmed");
+  expect(hub.modeName("2")).toBe("Night");
+
+  const listener = vi.fn();
+  hub.onLocation(listener);
+  fake.emit({ source: "LOCATION", name: "mode", value: "Night", deviceId: 0 });
+  await vi.waitFor(() => expect(hub.currentMode).toBe("Night"));
+  fake.emit({ source: "LOCATION", name: "hsmStatus", value: "armedAway" });
+  await vi.waitFor(() => expect(hub.hsmStatus).toBe("armedAway"));
+  expect(listener).toHaveBeenCalledTimes(2);
+});
+
+it("hsm() serves the tracked state without asking the hub again", async () => {
+  fake = await startFakeHub();
+  hub = new Hub();
+  await hub.configure({ apiUrl: fake.apiUrl, accessToken: fake.token });
+
+  const hsmRequests = () => fake.requests.filter((r) => r.includes("/hsm")).length;
+  const seeded = hsmRequests();
+  expect(await hub.hsm()).toBe("disarmed");
+  expect(await hub.hsm()).toBe("disarmed");
+  expect(hsmRequests()).toBe(seeded);
+});
+
 it("refuses a command the device does not report — ADR-0002's staleness guard", async () => {
   fake = await startFakeHub();
   hub = new Hub();
@@ -161,13 +212,13 @@ it("polls a cloud endpoint every 30s instead of opening a socket", async () => {
 
     const afterLoad = fake.requests.length;
     await tick(CLOUD_POLL_MS);
-    await vi.waitFor(() => expect(fake.requests.length).toBe(afterLoad + 1)); // exactly one refresh per tick
+    await vi.waitFor(() => expect(fake.requests.length).toBe(afterLoad + REFRESH_REQUESTS)); // exactly one refresh per tick
     expect(fake.connectionCount).toBe(0);
 
     await tick(CLOUD_POLL_MS);
     // Second confirmed tick: proves ticking is alive and that tick()+waitFor
     // reliably observes it, before we rely on the same combo for a negative.
-    await vi.waitFor(() => expect(fake.requests.length).toBe(afterLoad + 2));
+    await vi.waitFor(() => expect(fake.requests.length).toBe(afterLoad + 2 * REFRESH_REQUESTS));
 
     hub.dispose();
     const afterDispose = fake.requests.length;
@@ -192,7 +243,7 @@ it("an auth failure during a cloud poll tick stops the poll instead of retrying 
     // Confirmed tick before the failure: proves ticking is alive and that
     // tick()+waitFor reliably observes it, before trusting the same combo
     // for the negative assertion below.
-    await vi.waitFor(() => expect(fake.requests.length).toBe(afterLoad + 1));
+    await vi.waitFor(() => expect(fake.requests.length).toBe(afterLoad + REFRESH_REQUESTS));
 
     fake.setToken("rotated"); // the user's token was revoked/rotated on the hub
     await tick(CLOUD_POLL_MS);
@@ -219,7 +270,7 @@ it("reconfiguring away from a cloud endpoint stops its poll", async () => {
     await tick(CLOUD_POLL_MS);
     // Confirmed tick before reconfiguring away: proves tick()+waitFor
     // reliably observes a live poll, before trusting the same combo below.
-    await vi.waitFor(() => expect(fake.requests.length).toBe(afterLoad + 1));
+    await vi.waitFor(() => expect(fake.requests.length).toBe(afterLoad + REFRESH_REQUESTS));
 
     await hub.configure({}); // user clears settings
     expect(hub.status).toBe("unconfigured");
@@ -350,7 +401,7 @@ it("switching from a local endpoint to a cloud one closes the old socket and sta
 
     const before = fake.requests.length;
     await tick(CLOUD_POLL_MS);
-    await vi.waitFor(() => expect(fake.requests.length).toBe(before + 1)); // and the poll is actually running
+    await vi.waitFor(() => expect(fake.requests.length).toBe(before + REFRESH_REQUESTS)); // and the poll is actually running
   } finally {
     restoreDns();
   }

@@ -5,7 +5,7 @@ import { commandsFor } from "./commands";
 import { backoffDelay, EventSocket } from "./events";
 import { setThresholdTuning } from "../render/style";
 import { DeviceStore } from "./store";
-import type { ConnectionStatus, Device, DeviceDetails, DeviceId, GlobalSettings } from "./types";
+import type { ConnectionStatus, Device, DeviceDetails, DeviceId, GlobalSettings, HubEvent } from "./types";
 
 export const CLOUD_POLL_MS = 30_000;
 
@@ -14,17 +14,44 @@ export const CLOUD_POLL_MS = 30_000;
  *  (validate). Cache it so those do not each become a hub request. */
 export const MODES_TTL_MS = 60_000;
 
+type Optimistic = (value: string | number | undefined) => [attribute: string, value: string | number][];
+
+/** One command, one attribute: a fixed value, or the command's own argument. */
+const sets =
+  (attribute: string, fixed?: string): Optimistic =>
+  (value) => {
+    const applied = fixed ?? value;
+    return applied === undefined ? [] : [[attribute, applied]];
+  };
+
+/** setColor's argument is the Hubitat map device-control builds,
+ *  `{"hue":..,"saturation":..,"level":..}`. Anything else changes nothing here. */
+const setsColor: Optimistic = (value) => {
+  try {
+    const map = JSON.parse(String(value)) as Record<string, unknown>;
+    const out: [string, string | number][] = [["colorMode", "RGB"]];
+    for (const name of ["hue", "saturation", "level"]) {
+      if (typeof map[name] === "number") out.push([name, map[name]]);
+    }
+    return out.length > 1 ? out : [];
+  } catch {
+    return [];
+  }
+};
+
 /** Attributes a command is expected to change, applied locally so the key
  *  updates immediately instead of waiting for the socket to echo back. */
-const OPTIMISTIC: Record<string, { attribute: string; value?: string | number }> = {
-  on: { attribute: "switch", value: "on" },
-  off: { attribute: "switch", value: "off" },
-  lock: { attribute: "lock", value: "locked" },
-  unlock: { attribute: "lock", value: "unlocked" },
-  setLevel: { attribute: "level" },
-  setColorTemperature: { attribute: "colorTemperature" },
-  setHue: { attribute: "hue" },
-  setSaturation: { attribute: "saturation" },
+const OPTIMISTIC: Record<string, Optimistic> = {
+  on: sets("switch", "on"),
+  off: sets("switch", "off"),
+  lock: sets("lock", "locked"),
+  unlock: sets("lock", "unlocked"),
+  setLevel: sets("level"),
+  setColor: setsColor,
+  setColorTemperature: (value) =>
+    value === undefined ? [] : [["colorTemperature", value], ["colorMode", "CT"]],
+  setHue: sets("hue"),
+  setSaturation: sets("saturation"),
 };
 
 /** Every hub call below swallows its failure so one bad request cannot take the
@@ -70,6 +97,31 @@ export class Hub {
    *  keystroke to a hub that has already refused. Cleared by refresh()/dispose(). */
   readonly #details = new Map<DeviceId, DeviceDetails | null>();
   readonly #statusListeners = new Set<(status: ConnectionStatus) => void>();
+  /** Hub-wide state with no device behind it: the active mode's name and HSM's
+   *  status (armedAway, disarmed, ...). From LOCATION socket events and seeded
+   *  by every #refresh(); `undefined` until first known. */
+  #mode: string | undefined;
+  #hsmStatus: string | undefined;
+  readonly #locationListeners = new Set<() => void>();
+
+  get currentMode(): string | undefined {
+    return this.#mode;
+  }
+
+  get hsmStatus(): string | undefined {
+    return this.#hsmStatus;
+  }
+
+  /** Name for a mode id from the last mode list, ignoring the TTL — the list
+   *  only changes when the user edits modes, and refresh() reloads it. */
+  modeName(id: string): string | undefined {
+    return this.#modes?.value.find((m) => m.id === id)?.name;
+  }
+
+  onLocation(listener: () => void): () => void {
+    this.#locationListeners.add(listener);
+    return () => this.#locationListeners.delete(listener);
+  }
 
   get status(): ConnectionStatus {
     return this.#status;
@@ -178,7 +230,10 @@ export class Hub {
     let opened = false;
     const socket = new EventSocket({
       host: client.host,
-      onEvent: (event) => this.#store.applyEvent(event),
+      onEvent: (event) => {
+        if (event.source === "LOCATION") this.#applyLocationEvent(event);
+        else this.#store.applyEvent(event);
+      },
       onStatus: (status) => {
         if (generation !== this.#generation) return; // socket outlived its configure()
         if (this.#status === "unauthorized") return;
@@ -202,6 +257,19 @@ export class Hub {
       // An older overlapping #refresh() can resolve after a newer one already
       // saw a 401 and set unauthorized; don't let its stale 200 clear that.
       if (this.#status === "unauthorized") return false;
+      // Before going online, so a Hub Control key's first lit draw is already
+      // right. Neither failure fails the refresh: HSM may simply not be set up.
+      const client = this.#client;
+      const [modes, hsm] = await Promise.all([
+        client.listModes().catch((e: unknown) => (logFailure("mode list", e), undefined)),
+        client.getHsm().catch((e: unknown) => (logFailure("HSM state", e), undefined)),
+      ]);
+      if (generation !== this.#generation) return false;
+      if (modes?.length) this.#modes = { at: Date.now(), value: modes };
+      this.#setLocation(
+        modes?.find((m) => m.active)?.name ?? this.#mode,
+        hsm && hsm !== "unknown" ? hsm : this.#hsmStatus,
+      );
       this.#store.replaceAll(devices);
       this.#setStatus("online");
       return true;
@@ -316,17 +384,8 @@ export class Hub {
     }
     if (generation !== this.#generation) return false; // dispose()/configure() ran while the command was in flight
 
-    const optimistic = OPTIMISTIC[command];
-    if (optimistic) {
-      const applied = optimistic.value ?? value;
-      if (applied !== undefined) {
-        this.#store.applyEvent({
-          source: "LOCAL",
-          name: optimistic.attribute,
-          value: String(applied),
-          deviceId: id,
-        });
-      }
+    for (const [attribute, applied] of OPTIMISTIC[command]?.(value) ?? []) {
+      this.#store.applyEvent({ source: "LOCAL", name: attribute, value: String(applied), deviceId: id });
     }
     return true;
   }
@@ -355,6 +414,9 @@ export class Hub {
   }
 
   async hsm(): Promise<string> {
+    // Tracked from the socket and every refresh, so the panel's per-keystroke
+    // settings pushes do not each become a hub request.
+    if (this.#hsmStatus) return this.#hsmStatus;
     if (!this.#client) return "unknown";
     return await this.#client.getHsm().catch((error: unknown) => {
       logFailure("HSM state", error);
@@ -383,7 +445,27 @@ export class Hub {
     this.#client = undefined;
     this.#credentials = undefined;
     this.#modes = undefined;
+    this.#mode = undefined;
+    this.#hsmStatus = undefined;
     this.#details.clear();
+  }
+
+  #applyLocationEvent(event: HubEvent): void {
+    if (event.name === "mode") this.#setLocation(event.value, this.#hsmStatus);
+    else if (event.name === "hsmStatus") this.#setLocation(this.#mode, event.value);
+  }
+
+  #setLocation(mode: string | undefined, hsmStatus: string | undefined): void {
+    if (mode === this.#mode && hsmStatus === this.#hsmStatus) return;
+    this.#mode = mode;
+    this.#hsmStatus = hsmStatus;
+    for (const listener of this.#locationListeners) {
+      try {
+        listener();
+      } catch (error) {
+        streamDeck.logger.error("Hub location listener threw:", error);
+      }
+    }
   }
 
   #clearPoll(): void {

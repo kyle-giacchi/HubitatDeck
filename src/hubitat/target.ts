@@ -46,6 +46,18 @@ type TargetRules = {
    *  fetch. */
   looksStale(value: string, status: ConnectionStatus): boolean;
   activate(value: string): Promise<boolean>;
+  /** Is the hub in the state `value` would put it in? `undefined` while that is
+   *  not known yet. Synchronous for the same render-path reason as looksStale. */
+  isActive(value: string): boolean | undefined;
+};
+
+/** What HSM reports back for each state the key can send. Not the same words:
+ *  armAway is answered by armedAway, and disarm by either of two. */
+const HSM_REPORTED: Record<string, string[]> = {
+  armAway: ["armedAway"],
+  armHome: ["armedHome"],
+  armNight: ["armedNight"],
+  disarm: ["disarmed", "allDisarmed"],
 };
 
 const TARGETS: Record<HubTarget, TargetRules> = {
@@ -59,6 +71,14 @@ const TARGETS: Record<HubTarget, TargetRules> = {
     // for real by validate() when the key is actually pressed.
     looksStale: () => false,
     activate: (value) => hub.setMode(value),
+    // The key stores a mode id; the socket reports a name.
+    isActive: (value) => {
+      const current = hub.currentMode;
+      if (current === undefined) return undefined;
+      if (current === value) return true;
+      const name = hub.modeName(value);
+      return name === undefined ? undefined : current === name;
+    },
   },
 
   hsm: {
@@ -66,6 +86,10 @@ const TARGETS: Record<HubTarget, TargetRules> = {
     validate: isHsmState,
     looksStale: (value) => !isHsmState(value),
     activate: (value) => hub.setHsm(value),
+    isActive: (value) => {
+      const current = hub.hsmStatus;
+      return current === undefined ? undefined : (HSM_REPORTED[value]?.includes(current) ?? false);
+    },
   },
 };
 
@@ -83,6 +107,10 @@ export async function validate(target: HubTarget, value: string): Promise<boolea
 
 export function looksStale(target: HubTarget, value: string, status: ConnectionStatus): boolean {
   return TARGETS[target]?.looksStale(value, status) ?? true;
+}
+
+export function isActive(target: HubTarget, value: string): boolean | undefined {
+  return TARGETS[target]?.isActive(value);
 }
 
 export async function activate(target: HubTarget, value: string): Promise<boolean> {

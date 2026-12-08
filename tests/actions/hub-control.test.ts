@@ -161,6 +161,26 @@ it("renders the missing badge for an hsm value that isn't one of HSM_STATES", as
   expect(svg).toContain(">?<");
 });
 
+it("dims a key whose target is not the current state, and relights it on the socket event", async () => {
+  fake = await startFakeHub();
+  await hub.configure({ apiUrl: fake.apiUrl, accessToken: fake.token });
+  await vi.waitFor(() => expect(fake?.connectionCount).toBe(1));
+
+  const control = new HubControl();
+  const action = fakeAction("ctx-active");
+  control.onWillAppear({ action, payload: { settings: { target: "hsm", value: "armAway" } } } as never);
+  const last = () => decode(action.setImage.mock.calls.at(-1)?.[0] as string);
+  const dimmed = last(); // hub is disarmed, so Arm Away is not the current state
+
+  fake.emit({ source: "LOCATION", name: "hsmStatus", value: "armedAway" });
+  await vi.waitFor(() => expect(last()).not.toBe(dimmed));
+
+  const lit = last();
+  fake.emit({ source: "LOCATION", name: "hsmStatus", value: "disarmed" });
+  await vi.waitFor(() => expect(last()).toBe(dimmed));
+  expect(lit).not.toBe(dimmed);
+});
+
 // --- onSendToPlugin: the PI's mode/hsm payload, distinct and correct.
 // Proves both option lists are fetched and kept apart; the contents of
 // each are target.test.ts' business.

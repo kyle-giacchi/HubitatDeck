@@ -3,6 +3,7 @@ import { hub } from "../../src/hubitat/hub";
 import {
   activate,
   HSM_STATES,
+  isActive,
   isSceneDevice,
   looksStale,
   options,
@@ -93,6 +94,33 @@ it("flags a stale hsm value synchronously, at any status", () => {
 it("never flags a mode value, because checking one would need a live request", async () => {
   await connect();
   expect(looksStale("mode", "definitely-not-a-mode", "online")).toBe(false);
+});
+
+// --- isActive(): is the hub already in the state this key would set? ---
+
+it("is unknown until the hub has reported a state", () => {
+  expect(isActive("mode", "1")).toBeUndefined();
+  expect(isActive("hsm", "disarm")).toBeUndefined();
+});
+
+it("matches a mode by id or by name", async () => {
+  await connect(); // fake hub: mode 1 "Day" is active
+  expect(isActive("mode", "1")).toBe(true);
+  expect(isActive("mode", "Day")).toBe(true);
+  expect(isActive("mode", "2")).toBe(false);
+});
+
+it("matches an hsm state against what the hub reports", async () => {
+  const hubServer = await connect(); // starts disarmed
+  expect(isActive("hsm", "disarm")).toBe(true);
+  expect(isActive("hsm", "armAway")).toBe(false);
+
+  hubServer.emit({ source: "LOCATION", name: "hsmStatus", value: "armedAway" });
+  await vi.waitFor(() => expect(isActive("hsm", "armAway")).toBe(true));
+  expect(isActive("hsm", "disarm")).toBe(false);
+
+  hubServer.emit({ source: "LOCATION", name: "hsmStatus", value: "allDisarmed" });
+  await vi.waitFor(() => expect(isActive("hsm", "disarm")).toBe(true));
 });
 
 // --- activate(): two targets, two endpoints, no cross-contamination. ---
