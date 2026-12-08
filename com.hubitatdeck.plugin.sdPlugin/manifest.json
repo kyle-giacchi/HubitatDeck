@@ -10,7 +10,7 @@
   "Icon": "imgs/plugin/marketplace",
   "URL": "https://github.com/kyle-giacchi/HubitatDeck",
   "CodePath": "bin/plugin.js",
-  "Nodejs": { "Version": "24", "Debug": "enabled" },
+  "Nodejs": { "Version": "24" },
   "SDKVersion": 2,
   "Software": { "MinimumVersion": "7.1" },
   "OS": [

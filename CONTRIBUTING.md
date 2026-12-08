@@ -96,6 +96,9 @@ few seconds. Confirm with a fresh timestamp in
 `console.log`/`console.error` never reach that log. Use `streamDeck.logger`
 for anything you need to see.
 
+The manifest ships without `Nodejs.Debug`. To attach an inspector locally, add
+`"Debug": "enabled"` to the `Nodejs` block — don't commit it.
+
 `streamdeck validate` may reject `manifest.json`'s `Nodejs.Version: "24"` —
 `@elgato/schemas` lags and only allows `"20"`. That specific error is schema
 lag, not a bug to fix.
