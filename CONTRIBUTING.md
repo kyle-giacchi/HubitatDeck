@@ -13,11 +13,14 @@ npm test              # vitest run — the full suite
 npm run typecheck     # tsc --noEmit over src and tests
 npm run build         # rollup -> com.hubitatdeck.plugin.sdPlugin/bin/plugin.js
 npm run watch         # rebuild on change
+npm run reload        # build, then make Stream Deck actually load it
 ```
 
 Node 24 (what `manifest.json` declares) and Stream Deck software 7.1+. There
-is no lint step; `tsc` and the tests are the gate, and `.githooks/pre-commit`
-runs both so a red commit takes deliberate effort (`--no-verify`).
+is no lint step; `tsc` and the tests are the gate. `.githooks/pre-commit` runs
+both against the *staged* commit (unstaged and untracked work is stashed for
+the run), and CI (`.github/workflows/ci.yml`) runs them again on every push and
+PR.
 
 You need a real Hubitat hub with the Maker API enabled to exercise anything
 end to end. See the setup steps in [README.md](README.md). Tests run without
@@ -45,6 +48,18 @@ one — `tests/fixtures/fake-hub.ts` stands in.
     just on value-less buttons.
   - [ADR-0007](docs/adr/0007-simple-switch-is-deliberately-minimal.md) — Simple
     Switch never grows behaviour options; that's Device Control's job.
+  - [ADR-0008](docs/adr/0008-key-colour-language.md) — the key colour
+    language: border, gauge ring and text tint each mean one thing.
+  - [ADR-0009](docs/adr/0009-command-details-are-lazy-and-failures-are-cached.md) —
+    command argument details are fetched per device, on demand, and a failure
+    is cached on purpose.
+  - [ADR-0010](docs/adr/0010-local-hubs-stream-cloud-hubs-poll.md) — local
+    hubs stream over the event socket, cloud hubs poll every 30s. Both must
+    work.
+  - [ADR-0011](docs/adr/0011-hub-control-lights-only-the-active-target.md) —
+    Hub Control keys light only when the hub is in their mode/HSM state.
+  - [ADR-0012](docs/adr/0012-reconfigure-is-generation-guarded.md) — every
+    async continuation in `hub.ts` re-checks its generation before writing.
 
 If your change contradicts an ADR, that's fine — but write a new ADR arguing
 it, in the same file-per-decision format, rather than quietly working around
@@ -75,8 +90,13 @@ knowing:
   and is what the pre-commit hook runs.
 - The Maker API returns device `attributes` in two different shapes — an
   object map from `/devices/all`, an array from `/devices/{id}`. `parseDevice`
-  handles both, but the fake hub only serves the array shape. If you touch
-  parsing, test against a real captured payload.
+  handles both, but the fake hub only serves the array shape. Reading only
+  the array form fails silently: every device parses with zero attributes. If
+  you touch parsing, test against a real captured payload.
+- Event-socket frames are tested against real captures in
+  `tests/fixtures/eventsocket/*.jsonl`. Record more with
+  `node scripts/capture-events.mjs <hub-ip>` (change mode and arm HSM while it
+  runs), and review the file for device names before committing it.
 
 **Don't commit build output.** Anything under
 `com.hubitatdeck.plugin.sdPlugin/bin/` is generated and gitignored.
@@ -87,11 +107,12 @@ same commit takes three times as long to review.
 ## Debugging a live plugin
 
 **A rebuild is not a reload.** `npx streamdeck restart` and `npm run watch`'s
-auto-restart can both report success while the old bundle keeps running. If
-the plugin isn't picking up your build, find the plugin's node process, check
-its start time against your build, and kill it — Stream Deck respawns it in a
-few seconds. Confirm with a fresh timestamp in
-`com.hubitatdeck.plugin.sdPlugin/logs/com.hubitatdeck.plugin.0.log`.
+auto-restart can both report success while the old bundle keeps running. Use
+`npm run reload`: it builds, kills the plugin's node process (Stream Deck
+respawns it in a few seconds), and waits for the respawned plugin to write to
+`com.hubitatdeck.plugin.sdPlugin/logs/com.hubitatdeck.plugin.0.log`, then
+prints the tail. With the plugin folder symlinked into Stream Deck's
+`Plugins` folder, that is the live log.
 
 `console.log`/`console.error` never reach that log. Use `streamDeck.logger`
 for anything you need to see.
