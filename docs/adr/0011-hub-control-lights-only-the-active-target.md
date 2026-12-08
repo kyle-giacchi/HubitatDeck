@@ -15,6 +15,8 @@ seeds them from `/modes` and `/hsm`. Each target's `isActive` rule in
   `armingAway` match no key, so every HSM key goes dark during the exit delay.
 - **The key stores a mode id, and the socket reports a name.** `isActive`
   resolves the id through the cached mode list (`hub.modeName`).
+- **A deleted mode is not unknown.** Once a mode list has loaded without the
+  key's id, the key draws as missing.
 - **Unknown means lit.** `isActive` returns `undefined` when the state hasn't
   been read, for example on a hub without HSM or after a failed read. The key
   then renders lit as before, because a dark key would look like a fault.

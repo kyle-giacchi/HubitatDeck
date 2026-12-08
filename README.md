@@ -109,7 +109,9 @@ just **Device** and the shared Appearance options below.
 ### Hub Control
 
 Set the hub's **Mode** or arm/disarm **Hubitat Safety Monitor** with one
-press. The key shows whether the hub is currently in the chosen state.
+press. The key shows whether the hub is currently in the chosen state. If you
+delete a mode in Hubitat, a key still set to it shows as missing within about a
+minute (30 seconds on a cloud URL).
 
 - **Function** — Hub Mode or Safety Monitor.
 - **Set To** — the specific mode or HSM state, populated from your hub once

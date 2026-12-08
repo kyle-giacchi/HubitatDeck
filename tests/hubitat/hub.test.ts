@@ -1,5 +1,6 @@
 import dns, { type LookupOptions } from "node:dns";
 import { afterEach, expect, it, vi } from "vitest";
+import streamDeck from "@elgato/streamdeck";
 import { SAMPLE_DEVICES, startFakeHub, type FakeHub } from "../fixtures/fake-hub";
 import { CLOUD_POLL_MS, Hub, MODES_TTL_MS } from "../../src/hubitat/hub";
 
@@ -633,4 +634,62 @@ it("re-fetches device details after refresh()", async () => {
   const before = fake.requests.length;
   await hub.deviceDetails("4");
   expect(fake.requests.length).toBeGreaterThan(before);
+});
+
+it("logs one warning, not three, when the hub rejects a refresh", async () => {
+  fake = await startFakeHub({ errorStatus: 500 });
+  hub = new Hub();
+  const warn = vi.spyOn(streamDeck.logger, "warn");
+  await hub.configure({ apiUrl: fake.apiUrl, accessToken: fake.token });
+  expect(warn).toHaveBeenCalledTimes(1);
+  warn.mockRestore();
+});
+
+it("drops a deleted mode from a local hub's list without a reconnect", async () => {
+  fake = await startFakeHub();
+  hub = new Hub();
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
+  await hub.configure({ apiUrl: fake.apiUrl, accessToken: fake.token });
+  expect(hub.isMissingMode("2")).toBe(false);
+
+  const redraw = vi.fn();
+  hub.onLocation(redraw);
+  fake.setModes([{ id: 1, name: "Day", active: true }]);
+  await vi.advanceTimersByTimeAsync(MODES_TTL_MS);
+
+  await vi.waitFor(() => expect(hub.isMissingMode("2")).toBe(true));
+  expect(redraw).toHaveBeenCalled();
+});
+
+it("retries a failed re-read while the socket stays up", async () => {
+  fake = await startFakeHub();
+  hub = new Hub();
+  await hub.configure({ apiUrl: fake.apiUrl, accessToken: fake.token });
+  await vi.waitFor(() => expect(fake.connectionCount).toBe(1));
+  await new Promise((resolve) => setTimeout(resolve, 50)); // let the client see the open
+
+  fake.setErrorStatus(500);
+  await hub.refresh();
+  expect(hub.status).toBe("offline");
+
+  fake.setErrorStatus(undefined);
+  await vi.waitFor(() => expect(hub.status).toBe("online"), { timeout: 4000 });
+});
+
+it("reports unauthorized when a mode press finds the token revoked", async () => {
+  fake = await startFakeHub();
+  hub = new Hub();
+  await hub.configure({ apiUrl: fake.apiUrl, accessToken: fake.token });
+  fake.setToken("rotated");
+  expect(await hub.setMode("2")).toBe(false);
+  expect(hub.status).toBe("unauthorized");
+});
+
+it("forgets the old hub's devices when the credentials change", async () => {
+  fake = await startFakeHub();
+  fake2 = await startFakeHub({ errorStatus: 500 });
+  hub = new Hub();
+  await hub.configure({ apiUrl: fake.apiUrl, accessToken: fake.token });
+  await hub.configure({ apiUrl: fake2.apiUrl, accessToken: fake2.token });
+  expect(hub.devices()).toEqual([]);
 });

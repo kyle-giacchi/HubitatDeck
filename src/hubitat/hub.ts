@@ -74,6 +74,9 @@ export class Hub {
   #poll: ReturnType<typeof setInterval> | undefined;
   #retryTimer: ReturnType<typeof setTimeout> | undefined;
   #retryAttempt = 0;
+  #socketOpen = false;
+  /** Background reads that are currently failing, so each is logged once. */
+  readonly #warned = new Set<string>();
   #status: ConnectionStatus = "unconfigured";
   // Bumped by dispose() so an in-flight configure()/#refresh() from a
   // superseded call can tell it no longer owns the hub and bail instead of
@@ -117,6 +120,11 @@ export class Hub {
    *  only changes when the user edits modes, and refresh() reloads it. */
   modeName(id: string): string | undefined {
     return this.#modes?.value.find((m) => m.id === id)?.name;
+  }
+
+  /** True only once a mode list has loaded and `id` is not in it. */
+  isMissingMode(id: string): boolean {
+    return this.#modes !== undefined && this.modeName(id) === undefined;
   }
 
   onLocation(listener: () => void): () => void {
@@ -181,6 +189,9 @@ export class Hub {
       return;
     }
 
+    // A different hub: its devices must not be drawn, or commanded, as this one's.
+    // `undefined` is first run or reconnect(), where the old state is still right.
+    const switched = this.#credentials !== undefined && this.#credentials !== credentials;
     this.dispose();
     this.#credentials = credentials;
     const generation = this.#generation;
@@ -190,6 +201,7 @@ export class Hub {
     // Report it as "not set up" rather than crashing or retrying forever.
     if (!apiUrl || !accessToken || !isValidApiUrl(apiUrl)) {
       this.#setStatus("unconfigured");
+      if (switched) this.#store.replaceAll([]);
       return;
     }
 
@@ -197,6 +209,7 @@ export class Hub {
     this.#client = client;
     this.#retryAttempt = 0;
     this.#setStatus("connecting");
+    if (switched) this.#store.replaceAll([]);
 
     await this.#start(apiUrl, client, generation);
   }
@@ -218,12 +231,17 @@ export class Hub {
       }
       return;
     }
+    this.#retryAttempt = 0;
 
     if (isCloudUrl(apiUrl)) {
       // No local event socket over cloud; fall back to polling.
       this.#poll = setInterval(() => void this.#refresh(generation), CLOUD_POLL_MS);
       return;
     }
+
+    // Mode edits send no event, so re-read the list: otherwise a deleted or
+    // renamed mode stays cached until the socket next reconnects.
+    this.#poll = setInterval(() => void this.#loadModes(), MODES_TTL_MS);
 
     // The socket has no replay, so everything the hub changed while it was down
     // is only recoverable by re-reading every device on each *re*-connect. The
@@ -238,15 +256,30 @@ export class Hub {
       onStatus: (status) => {
         if (generation !== this.#generation) return; // socket outlived its configure()
         if (this.#status === "unauthorized") return;
+        this.#socketOpen = status === "online";
+        clearTimeout(this.#retryTimer);
+        this.#setStatus(status);
         if (status === "online") {
-          if (opened) void this.#refresh(generation);
+          if (opened) void this.#resync(generation);
           opened = true;
         }
-        this.#setStatus(status);
       },
     });
     this.#socket = socket;
     socket.start();
+  }
+
+  /** A re-read while the socket is up. The socket only reports its own state, so
+   *  a failed read would otherwise leave keys offline until the socket drops. */
+  async #resync(generation: number): Promise<void> {
+    clearTimeout(this.#retryTimer);
+    if (await this.#refresh(generation)) {
+      this.#retryAttempt = 0;
+      return;
+    }
+    if (generation !== this.#generation || this.#status !== "offline" || !this.#socketOpen) return;
+    clearTimeout(this.#retryTimer);
+    this.#retryTimer = setTimeout(() => void this.#resync(generation), backoffDelay(this.#retryAttempt++));
   }
 
   /** Returns false when the refresh failed or was superseded. Sets status as a side effect. */
@@ -255,12 +288,10 @@ export class Hub {
     // All three in parallel: one round trip on connect and every cloud poll,
     // not two. Mode and HSM are read before going online, so a Hub Control
     // key's first lit draw is already right. Neither failure fails the
-    // refresh: HSM may simply not be set up.
+    // refresh: HSM may simply not be set up. They are logged only once the
+    // device list has landed, so an unreachable hub is one warning, not three.
     const client = this.#client;
-    const location = Promise.all([
-      client.listModes().catch((e: unknown) => (logFailure("mode list", e), undefined)),
-      client.getHsm().catch((e: unknown) => (logFailure("HSM state", e), undefined)),
-    ]);
+    const location = Promise.allSettled([client.listModes(), client.getHsm()]);
     try {
       const devices = await client.listDevices();
       const [modes, hsm] = await location;
@@ -268,10 +299,13 @@ export class Hub {
       // An older overlapping #refresh() can resolve after a newer one already
       // saw a 401 and set unauthorized; don't let its stale 200 clear that.
       if (this.#status === "unauthorized") return false;
-      if (modes?.length) this.#modes = { at: Date.now(), value: modes };
+      const list = this.#settled("mode list", modes);
+      const state = this.#settled("HSM state", hsm);
+      const changed = list?.length ? this.#setModes(list) : false;
       this.#setLocation(
-        modes?.find((m) => m.active)?.name ?? this.#mode,
-        hsm && hsm !== "unknown" ? hsm : this.#hsmStatus,
+        list?.find((m) => m.active)?.name ?? this.#mode,
+        state && state !== "unknown" ? state : this.#hsmStatus,
+        changed,
       );
       this.#store.replaceAll(devices);
       this.#setStatus("online");
@@ -296,9 +330,9 @@ export class Hub {
    *  in Hubitat is otherwise invisible until the user re-saves their token —
    *  this is what the property inspector's refresh button calls. */
   async refresh(): Promise<void> {
-    this.#modes = undefined;
     this.#details.clear();
-    await this.#refresh(this.#generation);
+    if (this.#socketOpen) await this.#resync(this.#generation);
+    else await this.#refresh(this.#generation);
   }
 
   /** Tears the connection down and builds it again from the same settings.
@@ -362,58 +396,31 @@ export class Hub {
   }
 
   async send(id: DeviceId, command: string, value?: string | number): Promise<boolean> {
-    if (!this.#client || this.#status === "unauthorized" || this.#status === "unconfigured") {
-      return false;
-    }
     // The staleness guard from ADR-0002: does this device still report this
     // command. One check here covers every caller, instead of each deciding
     // it — or not — on its own.
     const device = this.#store.get(id);
     if (!device || !commandsFor(device).includes(command)) return false;
 
-    const generation = this.#generation;
-    try {
-      await this.#client.sendCommand(id, command, value);
-    } catch (error) {
-      logFailure(`command ${command} on device ${id}`, error);
-      if (generation === this.#generation && error instanceof HubitatAuthError) {
-        this.#clearPoll();
-        this.#setStatus("unauthorized");
-      }
-      // A transient send failure does not mean the hub is down: the socket
-      // (or the poll loop) is the source of truth for connectivity status,
-      // and it will report offline itself if the hub is really unreachable.
-      return false;
-    }
-    if (generation !== this.#generation) return false; // dispose()/configure() ran while the command was in flight
+    const argument = value === "" ? undefined : value; // a blank box is no argument
+    const sent = await this.#write(`command ${command} on device ${id}`, (client) =>
+      client.sendCommand(id, command, argument),
+    );
+    if (!sent) return false;
 
-    for (const [attribute, applied] of OPTIMISTIC[command]?.(value) ?? []) {
+    for (const [attribute, applied] of OPTIMISTIC[command]?.(argument) ?? []) {
       this.#store.applyEvent({ source: "LOCAL", name: attribute, value: String(applied), deviceId: id });
     }
     return true;
   }
 
   async modes(): Promise<Mode[]> {
-    if (!this.#client) return [];
     if (this.#modes && Date.now() - this.#modes.at < MODES_TTL_MS) return this.#modes.value;
-    const value = await this.#client.listModes().catch((error: unknown) => {
-      logFailure("mode list", error);
-      return [] as Mode[];
-    });
-    // Don't cache a failure: the next caller should retry, not wait out the TTL.
-    if (value.length > 0) this.#modes = { at: Date.now(), value };
-    return value;
+    return await this.#loadModes();
   }
 
   async setMode(id: string): Promise<boolean> {
-    if (!this.#client) return false;
-    return await this.#client.setMode(id).then(
-      () => true,
-      (error: unknown) => {
-        logFailure(`set mode ${id}`, error);
-        return false;
-      },
-    );
+    return await this.#write(`set mode ${id}`, (client) => client.setMode(id));
   }
 
   async hsm(): Promise<string> {
@@ -428,14 +435,73 @@ export class Hub {
   }
 
   async setHsm(state: string): Promise<boolean> {
-    if (!this.#client) return false;
-    return await this.#client.setHsm(state).then(
-      () => true,
-      (error: unknown) => {
-        logFailure(`set HSM to ${state}`, error);
-        return false;
-      },
-    );
+    return await this.#write(`set HSM to ${state}`, (client) => client.setHsm(state));
+  }
+
+  /** Every command to the hub goes through here, so a rejected token is
+   *  reported the same way whichever key found it. False when it failed, or
+   *  when dispose()/configure() ran while it was in flight. */
+  async #write(what: string, request: (client: HubitatClient) => Promise<void>): Promise<boolean> {
+    if (!this.#client || this.#status === "unauthorized" || this.#status === "unconfigured") {
+      return false;
+    }
+    const generation = this.#generation;
+    try {
+      await request(this.#client);
+    } catch (error) {
+      logFailure(what, error);
+      if (generation === this.#generation && error instanceof HubitatAuthError) {
+        this.#clearPoll();
+        this.#setStatus("unauthorized");
+      }
+      // A transient failure does not mean the hub is down: the socket (or the
+      // poll loop) is the source of truth for connectivity status.
+      return false;
+    }
+    return generation === this.#generation;
+  }
+
+  async #loadModes(): Promise<Mode[]> {
+    if (!this.#client) return [];
+    const generation = this.#generation;
+    try {
+      const value = await this.#client.listModes();
+      // Don't cache a failure: the next caller should retry, not wait out the TTL.
+      if (generation === this.#generation && value.length > 0) {
+        this.#warned.delete("mode list");
+        const changed = this.#setModes(value);
+        this.#setLocation(value.find((m) => m.active)?.name ?? this.#mode, this.#hsmStatus, changed);
+      }
+      return value;
+    } catch (error) {
+      if (generation === this.#generation) this.#warnOnce("mode list", error);
+      return [];
+    }
+  }
+
+  /** Returns whether any mode was added, removed or renamed. */
+  #setModes(value: Mode[]): boolean {
+    const names = (modes: Mode[]) => JSON.stringify(modes.map((m) => [m.id, m.name]));
+    const changed = !this.#modes || names(this.#modes.value) !== names(value);
+    this.#modes = { at: Date.now(), value };
+    return changed;
+  }
+
+  #settled<T>(what: string, result: PromiseSettledResult<T>): T | undefined {
+    if (result.status === "rejected") {
+      this.#warnOnce(what, result.reason);
+      return undefined;
+    }
+    this.#warned.delete(what);
+    return result.value;
+  }
+
+  /** For reads that repeat on a timer: a hub without HSM would otherwise warn
+   *  on every cloud poll, forever. */
+  #warnOnce(what: string, error: unknown): void {
+    if (this.#warned.has(what)) return;
+    this.#warned.add(what);
+    logFailure(what, error);
   }
 
   dispose(): void {
@@ -445,6 +511,8 @@ export class Hub {
     this.#clearPoll();
     clearTimeout(this.#retryTimer);
     this.#retryTimer = undefined;
+    this.#socketOpen = false;
+    this.#warned.clear();
     this.#client = undefined;
     this.#credentials = undefined;
     this.#modes = undefined;
@@ -458,8 +526,9 @@ export class Hub {
     else if (event.name === "hsmStatus") this.#setLocation(this.#mode, event.value);
   }
 
-  #setLocation(mode: string | undefined, hsmStatus: string | undefined): void {
-    if (mode === this.#mode && hsmStatus === this.#hsmStatus) return;
+  /** `force` redraws when the mode list changed but the current state did not. */
+  #setLocation(mode: string | undefined, hsmStatus: string | undefined, force = false): void {
+    if (!force && mode === this.#mode && hsmStatus === this.#hsmStatus) return;
     this.#mode = mode;
     this.#hsmStatus = hsmStatus;
     for (const listener of this.#locationListeners) {

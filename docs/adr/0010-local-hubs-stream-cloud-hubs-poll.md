@@ -15,6 +15,10 @@ must keep working; a change tested on one is half-tested.
 - **Every refresh re-reads hub-wide state.** `#refresh()` also reads the mode
   list and HSM status (ADR-0011). It runs on connect, on every reconnect and on
   every cloud poll, so a cloud poll is three requests.
+- **Local hubs poll the mode list only.** Editing modes sends no event, so
+  `/modes` is re-read every `MODES_TTL_MS` (60s). A press never waits on it.
+- **A failed re-read retries.** While the socket is up, a failed refresh
+  retries with the same backoff as the first connect.
 - **Units only come from the socket.** The REST device list has no units.
   `DeviceStore.replaceAll` carries the socket's units across a re-read, and a
   cloud hub never has any.

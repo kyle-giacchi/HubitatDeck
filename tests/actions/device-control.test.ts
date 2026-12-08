@@ -609,3 +609,17 @@ it("seeds the picker from the bulb's colour, but not in colour-temperature mode"
     spy.mockRestore();
   }
 });
+
+it("never turns a blank value or an empty cycle list into 0", () => {
+  const dimmer: Device = {
+    id: "1",
+    name: "Dimmer",
+    label: "Dimmer",
+    room: "",
+    capabilities: ["Switch", "SwitchLevel"],
+    commands: ["setLevel"],
+    attributes: {},
+  };
+  expect(resolvePress(dimmer, { tapBehavior: "set", command: "setLevel", value: "" })?.value).toBe("");
+  expect(resolvePress(dimmer, { tapBehavior: "cycle", command: "setLevel", cycleValues: "" })).toBeUndefined();
+});

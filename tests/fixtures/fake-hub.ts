@@ -88,6 +88,7 @@ export type FakeHub = {
   readonly connectionCount: number;
   emit(event: object): void;
   setDevices(devices: unknown[]): void;
+  setModes(modes: unknown[]): void;
   /** Changes the token every subsequent request must present, e.g. to simulate rotation/revocation. */
   setToken(token: string): void;
   /** Makes every subsequent request fail with this status (socket connections are unaffected). Pass undefined to go back to normal. */
@@ -104,6 +105,10 @@ export async function startFakeHub(
   let token = opts.token ?? "test-token";
   let errorStatus = opts.errorStatus;
   let devices: unknown[] = structuredClone(SAMPLE_DEVICES);
+  let modes: unknown[] = [
+    { id: 1, name: "Day", active: true },
+    { id: 2, name: "Night", active: false },
+  ];
   const requests: string[] = [];
   const sockets = new Set<WebSocket>();
 
@@ -126,12 +131,7 @@ export async function startFakeHub(
       res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(body));
 
     if (path === "/devices/all") return json(devices);
-    if (path === "/modes") {
-      return json([
-        { id: 1, name: "Day", active: true },
-        { id: 2, name: "Night", active: false },
-      ]);
-    }
+    if (path === "/modes") return json(modes);
     // A hub without HSM installed answers /hsm with an error.
     if (path === "/hsm") return opts.noHsm ? res.writeHead(404).end() : json({ hsm: "disarmed" });
 
@@ -189,6 +189,9 @@ export async function startFakeHub(
     },
     setDevices: (d) => {
       devices = d;
+    },
+    setModes: (m) => {
+      modes = m;
     },
     setToken: (t) => {
       token = t;

@@ -230,7 +230,8 @@
 
         const write = () => {
           const stages = [...(tuning[attribute] ?? [])];
-          stages[stage.index] = { at: Number(at.value), color: color.value };
+          // Number("") is 0: an emptied box means our default, not a cutoff of 0.
+          stages[stage.index] = { at: at.value === "" ? stage.at : Number(at.value), color: color.value };
           saveTuning({ ...tuning, [attribute]: stages });
         };
         at.addEventListener("change", write);

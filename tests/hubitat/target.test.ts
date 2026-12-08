@@ -101,9 +101,11 @@ it("flags a stale hsm value synchronously, at any status", () => {
   expect(looksStale("hsm", "not-a-state", "connecting")).toBe(true);
 });
 
-it("never flags a mode value, because checking one would need a live request", async () => {
+it("flags a mode only once a loaded list does not contain it", async () => {
+  expect(looksStale("mode", "99", "connecting")).toBe(false);
   await connect();
-  expect(looksStale("mode", "definitely-not-a-mode", "online")).toBe(false);
+  expect(looksStale("mode", "99", "online")).toBe(true);
+  expect(looksStale("mode", "1", "online")).toBe(false);
 });
 
 // --- isActive(): is the hub already in the state this key would set? ---

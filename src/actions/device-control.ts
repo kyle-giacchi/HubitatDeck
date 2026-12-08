@@ -62,7 +62,8 @@ export function attributesFor(device: Device): string[] {
  *  hub is sent cannot disagree. */
 function clamp(command: string, value: string | number | undefined): string | number | undefined {
   const arg = commandArg(command);
-  if (value === undefined || arg === undefined || !("min" in arg)) return value;
+  // Number("") is 0: a blank box must not become "set to 0".
+  if (value === undefined || value === "" || arg === undefined || !("min" in arg)) return value;
   const n = Number(value);
   return Number.isNaN(n) ? value : Math.min(Math.max(n, arg.min), arg.max);
 }
@@ -160,6 +161,8 @@ export function resolvePress(
   if (behavior === "cycle") {
     const attribute = attributeForCommand(command);
     const values = parseCycleValues(settings.cycleValues);
+    // No list and no reading: nextCycleValue would invent a 0 and turn the light off.
+    if (values.length === 0 && Number.isNaN(Number(device.attributes[attribute]))) return undefined;
     const current = Number(device.attributes[attribute]);
     const next = nextCycleValue(values, Number.isNaN(current) ? undefined : current);
     return { command, value: clamp(command, next) };
@@ -175,6 +178,8 @@ export function resolvePress(
 @action({ UUID: "com.hubitatdeck.plugin.device-control" })
 export class DeviceControl extends DeviceKey<DeviceControlSettings> {
   readonly #timers = new Map<string, ReturnType<typeof createPressTimer>>();
+  /** Counts panel pushes, so a slow follow-up can tell it has been overtaken. */
+  #pushes = 0;
 
   /** The only action with a press, so the only one with a timer to release
    *  alongside the subscription the base class owns. */
@@ -234,6 +239,7 @@ export class DeviceControl extends DeviceKey<DeviceControlSettings> {
      *  refuses would loop forever. */
     refine = true,
   ): Promise<void> {
+    const push = ++this.#pushes;
     const selected = settings.deviceId ? hub.device(settings.deviceId) : undefined;
     const details = selected ? hub.cachedDeviceDetails(selected.id) : undefined;
     const commands = selected ? commandsFor(selected) : [];
@@ -336,7 +342,11 @@ export class DeviceControl extends DeviceKey<DeviceControlSettings> {
     // free text to a real range or enum when the per-device fetch lands.
     if (refine && selected && !details) {
       const pushed = settings;
-      void hub.deviceDetails(selected.id).then(() => this.#sendOptions(panel, pushed, false));
+      void hub.deviceDetails(selected.id).then(() => {
+        // A newer push (an edit, or another key's panel) owns the panel now.
+        // Re-sending `pushed` would show, and could save, outdated settings.
+        if (push === this.#pushes) return this.#sendOptions(panel, pushed, false);
+      });
     }
   }
 
