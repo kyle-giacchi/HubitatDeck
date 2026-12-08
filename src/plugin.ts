@@ -41,5 +41,11 @@ streamDeck.settings.onDidReceiveGlobalSettings<GlobalSettings>(async (ev) => {
   await hub.configure(ev.settings);
 });
 
+// A sleeping PC can strand the event socket half-open (see hub.reconnect).
+streamDeck.system.onSystemDidWakeUp(() => {
+  streamDeck.logger.info("System woke from sleep, reconnecting to the hub");
+  void hub.reconnect();
+});
+
 await streamDeck.connect();
 await streamDeck.settings.getGlobalSettings<GlobalSettings>();

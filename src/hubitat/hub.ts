@@ -52,6 +52,8 @@ export class Hub {
   // clobbering whatever the newer call set up.
   #generation = 0;
   #credentials: string | undefined;
+  /** What configure() last ran with, so reconnect() can run it again. */
+  #settings: GlobalSettings = {};
   #defaultOnStateAccentColor: string | undefined;
   #temperatureUnit: "F" | "C" | undefined;
   /** The tuning as last applied, serialised — see `configure`. */
@@ -92,6 +94,7 @@ export class Hub {
   }
 
   async configure(settings: GlobalSettings): Promise<void> {
+    this.#settings = settings;
     const { apiUrl, accessToken, defaultOnStateAccentColor } = settings;
     // Read regardless of whether the credentials dedupe below returns early —
     // a colour-only save must not need a no-op credential re-save to land.
@@ -225,6 +228,16 @@ export class Hub {
     this.#modes = undefined;
     this.#details.clear();
     await this.#refresh(this.#generation);
+  }
+
+  /** Tears the connection down and builds it again from the same settings.
+   *  After the PC sleeps, the event socket can be left half-open: no close
+   *  ever fires, status stays online, and every key freezes on pre-sleep
+   *  state. Only a fresh socket and a re-read of the device list recover it. */
+  async reconnect(): Promise<void> {
+    if (!this.#client) return; // nothing was running, so nothing to restore
+    this.#credentials = undefined; // defeats configure()'s unchanged-credentials dedupe
+    await this.configure(this.#settings);
   }
 
   device(id: DeviceId): Device | undefined {

@@ -288,6 +288,27 @@ it("re-configuring with unchanged credentials makes no hub request at all", asyn
   expect(fake.connectionCount).toBe(1); // and the live socket was never dropped
 });
 
+it("reconnect() replaces the socket and re-reads devices, despite unchanged credentials", async () => {
+  fake = await startFakeHub();
+  hub = new Hub();
+  await hub.configure({ apiUrl: fake.apiUrl, accessToken: fake.token });
+  await vi.waitFor(() => expect(hub.status).toBe("online"));
+  const listRequests = () => fake.requests.filter((r) => r.includes("/devices/all")).length;
+  const before = listRequests();
+
+  await hub.reconnect();
+
+  expect(listRequests()).toBe(before + 1);
+  await vi.waitFor(() => expect(hub.status).toBe("online"));
+  await vi.waitFor(() => expect(fake.connectionCount).toBe(1)); // the old socket closed, not leaked
+});
+
+it("reconnect() does nothing when the hub was never configured", async () => {
+  hub = new Hub();
+  await hub.reconnect();
+  expect(hub.status).toBe("unconfigured");
+});
+
 it("modes() reads the hub once and serves the cache until the TTL expires", async () => {
   fake = await startFakeHub();
   hub = new Hub();
