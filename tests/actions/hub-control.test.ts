@@ -181,6 +181,24 @@ it("dims a key whose target is not the current state, and relights it on the soc
   expect(lit).not.toBe(dimmed);
 });
 
+it("renders lit while the HSM state is unknown, as before tracking (ADR-0011)", async () => {
+  fake = await startFakeHub({ noHsm: true });
+  await hub.configure({ apiUrl: fake.apiUrl, accessToken: fake.token });
+  await vi.waitFor(() => expect(fake?.connectionCount).toBe(1));
+
+  const control = new HubControl();
+  const action = fakeAction("ctx-unknown");
+  control.onWillAppear({ action, payload: { settings: { target: "hsm", value: "armAway" } } } as never);
+  const last = () => decode(action.setImage.mock.calls.at(-1)?.[0] as string);
+  await vi.waitFor(() => expect(hub.hsmStatus).toBeUndefined());
+  const unknown = last();
+
+  // Becoming the known active state must not change the image: it was lit already.
+  fake.emit({ source: "LOCATION", name: "hsmStatus", value: "armedAway" });
+  await vi.waitFor(() => expect(hub.hsmStatus).toBe("armedAway"));
+  expect(last()).toBe(unknown);
+});
+
 // --- onSendToPlugin: the PI's mode/hsm payload, distinct and correct.
 // Proves both option lists are fetched and kept apart; the contents of
 // each are target.test.ts' business.

@@ -36,7 +36,8 @@ no need to close and reopen the panel.
 live event socket to the hub, so keys update instantly. A cloud URL
 (`*.hubitat.com`) has no event socket available to it and falls back to
 polling the hub every 30 seconds instead — device state on the key can lag
-by up to that long.
+by up to that long. That includes Hub Control: after you press a Mode or
+Safety Monitor key, it lights at the next poll.
 
 ## Installing the plugin
 

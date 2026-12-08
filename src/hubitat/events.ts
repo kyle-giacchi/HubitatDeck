@@ -73,6 +73,7 @@ export class EventSocket {
       // Drop handlers first so the close does not trigger a reconnect.
       this.#ws.onclose = null;
       this.#ws.onerror = null;
+      this.#ws.onmessage = null; // a closing socket can still deliver a buffered frame
       this.#ws.close();
       this.#ws = undefined;
     }
@@ -91,6 +92,7 @@ export class EventSocket {
     if (this.#ws) {
       this.#ws.onclose = null;
       this.#ws.onerror = null;
+      this.#ws.onmessage = null; // a closing socket can still deliver a buffered frame
       this.#ws.close();
       this.#ws = undefined;
     }

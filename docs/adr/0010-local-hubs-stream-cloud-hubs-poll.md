@@ -24,4 +24,4 @@ must keep working; a change tested on one is half-tested.
   `hub.reconnect()`, and `EventSocket` reopens after `SILENCE_MS` (10 minutes)
   with no message. A quiet house trips the silence timer when nothing is wrong.
   That is accepted: the reopen keeps the status `online`, and the re-read it
-  triggers is one request.
+  triggers is one refresh (three requests).

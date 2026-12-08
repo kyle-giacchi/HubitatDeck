@@ -31,6 +31,10 @@ are grouped because their values all look alike (short strings and integers),
 so a value left over from one target would silently act on another (see
 ADR-0003). Scenes are not targets — see **Scene**.
 
+**Active** — a Hub Target value is active when the hub is currently in that
+state. A Hub Control key is lit only while its value is active, or while the
+hub's state is not known yet (see ADR-0011).
+
 **Scene** — Hubitat has no scene API. A scene activator is just a switch whose
 *driver name* mentions "Scene", turned on to fire. That heuristic lives in
 `isSceneDevice` and is the only definition we have. A scene is *fired, not

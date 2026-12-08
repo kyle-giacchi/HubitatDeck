@@ -15,11 +15,13 @@ every rule to every changed file. A finding names the rule.
 - **Key binding.** An action implements `bind` and does not re-implement
   `onWillAppear` / `onDidReceiveSettings` / `onWillDisappear`. An override calls
   `super`.
-- **Generation guard.** Every new `await` in `hub.ts` that is followed by a
-  state write re-checks the generation (ADR-0012).
-- **Both transports.** A change to how state reaches a key works on the local
-  socket *and* the 30s cloud poll. If cloud users need an immediate update, add
-  an `OPTIMISTIC` entry (ADR-0010).
+- **Generation guard.** In `hub.ts`, every new `await` followed by a state
+  write re-checks the generation (ADR-0012). Socket callbacks need no check:
+  `configure()` stops the old socket before it can deliver.
+- **Both transports.** A change to how state reaches a key, device or
+  hub-wide, works on the local socket *and* the 30s cloud poll. A cloud lag is
+  acceptable when an ADR and the README both state it. Otherwise add an
+  `OPTIMISTIC` entry (ADR-0010).
 - **Absent details.** Code that reads Command Details or HSM/mode state works
   when they are `undefined` (ADR-0009, ADR-0011).
 - **Global settings.** Credentials and render defaults are global settings,
@@ -49,9 +51,12 @@ with `<option>` children. Scripts load from `ui/lib/`, never a CDN (ADR-0004).
 
 - Every behaviour claim the diff adds to or leaves in `README.md` is true of the
   code after the diff. Look at the README sections for the touched actions, not
-  only the changed lines.
+  only the changed lines. A user-visible behaviour or limit the diff introduces
+  is in the README.
 - A diff that contradicts an ADR either writes a new ADR or is a finding.
-- A new domain word is in `CONTEXT.md`, or uses one already there.
+- A new domain word is in `CONTEXT.md`, or the diff uses one already there. A
+  domain word is one a setting, an exported name or an ADR title is built on.
+  Implementation terms (a timer, an event's wire name) are not domain words.
 
 ## Tests
 

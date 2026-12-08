@@ -50,8 +50,9 @@ const OPTIMISTIC: Record<string, Optimistic> = {
   setColor: setsColor,
   setColorTemperature: (value) =>
     value === undefined ? [] : [["colorTemperature", value], ["colorMode", "CT"]],
-  setHue: sets("hue"),
-  setSaturation: sets("saturation"),
+  // Hue and saturation only mean anything in RGB mode; leave a CT bulb in CT and the ring keeps the old colour.
+  setHue: (value) => (value === undefined ? [] : [["hue", value], ["colorMode", "RGB"]]),
+  setSaturation: (value) => (value === undefined ? [] : [["saturation", value], ["colorMode", "RGB"]]),
 };
 
 /** Every hub call below swallows its failure so one bad request cannot take the

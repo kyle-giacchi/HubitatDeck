@@ -99,7 +99,7 @@ export async function startFakeHub(
   /** `port` pins the listener so a hub can be stopped and brought back up on the
    *  same address, which is what a hub reboot looks like to the plugin. Omit it
    *  (the default) to take any free ephemeral port. */
-  opts: { token?: string; errorStatus?: number; port?: number } = {},
+  opts: { token?: string; errorStatus?: number; port?: number; noHsm?: boolean } = {},
 ): Promise<FakeHub> {
   let token = opts.token ?? "test-token";
   let errorStatus = opts.errorStatus;
@@ -132,7 +132,8 @@ export async function startFakeHub(
         { id: 2, name: "Night", active: false },
       ]);
     }
-    if (path === "/hsm") return json({ hsm: "disarmed" });
+    // A hub without HSM installed answers /hsm with an error.
+    if (path === "/hsm") return opts.noHsm ? res.writeHead(404).end() : json({ hsm: "disarmed" });
 
     // Registered ahead of the command catch-all: "/devices/1/commands" is
     // shaped exactly like "send the command named `commands`", and the

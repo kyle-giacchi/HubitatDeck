@@ -26,10 +26,10 @@ function isHsmState(value: string): boolean {
   return HSM_STATES.some((s) => s.value === value);
 }
 
-/** Everything that varies per target. Keeping the four rules for a target
- *  adjacent — rather than as four separate switches spread across an action —
+/** Everything that varies per target. Keeping the rules for a target
+ *  adjacent — rather than as separate switches spread across an action —
  *  is the point: a new target cannot be half-added, because the type demands
- *  all four and the compiler enforces it. */
+ *  every rule and the compiler enforces it. */
 type TargetRules = {
   /** Options to offer in the property inspector. */
   options(): TargetOption[] | Promise<TargetOption[]>;
