@@ -1,3 +1,4 @@
+import streamDeck from "@elgato/streamdeck";
 import { expect, it, vi } from "vitest";
 import { DeviceKey, RenderedAction } from "../../src/actions/rendered-action";
 import type { IconOptions } from "../../src/render/icon";
@@ -309,4 +310,27 @@ it("hands the key's title to bind, and rebinds only when it actually changes", (
   probe.onWillDisappear({ action, payload: { settings: { label: "a" } } } as never);
   appear(probe, action, { label: "a" });
   expect(probe.titles).toEqual(["", "Porch", ""]);
+});
+
+it("previews with the title of the key whose panel is open", async () => {
+  class Titled extends RenderedAction<{ label?: string }> {
+    protected override bind(_s: { label?: string }, setImage: (image: string) => void, title = ""): () => void {
+      setImage(`titled:${title}`);
+      return () => {};
+    }
+    send = () => this.push({}, { event: "targets", targets: [], current: "" });
+  }
+  const open = vi.spyOn(streamDeck.ui, "action", "get").mockReturnValue({ id: "k" } as never);
+  const sent = vi.spyOn(streamDeck.ui, "sendToPropertyInspector").mockResolvedValue(undefined);
+  const key = new Titled();
+  key.onTitleParametersDidChange({
+    action: { id: "k", setImage: vi.fn() },
+    payload: { settings: {}, title: "Porch" },
+  } as never);
+
+  await key.send();
+
+  expect(sent.mock.lastCall![0]).toMatchObject({ preview: "titled:Porch" });
+  open.mockRestore();
+  sent.mockRestore();
 });

@@ -29,8 +29,8 @@
     </sdpi-item>
 
     <!-- Whether the reading is drawn at all, and everything about how it
-         reads once it is. This select gates the four rows below it (see
-         applyTextVisibility), so it has to sit above them — they used to be
+         reads once it is. This select gates the rows below it, so it has to
+         sit above them — they used to be
          split across two sections, which left Decimals appearing and
          disappearing from a control the user had to scroll past to reach. -->
     <sdpi-item label="Show Attribute as text">
@@ -181,13 +181,6 @@
       let accentByValue;
       // The colour the selected bulb is showing now, for an unset swatch.
       let colorSeed;
-      // Whether the chosen attribute reads as a number, and whether it is a
-      // temperature. Both from the plugin's keyControls — the panel used to
-      // guess numeric from the reading, which cannot tell "72" the temperature
-      // from "72" the driver's own name for a state.
-      let numeric = true;
-      let isTemperature = false;
-
       // The settings most recently delivered, so a write from this panel (the
       // merged command select, the cycle checkbox — neither carries `setting`,
       // since one user action has to update tapBehavior and command together)
@@ -317,25 +310,7 @@
         document.getElementById("accentColorItem").style.display =
           currentSettings.accentStyle === "custom" ? "" : "none";
         setAccentDefaultLabel(accentByValue);
-
-        applyTextVisibility();
       }
-
-      // Everything below "Show Attribute as text" describes text, so none of it
-      // belongs on a key that draws none. "Automatic" draws it for a number
-      // only, which is exactly what `numeric` already says.
-      function applyTextVisibility() {
-        const style = document.getElementById("textStyle").value;
-        const drawn = style === "on" || (style === "" && numeric);
-        document.getElementById("textSizeItem").style.display = drawn ? "" : "none";
-        // A word has no decimals and no unit: the key prints "Open" verbatim.
-        document.getElementById("decimalsItem").style.display = drawn && numeric ? "" : "none";
-        // Only temperature has a suffix worth arguing about — "%" and "W" are
-        // the attribute's own and not the user's to override.
-        document.getElementById("unitStyleItem").style.display =
-          drawn && isTemperature ? "" : "none";
-      }
-      document.getElementById("textStyle").addEventListener("change", applyTextVisibility);
 
       // Neither control carries `setting`: picking a command has to write
       // tapBehavior alongside it in one settings object, and the checkbox has
@@ -421,11 +396,14 @@
           : "none";
         document.getElementById("currentValue").textContent =
           payload.current === "" ? "no reading yet" : payload.current;
-        numeric = payload.numeric !== false;
-        isTemperature = payload.temperature === true;
+        // Which rows matter is the plugin's answer (keyControls); only apply it.
+        const show = (id, visible) => (document.getElementById(id).style.display = visible ? "" : "none");
+        show("textSizeItem", payload.textSize);
+        show("decimalsItem", payload.decimals);
+        show("unitStyleItem", payload.unitLabel);
         // Drives the accent-colour ramp too (see accentFor), so it stays
         // visible even when the reading itself is icon-only.
-        document.getElementById("tempUnitItem").style.display = isTemperature ? "" : "none";
+        show("tempUnitItem", payload.temperature);
 
         // No arc is possible for this device, so the control that turns one off
         // has nothing to turn off — see keyControls.

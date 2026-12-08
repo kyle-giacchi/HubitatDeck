@@ -10,9 +10,10 @@ import type { JsonObject } from "@elgato/utils";
 
 import { hub } from "../hubitat/hub";
 import type { Device } from "../hubitat/types";
-import { GLYPH_OPTIONS, primaryAttributeFor } from "../render/glyph";
-import { deviceIconState, renderIcon, type IconOptions } from "../render/icon";
-import { keyControls, temperatureUnitFrom, TUNABLE_LADDERS } from "../render/style";
+import { GLYPH_OPTIONS } from "../render/glyph";
+import { deviceIconState, keyControls, renderIcon, type IconOptions } from "../render/icon";
+import { look, onLook } from "../render/look";
+import { temperatureUnitFrom, TUNABLE_LADDERS } from "../render/style";
 import { CLEAR_ICON, OPTION_REQUESTS, type PanelBody } from "./panel";
 
 /** The settings every key shares: what it points at, and how it is drawn.
@@ -89,6 +90,8 @@ export abstract class RenderedAction<S extends JsonObject> extends SingletonActi
     if (this.#titles.get(ev.action.id) === title) return;
     this.#titles.set(ev.action.id, title);
     this.#rebind(ev.action.id, ev.payload.settings, (image) => void ev.action.setImage(image));
+    // The open panel's preview follows the title too.
+    if (streamDeck.ui.action?.id === ev.action.id) void this.sendOptions?.(ev.action, ev.payload.settings);
   }
 
   override onWillDisappear(ev: WillDisappearEvent<S>): void {
@@ -137,10 +140,11 @@ export abstract class RenderedAction<S extends JsonObject> extends SingletonActi
    * filled in here rather than at each call site.
    */
   protected async push(settings: S, payload: PanelBody): Promise<void> {
+    const open = streamDeck.ui.action?.id;
     await streamDeck.ui.sendToPropertyInspector({
       status: hub.status,
       settings,
-      preview: this.preview(settings),
+      preview: this.preview(settings, open ? this.#titles.get(open) : undefined),
       // The shared Appearance section is in every panel, so its data is too.
       ladders: TUNABLE_LADDERS,
       // The picker's option list, not the payload's own devices — every
@@ -148,20 +152,7 @@ export abstract class RenderedAction<S extends JsonObject> extends SingletonActi
       ...(payload.event === "devices"
         ? {
             glyphs: GLYPH_OPTIONS,
-            // Which Appearance rows this key can actually use — one answer for
-            // all of them, so the panel and the renderer cannot disagree row by
-            // row. See `keyControls`.
-            ...(() => {
-              const s = settings as KeySettings & { attribute?: string };
-              const device = s.deviceId ? hub.device(s.deviceId) : undefined;
-              // The *effective* attribute, the same one `deviceIconState`
-              // draws from: on Automatic the key still reads its device's
-              // Primary Attribute, so the rows have to be offered for it.
-              return keyControls(
-                device,
-                s.attribute || (device && primaryAttributeFor(device)),
-              );
-            })(),
+            ...this.controls(settings),
           }
         : {}),
       ...payload,
@@ -188,12 +179,22 @@ export abstract class RenderedAction<S extends JsonObject> extends SingletonActi
    * unsubscribing is a synchronous render — and one that cannot drift from what
    * the key really shows, because it *is* the key's own render path.
    */
-  protected preview(settings: S): string {
+  protected preview(settings: S, title = ""): string {
     let image = "";
-    this.bind(settings, (drawn) => {
-      image = drawn;
-    })();
+    this.bind(
+      settings,
+      (drawn) => {
+        image = drawn;
+      },
+      title,
+    )();
     return image;
+  }
+
+  /** Which Appearance rows the panel should show. Nothing for a key whose
+   *  panel has none. */
+  protected controls(_settings: S): Partial<ReturnType<typeof keyControls>> {
+    return {};
   }
 
   /** Drops the key's subscription. Safe to call for a key that has none. */
@@ -212,7 +213,12 @@ export abstract class RenderedAction<S extends JsonObject> extends SingletonActi
       this.#lastImage.set(id, image);
       setImage(image);
     };
-    this.#subscriptions.set(id, this.bind(settings, dedupe, this.#titles.get(id) ?? ""));
+    const unbind = this.bind(settings, dedupe, this.#titles.get(id) ?? "");
+    const unwatch = onLook(() => this.#rebind(id, settings, setImage));
+    this.#subscriptions.set(id, () => {
+      unbind();
+      unwatch();
+    });
   }
 }
 
@@ -284,12 +290,11 @@ export abstract class DeviceKey<S extends KeySettings & JsonObject> extends Rend
       accentStyle: settings.accentStyle,
       accentColor: settings.accentColor,
       borderStyle: settings.borderStyle,
-      defaultAccentColor: hub.defaultOnStateAccentColor,
+      defaultAccentColor: look.accentColor,
       // Override first, then whatever this device's own events declared, then
-      // Fahrenheit (accentFor's default). Read here rather than captured, for
-      // the same reason as defaultAccentColor: neither fires a device event.
+      // Fahrenheit (accentFor's default).
       temperatureUnit:
-        hub.temperatureUnitOverride ??
+        look.temperatureUnit ??
         temperatureUnitFrom(
           settings.deviceId ? hub.device(settings.deviceId)?.units?.temperature : undefined,
         ),
@@ -300,6 +305,11 @@ export abstract class DeviceKey<S extends KeySettings & JsonObject> extends Rend
       // "default", not 0.
       textSize: Number(settings.textSize) || undefined,
     };
+  }
+
+  protected override controls(settings: S) {
+    const device = settings.deviceId ? hub.device(settings.deviceId) : undefined;
+    return keyControls(device, this.iconOptions(settings, ""));
   }
 
   /** What makes this key configured, beyond having a device. Nothing does at
@@ -318,10 +328,7 @@ export abstract class DeviceKey<S extends KeySettings & JsonObject> extends Rend
       return () => {};
     }
 
-    // Recomputed on every draw, not captured once: `defaultAccentColor` comes
-    // from the hub and can change under an already-bound key (see hub's
-    // accent-colour listeners) without settings changing, so a stale closure
-    // here would keep drawing yesterday's colour until the key next appears.
+    // Options recomputed on every draw: a device event can bring a new unit.
     const draw = (device: Device | undefined, status = hub.status) =>
       setImage(renderIcon(deviceIconState(device, status, this.iconOptions(settings, title))));
 

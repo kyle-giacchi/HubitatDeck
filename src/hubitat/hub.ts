@@ -3,7 +3,6 @@ import streamDeck from "@elgato/streamdeck";
 import { HubitatAuthError, HubitatClient, isCloudUrl, isValidApiUrl, type Mode } from "./client";
 import { commandsFor } from "./commands";
 import { backoffDelay, EventSocket } from "./events";
-import { setThresholdTuning } from "../render/style";
 import { DeviceStore } from "./store";
 import type { ConnectionStatus, Device, DeviceDetails, DeviceId, GlobalSettings, HubEvent } from "./types";
 
@@ -85,16 +84,8 @@ export class Hub {
   #credentials: string | undefined;
   /** What configure() last ran with, so reconnect() can run it again. */
   #settings: GlobalSettings = {};
-  #defaultOnStateAccentColor: string | undefined;
-  #temperatureUnit: "F" | "C" | undefined;
-  /** The tuning as last applied, serialised — see `configure`. */
-  #thresholds = "{}";
   #modes: { at: number; value: Mode[] } | undefined;
   readonly #store = new DeviceStore();
-  /** Bound keys, to redraw when a global render setting changes. Neither a
-   *  device event nor a status change fires for one, so without this a key
-   *  keeps drawing the old colour or scale until it next appears. */
-  readonly #renderListeners = new Set<() => void>();
   /** Per-device command/enum metadata. `null` records a failed fetch: this is
    *  read on every property-inspector settings change, and the panel writes
    *  settings as the user types, so an uncached failure means two requests per
@@ -136,48 +127,9 @@ export class Hub {
     return this.#status;
   }
 
-  get defaultOnStateAccentColor(): string | undefined {
-    return this.#defaultOnStateAccentColor;
-  }
-
-  /**
-   * The user's temperature-scale override, or `undefined` to take the hub's
-   * word for it. Deliberately not resolved against what a device reported —
-   * that is the render layer's to combine (see `DeviceKey.iconOptions`), and
-   * resolving it here would point `hubitat/` at `render/`.
-   *
-   * It is an override rather than a plain setting because a driver that reports
-   * Celsius on a hub the user has set to Fahrenheit is a real configuration,
-   * and only the user can say which of the two is lying.
-   */
-  get temperatureUnitOverride(): "F" | "C" | undefined {
-    return this.#temperatureUnit;
-  }
-
   async configure(settings: GlobalSettings): Promise<void> {
     this.#settings = settings;
-    const { apiUrl, accessToken, defaultOnStateAccentColor } = settings;
-    // Read regardless of whether the credentials dedupe below returns early —
-    // a colour-only save must not need a no-op credential re-save to land.
-    // Every bound key already has its options baked in from its own last
-    // bind, so a colour-only save needs its own push to reach them — device
-    // and status events don't fire for it.
-    const temperatureUnit = settings.temperatureUnit || undefined;
-    // Compared as text because it is a nested object the panel rewrites whole
-    // on every colour drag; the equality that matters is "does any key draw
-    // differently now", not object identity.
-    const thresholds = JSON.stringify(settings.thresholds ?? {});
-    if (
-      defaultOnStateAccentColor !== this.#defaultOnStateAccentColor ||
-      temperatureUnit !== this.#temperatureUnit ||
-      thresholds !== this.#thresholds
-    ) {
-      this.#defaultOnStateAccentColor = defaultOnStateAccentColor;
-      this.#temperatureUnit = temperatureUnit;
-      this.#thresholds = thresholds;
-      setThresholdTuning(settings.thresholds);
-      for (const listener of this.#renderListeners) listener();
-    }
+    const { apiUrl, accessToken } = settings;
 
     // Stream Deck broadcasts didReceiveGlobalSettings on every write, and the
     // property inspector writes as the user types. Reconfiguring drops the
@@ -301,12 +253,7 @@ export class Hub {
       if (this.#status === "unauthorized") return false;
       const list = this.#settled("mode list", modes);
       const state = this.#settled("HSM state", hsm);
-      const changed = list?.length ? this.#setModes(list) : false;
-      this.#setLocation(
-        list?.find((m) => m.active)?.name ?? this.#mode,
-        state && state !== "unknown" ? state : this.#hsmStatus,
-        changed,
-      );
+      this.#applyLocation(list ?? [], state && state !== "unknown" ? state : this.#hsmStatus);
       this.#store.replaceAll(devices);
       this.#setStatus("online");
       return true;
@@ -381,12 +328,9 @@ export class Hub {
   ): () => void {
     const unsubDevice = this.#store.subscribe(id, (device) => listener(device, this.#status));
     const unsubStatus = this.onStatus((status) => listener(this.#store.get(id), status));
-    const redraw = () => listener(this.#store.get(id), this.#status);
-    this.#renderListeners.add(redraw);
     return () => {
       unsubDevice();
       unsubStatus();
-      this.#renderListeners.delete(redraw);
     };
   }
 
@@ -469,8 +413,7 @@ export class Hub {
       // Don't cache a failure: the next caller should retry, not wait out the TTL.
       if (generation === this.#generation && value.length > 0) {
         this.#warned.delete("mode list");
-        const changed = this.#setModes(value);
-        this.#setLocation(value.find((m) => m.active)?.name ?? this.#mode, this.#hsmStatus, changed);
+        this.#applyLocation(value, this.#hsmStatus);
       }
       return value;
     } catch (error) {
@@ -479,12 +422,13 @@ export class Hub {
     }
   }
 
-  /** Returns whether any mode was added, removed or renamed. */
-  #setModes(value: Mode[]): boolean {
-    const names = (modes: Mode[]) => JSON.stringify(modes.map((m) => [m.id, m.name]));
-    const changed = !this.#modes || names(this.#modes.value) !== names(value);
-    this.#modes = { at: Date.now(), value };
-    return changed;
+  /** A mode list read from the hub, plus whatever HSM said. An empty list is a
+   *  failed read, not a hub with no modes. */
+  #applyLocation(modes: Mode[], hsmStatus: string | undefined): void {
+    const names = (list: Mode[]) => JSON.stringify(list.map((m) => [m.id, m.name]));
+    const changed = modes.length > 0 && (!this.#modes || names(this.#modes.value) !== names(modes));
+    if (modes.length > 0) this.#modes = { at: Date.now(), value: modes };
+    this.#setLocation(modes.find((m) => m.active)?.name ?? this.#mode, hsmStatus, changed);
   }
 
   #settled<T>(what: string, result: PromiseSettledResult<T>): T | undefined {

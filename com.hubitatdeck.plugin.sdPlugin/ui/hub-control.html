@@ -13,10 +13,7 @@
 
     <div class="grp">Hub Function</div>
     <sdpi-item label="Function">
-      <sdpi-select setting="target" default="mode">
-        <option value="mode">Hub Mode</option>
-        <option value="hsm">Safety Monitor</option>
-      </sdpi-select>
+      <sdpi-select setting="target" id="target" default="mode"></sdpi-select>
     </sdpi-item>
 
     <sdpi-item label="Set To">
@@ -36,7 +33,7 @@
 
     <script>
       const { streamDeckClient } = SDPIComponents;
-      let targets = { mode: [], hsm: [] };
+      let targets = [];
       // The target most recently seen by applyTarget(), so a target switch
       // can be detected and the now-meaningless "value" cleared: a mode id
       // and an HSM state are unrelated values that just happen to share a
@@ -60,7 +57,7 @@
         previousTarget = target;
 
         // Why the list is empty is the Hub status line's job to explain.
-        setOptions("value", targets[target] ?? [], "Nothing available — see Hub above");
+        setOptions("value", targets.find((t) => t.value === target)?.options ?? [], "Nothing available — see Hub above");
       }
 
       streamDeckClient.didReceiveGlobalSettings.subscribe(() => requestData());
@@ -71,7 +68,8 @@
 
       streamDeckClient.sendToPropertyInspector.subscribe(({ payload }) => {
         if (payload?.event !== "targets") return;
-        targets = { mode: payload.mode, hsm: payload.hsm };
+        targets = payload.targets;
+        setOptions("target", targets.map(({ value, label }) => ({ value, label })), "");
         document.getElementById("currentItem").style.display = payload.current ? "" : "none";
         document.getElementById("currentValue").textContent = payload.current;
         // Stream Deck does not echo this panel's own setSettings back to it,

@@ -54,6 +54,10 @@ has no **Gauge Ring** to configure.
 
 ## Rendering
 
+**Look** — the global settings that change how keys draw: **Default Accent**,
+temperature scale and **Threshold Ladder** tuning. `src/render/look.ts` owns
+them, and every **Key Binding** redraws when they change.
+
 **Glyph** — the built-in icon on a key. Chosen in two steps: **capability**
 picks the *family* (bulb, fan, switch — all three report the `switch`
 attribute), and **attribute** picks the *state within* that family (on/off,

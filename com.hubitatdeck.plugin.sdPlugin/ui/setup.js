@@ -180,12 +180,15 @@
   const ladderFor = (attribute) => ladders.find((l) => l.attribute === attribute);
   const titled = (attribute) => attribute.replace(/([A-Z])/g, " $1").replace(/^./, (c) => c.toUpperCase());
 
-  function saveTuning(tuning) {
-    // Spread rather than replace: the credentials live in the same object and
-    // sdpi writes them through the very same call.
+  async function saveTuning(tuning) {
     globals = { ...globals, thresholds: tuning };
-    streamDeckClient.setGlobalSettings(globals);
-    renderLadders();
+    // Both writers save the whole object, and a panel never hears its own
+    // writes. Read first so sdpi's credentials survive this one, and again
+    // after so sdpi's copy has the tuning before its next write. The reply
+    // also redraws the rows.
+    const fresh = await streamDeckClient.getGlobalSettings();
+    await streamDeckClient.setGlobalSettings({ ...fresh, thresholds: tuning });
+    await streamDeckClient.getGlobalSettings();
   }
 
   function renderLadders() {

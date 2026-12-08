@@ -334,6 +334,13 @@ function draw(state: IconState): string {
   return `data:image/svg+xml;base64,${Buffer.from(svg, "utf8").toString("base64")}`;
 }
 
+/** "MOTION" across a key the motion glyph is already on says it twice, so on
+ *  Automatic a state word stands down — only when there *is* a glyph to carry
+ *  the state, or the key would just be blank. */
+function showsText(textStyle: string | undefined, stateWord: boolean, glyph: boolean): boolean {
+  return textStyle !== "off" && (textStyle === "on" || !stateWord || !glyph);
+}
+
 function num(value: string | number | null | undefined): number | undefined {
   const n = Number(value);
   return value === null || value === undefined || Number.isNaN(n) ? undefined : n;
@@ -563,12 +570,7 @@ export function deviceIconState(
     state.levelColor = opts.gaugeColor;
   }
 
-  // "MOTION" across a key the motion glyph is already on says it twice, and the
-  // 34px word crowds out the icon that reads faster. Only when there *is* a
-  // glyph to carry the state — a key with neither would just be blank.
-  if (opts.textStyle === "off" || (opts.textStyle !== "on" && stateWord && state.glyph)) {
-    state.text = undefined;
-  }
+  if (!showsText(opts.textStyle, stateWord, Boolean(state.glyph))) state.text = undefined;
 
   if (opts.accentStyle === "none") {
     // `on` too, not just the colour: accent() falls back to on/off, so clearing
@@ -588,4 +590,56 @@ export function deviceIconState(
   }
 
   return state;
+}
+
+/** Which appearance rows mean anything for this key.
+ *
+ *  Here, beside `deviceIconState`, and fed the same options. Not derived from a
+ *  render: that says what the key looks like at this reading, and a row must not
+ *  appear and disappear as a dimmer goes off or a sensor fires. So a new signal
+ *  in `deviceIconState` has to be added here too.
+ *
+ *  `undefined` device is the pre-selection panel. */
+export function keyControls(device: Device | undefined, opts: IconOptions = {}) {
+  const attribute = opts.attribute || (device && primaryAttributeFor(device));
+  const style = attribute === undefined ? undefined : ATTRIBUTE_STYLES[attribute];
+  const temperature = attribute === "temperature";
+  const a: Device["attributes"] = device?.attributes ?? {};
+  const dimmer =
+    (device?.capabilities.includes("SwitchLevel") ?? false) && a.level !== undefined && a.level !== null;
+  const positioned = a.position !== undefined && a.position !== null;
+  const reading = attribute === undefined ? null : (a[attribute] ?? null);
+
+  // Whether the key prints a number rather than a word. The style table is the
+  // authority where it has labels, the reading decides for the fields a driver
+  // invents, and nothing read yet stays numeric.
+  const numeric = style?.labels
+    ? false
+    : reading === null || reading === "" || !Number.isNaN(Number(reading));
+  const glyph = device !== undefined && opts.iconStyle !== "none" && glyphFor(device, opts.iconStyle) !== undefined;
+  const text = device
+    ? attribute !== undefined && showsText(opts.textStyle, style?.labels !== undefined, glyph)
+    : opts.textStyle !== "off";
+
+  return {
+    // Only which wording the Border's default option gets: "By value" or not.
+    accentByValue:
+      !device ||
+      typeof a.switch === "string" ||
+      typeof a.lock === "string" ||
+      typeof a.windowShade === "string" ||
+      typeof a.windowBlind === "string" ||
+      typeof a.door === "string" ||
+      typeof a.valve === "string" ||
+      dimmer ||
+      positioned ||
+      style?.accent !== undefined ||
+      style?.thresholds !== undefined,
+    // The three places `deviceIconState` sets `state.level`.
+    gauge: device !== undefined && (dimmer || positioned || style?.gauge !== undefined),
+    temperature,
+    textSize: text,
+    decimals: text && numeric,
+    unitLabel: text && temperature,
+  };
 }

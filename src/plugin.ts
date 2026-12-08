@@ -7,6 +7,7 @@ import type { HubStatusPayload } from "./actions/panel";
 import { SimpleSwitch } from "./actions/simple-switch";
 import { hub } from "./hubitat/hub";
 import type { GlobalSettings } from "./hubitat/types";
+import { applyLook } from "./render/look";
 
 streamDeck.logger.setLevel("info");
 
@@ -38,6 +39,7 @@ hub.onStatus(
 // Global settings changing means a new hub, a new token, or both: reconfigure.
 streamDeck.settings.onDidReceiveGlobalSettings<GlobalSettings>(async (ev) => {
   streamDeck.logger.info("Global settings changed, reconfiguring hub connection");
+  applyLook(ev.settings);
   await hub.configure(ev.settings);
 });
 

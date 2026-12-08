@@ -1,5 +1,7 @@
+import type { Device } from "../../src/hubitat/types";
+import { deviceIconState, keyControls } from "../../src/render/icon";
 import { expect, it } from "vitest";
-import { accentFor, ACCENT, ATTRIBUTE_STYLES, gaugeFor, keyControls, labelFor, ladderFor, RESTING_ACCENT, setThresholdTuning, temperatureUnitFrom, thresholdFor, TUNABLE_LADDERS, unitFor } from "../../src/render/style";
+import { accentFor, ACCENT, ATTRIBUTE_STYLES, gaugeFor, labelFor, ladderFor, RESTING_ACCENT, setThresholdTuning, temperatureUnitFrom, thresholdFor, TUNABLE_LADDERS, unitFor } from "../../src/render/style";
 
 it("carries the units that used to live in icon.ts", () => {
   expect(unitFor("temperature")).toBe("°");
@@ -246,10 +248,12 @@ it("scales temperature in Fahrenheit, cold to hot, onto the reading itself", () 
   expect(accentFor("temperature", "unknown")).toBeUndefined();
 });
 
+type Bare = Pick<Device, "attributes" | "capabilities">;
+
 const byValue = (
-  device: Parameters<typeof keyControls>[0],
-  attribute?: string,
-): boolean => keyControls(device, attribute).accentByValue;
+  device: Bare | undefined,
+  attribute = "unstyled",
+): boolean => keyControls(device as Device | undefined, { attribute }).accentByValue;
 
 it("flags a device as value-less only when nothing in it could ever key an accent", () => {
   // A bare button: no switch/lock/shade/level, and no attribute chosen.
@@ -280,25 +284,23 @@ it("flags a device as value-less only when nothing in it could ever key an accen
 });
 
 it("offers Decimals and a unit suffix only for a reading that is a number", () => {
-  const device = (attributes: Record<string, string | number | null>) => ({
-    attributes,
-    capabilities: [],
-  });
+  const device = (attributes: Record<string, string | number | null>) =>
+    ({ attributes, capabilities: [] as string[] }) as Device;
 
   // The style table is the authority where it has one: `contact` prints "Open"
   // whatever a driver reports.
-  expect(keyControls(device({ contact: "open" }), "contact").numeric).toBe(false);
+  expect(keyControls(device({ contact: "open" }), { attribute: "contact" }).decimals).toBe(false);
   // And the reading decides for the fields a weather driver invents.
-  expect(keyControls(device({ pressure: 1013 }), "pressure").numeric).toBe(true);
-  expect(keyControls(device({ mode: "auto" }), "mode").numeric).toBe(false);
+  expect(keyControls(device({ pressure: 1013 }), { attribute: "pressure" }).decimals).toBe(true);
+  expect(keyControls(device({ mode: "auto" }), { attribute: "mode" }).decimals).toBe(false);
   // Nothing read yet stays numeric — the attribute could still turn out to be
   // one, and hiding Decimals on a hunch is worse than offering it early.
-  expect(keyControls(device({ pressure: null }), "pressure").numeric).toBe(true);
-  expect(keyControls(device({}), undefined).numeric).toBe(true);
+  expect(keyControls(device({ pressure: null }), { attribute: "pressure" }).decimals).toBe(true);
+  expect(keyControls(undefined).decimals).toBe(true);
 
   // Only temperature has a suffix worth arguing about.
-  expect(keyControls(device({ temperature: 71 }), "temperature").temperature).toBe(true);
-  expect(keyControls(device({ humidity: 40 }), "humidity").temperature).toBe(false);
+  expect(keyControls(device({ temperature: 71 }), { attribute: "temperature" }).temperature).toBe(true);
+  expect(keyControls(device({ humidity: 40 }), { attribute: "humidity" }).temperature).toBe(false);
 });
 
 it("lets the user retune a ladder's cutoffs and colours, but not its shape", () => {
@@ -334,9 +336,9 @@ it("offers only the ladder stages that have a colour to pick", () => {
 
 it("offers the Gauge Ring control only where an arc could actually be drawn", () => {
   const gauge = (
-    device: Parameters<typeof keyControls>[0],
-    attribute?: string,
-  ): boolean => keyControls(device, attribute).gauge;
+    device: Bare | undefined,
+    attribute = "unstyled",
+  ): boolean => keyControls(device as Device | undefined, { attribute }).gauge;
 
   // The three ways icon.ts sets state.level, in the order it tries them.
   expect(gauge({ attributes: { level: 60 }, capabilities: ["SwitchLevel"] })).toBe(true);
@@ -353,4 +355,12 @@ it("offers the Gauge Ring control only where an arc could actually be drawn", ()
   expect(gauge({ attributes: { switch: "on" }, capabilities: ["Switch"] })).toBe(false);
   // An empty panel should not offer a control for an arc that cannot exist.
   expect(gauge(undefined)).toBe(false);
+});
+
+it("offers Text Size exactly when the key can print text", () => {
+  const sensor = { id: "1", name: "s", label: "s", capabilities: ["ContactSensor"], commands: [], attributes: { contact: "open" } } as unknown as Device;
+  // A state word stands down for its glyph, and prints when there is none.
+  expect(keyControls(sensor, {}).textSize).toBe(false);
+  expect(keyControls(sensor, { iconStyle: "none" })).toMatchObject({ textSize: true, decimals: false });
+  expect(deviceIconState(sensor, "online", { iconStyle: "none" }).text).toBe("Open");
 });

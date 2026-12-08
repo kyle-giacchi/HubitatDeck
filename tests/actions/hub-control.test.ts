@@ -3,6 +3,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { HubControl } from "../../src/actions/hub-control";
 import { hub } from "../../src/hubitat/hub";
 import { HSM_STATES } from "../../src/hubitat/target";
+import { applyLook } from "../../src/render/look";
 import { startFakeHub, type FakeHub } from "../fixtures/fake-hub";
 
 // The target rules themselves (options/validate/looksStale/activate) are tested
@@ -220,16 +221,21 @@ it("getTargets replies with distinct mode/hsm option lists", async () => {
   const payload = sendToPI.mock.calls[0][0] as {
     event: string;
     status: string;
-    mode: Array<{ value: string; label: string }>;
-    hsm: typeof HSM_STATES;
+    targets: Array<{ value: string; label: string; options: unknown }>;
   };
   expect(payload.event).toBe("targets");
   expect(payload.status).toBe("online");
-  expect(payload.mode).toEqual([
-    { value: "1", label: "Day" },
-    { value: "2", label: "Night" },
+  expect(payload.targets).toEqual([
+    {
+      value: "mode",
+      label: "Hub Mode",
+      options: [
+        { value: "1", label: "Day" },
+        { value: "2", label: "Night" },
+      ],
+    },
+    { value: "hsm", label: "Safety Monitor", options: HSM_STATES },
   ]);
-  expect(payload.hsm).toBe(HSM_STATES);
 
   sendToPI.mockRestore();
 });
@@ -295,3 +301,22 @@ it("stops redrawing after onWillDisappear (hub status subscription is released)"
   errorLog.mockRestore();
   fake = undefined; // already closed above
 }, 10000);
+
+it("rings an active target in the Default Accent, and redraws a visible key when it changes", async () => {
+  fake = await startFakeHub();
+  await hub.configure({ apiUrl: fake.apiUrl, accessToken: fake.token });
+  await vi.waitFor(() => expect(hub.status).toBe("online"));
+
+  const control = new HubControl();
+  const action = fakeAction("ctx-accent");
+  control.onWillAppear({ action, payload: { settings: { target: "mode", value: "1" } } } as never);
+  const svg = () => Buffer.from(action.setImage.mock.lastCall![0].split(",")[1], "base64").toString();
+
+  applyLook({ defaultOnStateAccentColor: "#123456" });
+  expect(svg()).toContain("#123456");
+
+  control.onWillDisappear({ action, payload: {} } as never);
+  action.setImage.mockClear();
+  applyLook({});
+  expect(action.setImage).not.toHaveBeenCalled();
+});

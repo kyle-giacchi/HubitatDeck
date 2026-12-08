@@ -1,9 +1,10 @@
 import { action, type KeyUpEvent } from "@elgato/streamdeck";
 
 import { hub } from "../hubitat/hub";
-import { activate, isActive, looksStale, options, validate, type HubTarget } from "../hubitat/target";
+import { activate, current, keyState, targetList, validate, type HubTarget } from "../hubitat/target";
 import type { ConnectionStatus } from "../hubitat/types";
 import { renderIcon, statusIconState, type IconState } from "../render/icon";
+import { look } from "../render/look";
 import { RenderedAction, type PanelAction } from "./rendered-action";
 
 export type HubControlSettings = {
@@ -20,10 +21,10 @@ function iconState(status: ConnectionStatus, settings: HubControlSettings): Icon
   if (failure) return failure;
   if (!target || !value) return { kind: "unconfigured", customIcon };
 
-  if (looksStale(target, value, status)) return { kind: "missing", customIcon };
-  // Lit while the current state is unknown, as before: that is only a hub
-  // without HSM or a failed read, and dimming then would look like a fault.
-  return { kind: "ok", on: isActive(target, value) !== false, customIcon };
+  const state = keyState(target, value, status);
+  if (state === "stale") return { kind: "missing", customIcon };
+  const on = state === "lit";
+  return { kind: "ok", on, color: on ? look.accentColor : undefined, customIcon };
 }
 
 @action({ UUID: "com.hubitatdeck.plugin.hub-control" })
@@ -38,24 +39,15 @@ export class HubControl extends RenderedAction<HubControlSettings> {
     await this.feedback(ev.action, await activate(target, value));
   }
 
-  /** What the hub is set to right now, so "Set To" is a choice against a known
-   *  starting point rather than a guess. Only asked of the target in view:
-   *  /hsm is a live request, and this runs on every settings change. */
-  async #currentValue(target: HubTarget | undefined): Promise<string> {
-    if (target === "hsm") return await hub.hsm();
-    // Tracked from the socket and every refresh, like hub.hsm().
-    return hub.currentMode ?? (await hub.modes()).find((m) => m.active)?.name ?? "";
-  }
-
   protected override async sendOptions(
     _panel: PanelAction<HubControlSettings>,
     settings: HubControlSettings,
   ): Promise<void> {
     await this.push(settings, {
       event: "targets",
-      mode: await options("mode"),
-      hsm: await options("hsm"),
-      current: await this.#currentValue(settings.target ?? "mode"),
+      targets: await targetList(),
+      // Only asked of the target in view: it can be a live request.
+      current: await current(settings.target ?? "mode"),
     });
   }
 

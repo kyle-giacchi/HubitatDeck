@@ -31,6 +31,10 @@ function isHsmState(value: string): boolean {
  *  is the point: a new target cannot be half-added, because the type demands
  *  every rule and the compiler enforces it. */
 type TargetRules = {
+  /** The panel's name for this target. */
+  label: string;
+  /** What the hub is set to right now, as words; "" when there is no answer. */
+  current(): Promise<string>;
   /** Options to offer in the property inspector. */
   options(): TargetOption[] | Promise<TargetOption[]>;
   /** Does `value` still belong to this target? Guards the hub write.
@@ -62,6 +66,9 @@ const HSM_REPORTED: Record<string, string[]> = {
 
 const TARGETS: Record<HubTarget, TargetRules> = {
   mode: {
+    label: "Hub Mode",
+    // Tracked from the socket and every refresh, like hub.hsm().
+    current: async () => hub.currentMode ?? (await hub.modes()).find((m) => m.active)?.name ?? "",
     // The hub returns modes in creation order; sort so this dropdown reads
     // like the other one.
     options: async () => (await hub.modes()).map((m) => ({ value: m.id, label: m.name })).sort(byLabel),
@@ -83,6 +90,8 @@ const TARGETS: Record<HubTarget, TargetRules> = {
   },
 
   hsm: {
+    label: "Safety Monitor",
+    current: () => hub.hsm(),
     options: () => HSM_STATES,
     validate: isHsmState,
     looksStale: (value) => !isHsmState(value),
@@ -102,6 +111,21 @@ export async function options(target: HubTarget): Promise<TargetOption[]> {
   return (await TARGETS[target]?.options()) ?? [];
 }
 
+/** Every target the panel can offer, each with its choices. */
+export async function targetList(): Promise<(TargetOption & { options: TargetOption[] })[]> {
+  return await Promise.all(
+    (Object.keys(TARGETS) as HubTarget[]).map(async (value) => ({
+      value,
+      label: TARGETS[value].label,
+      options: await options(value),
+    })),
+  );
+}
+
+export async function current(target: HubTarget): Promise<string> {
+  return (await TARGETS[target]?.current()) ?? "";
+}
+
 export async function validate(target: HubTarget, value: string): Promise<boolean> {
   return (await TARGETS[target]?.validate(value)) ?? false;
 }
@@ -112,6 +136,13 @@ export function looksStale(target: HubTarget, value: string, status: ConnectionS
 
 export function isActive(target: HubTarget, value: string): boolean | undefined {
   return TARGETS[target]?.isActive(value);
+}
+
+/** How a key pointed at `value` should look. Stale outranks lit, and an unknown
+ *  current state is lit (ADR-0011). */
+export function keyState(target: HubTarget, value: string, status: ConnectionStatus): "stale" | "lit" | "dim" {
+  if (looksStale(target, value, status)) return "stale";
+  return isActive(target, value) === false ? "dim" : "lit";
 }
 
 export async function activate(target: HubTarget, value: string): Promise<boolean> {

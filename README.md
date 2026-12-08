@@ -109,7 +109,8 @@ just **Device** and the shared Appearance options below.
 ### Hub Control
 
 Set the hub's **Mode** or arm/disarm **Hubitat Safety Monitor** with one
-press. The key shows whether the hub is currently in the chosen state. If you
+press. The key shows whether the hub is currently in the chosen state, ringed in
+your **Default On Accent Color** when it is. If you
 delete a mode in Hubitat, a key still set to it shows as missing within about a
 minute (30 seconds on a cloud URL).
 

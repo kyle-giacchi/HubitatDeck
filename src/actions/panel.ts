@@ -25,16 +25,14 @@ export type DevicesPayload = PanelCommon & {
   /** Appended by `RenderedAction.push` for every "devices" event — the same
    *  table `glyphFor` reads, so a new glyph never needs an HTML edit. */
   glyphs?: DeviceOption[];
-  /** Which Appearance rows this key can use — all four appended by
-   *  `RenderedAction.push` from one `keyControls` call, never set by an action.
-   *
-   *  `accentByValue` decides whether the Border select's default option reads
-   *  "Default (By value)" or plain "Default"; `gauge` and `numeric` hide the
-   *  rows they name; `temperature` gates the unit suffix. */
+  /** Which Appearance rows this key can use — appended by `RenderedAction.push`
+   *  from `keyControls`, never set by an action. */
   accentByValue?: boolean;
   gauge?: boolean;
-  numeric?: boolean;
   temperature?: boolean;
+  textSize?: boolean;
+  decimals?: boolean;
+  unitLabel?: boolean;
   current?: string;
   commands?: CommandOption[];
   /** What "On Press" should show selected on a fresh key, before any command
@@ -50,8 +48,7 @@ export type DevicesPayload = PanelCommon & {
 
 export type TargetsPayload = PanelCommon & {
   event: "targets";
-  mode: DeviceOption[];
-  hsm: DeviceOption[];
+  targets: (DeviceOption & { options: DeviceOption[] })[];
   current: string;
 };
 
