@@ -5,6 +5,11 @@ import type { HubEvent } from "./types";
 const BASE_DELAY_MS = 2_000;
 const MAX_DELAY_MS = 30_000;
 
+/** Node's WebSocket has no ping/pong, so a hub that loses power without closing
+ *  the socket looks connected forever. Reopen after this long without a message.
+ *  A quiet house trips it harmlessly: the reopen is silent (see #reopen). */
+export const SILENCE_MS = 10 * 60_000;
+
 /** The original retried flat every 2s forever. This doubles and caps. */
 export function backoffDelay(attempt: number): number {
   return Math.min(BASE_DELAY_MS * 2 ** attempt, MAX_DELAY_MS);
@@ -44,6 +49,7 @@ export class EventSocket {
   readonly #opts: EventSocketOptions;
   #ws: WebSocket | undefined;
   #retryTimer: ReturnType<typeof setTimeout> | undefined;
+  #silenceTimer: ReturnType<typeof setTimeout> | undefined;
   #attempt = 0;
   #stopped = true;
 
@@ -61,6 +67,8 @@ export class EventSocket {
     this.#stopped = true;
     clearTimeout(this.#retryTimer);
     this.#retryTimer = undefined;
+    clearTimeout(this.#silenceTimer);
+    this.#silenceTimer = undefined;
     if (this.#ws) {
       // Drop handlers first so the close does not trigger a reconnect.
       this.#ws.onclose = null;
@@ -70,13 +78,32 @@ export class EventSocket {
     }
   }
 
-  #connect(): void {
+  #armSilence(): void {
+    clearTimeout(this.#silenceTimer);
+    this.#silenceTimer = setTimeout(() => this.#reopen(), SILENCE_MS);
+  }
+
+  /** Silent reconnect: the status stays "online" throughout, so keys don't
+   *  flicker. If the new socket fails, the normal close path reports offline. */
+  #reopen(): void {
+    if (this.#stopped) return;
+    streamDeck.logger.info(`[hubitat] eventsocket silent for ${SILENCE_MS}ms, reopening`);
+    if (this.#ws) {
+      this.#ws.onclose = null;
+      this.#ws.onerror = null;
+      this.#ws.close();
+      this.#ws = undefined;
+    }
+    this.#connect(true);
+  }
+
+  #connect(quiet = false): void {
     if (this.#stopped) return;
     // Only the first attempt is "connecting". A retry means we already reported
     // offline, and re-reporting connecting each time reads as healthy to the
     // renderer — the whole deck would strobe offline→ok→offline every 2-30s for
     // the length of the outage.
-    if (this.#attempt === 0) this.#opts.onStatus("connecting");
+    if (this.#attempt === 0 && !quiet) this.#opts.onStatus("connecting");
 
     let ws: WebSocket;
     try {
@@ -93,10 +120,12 @@ export class EventSocket {
 
     ws.onopen = () => {
       this.#attempt = 0;
+      this.#armSilence();
       this.#opts.onStatus("online");
     };
 
     ws.onmessage = (message) => {
+      this.#armSilence();
       const event = parseHubEvent(String(message.data));
       if (event) this.#opts.onEvent(event);
     };
@@ -104,6 +133,7 @@ export class EventSocket {
     const onClose = () => {
       if (this.#stopped || this.#ws !== ws) return;
       this.#ws = undefined;
+      clearTimeout(this.#silenceTimer);
       this.#scheduleRetry();
     };
 

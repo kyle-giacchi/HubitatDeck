@@ -1,7 +1,7 @@
 import streamDeck from "@elgato/streamdeck";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { startFakeHub, type FakeHub } from "../fixtures/fake-hub";
-import { EventSocket, backoffDelay, parseHubEvent } from "../../src/hubitat/events";
+import { EventSocket, SILENCE_MS, backoffDelay, parseHubEvent } from "../../src/hubitat/events";
 import type { HubEvent } from "../../src/hubitat/types";
 
 let hub: FakeHub;
@@ -124,4 +124,64 @@ it("stop() prevents any further reconnect", async () => {
   const seen = statuses.length;
   await new Promise((r) => setTimeout(r, 300));
   expect(statuses).toHaveLength(seen);
+});
+
+describe("silence watchdog", () => {
+  // A fake WebSocket lets fake timers drive this without a real server.
+  class FakeWs {
+    static all: FakeWs[] = [];
+    onopen: (() => void) | null = null;
+    onmessage: ((m: { data: string }) => void) | null = null;
+    onclose: (() => void) | null = null;
+    onerror: (() => void) | null = null;
+    close = vi.fn();
+    constructor() {
+      FakeWs.all.push(this);
+    }
+  }
+
+  const setup = () => {
+    FakeWs.all = [];
+    vi.useFakeTimers();
+    vi.stubGlobal("WebSocket", FakeWs);
+    vi.spyOn(streamDeck.logger, "info").mockImplementation(() => streamDeck.logger);
+    const statuses: string[] = [];
+    socket = new EventSocket({ host: "h", onEvent: () => {}, onStatus: (s) => statuses.push(s) });
+    socket.start();
+    FakeWs.all[0].onopen?.();
+    return statuses;
+  };
+
+  afterEach(() => {
+    socket?.stop();
+    socket = undefined;
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it("reopens silently after the silence window", () => {
+    const statuses = setup();
+    vi.advanceTimersByTime(SILENCE_MS);
+    expect(FakeWs.all).toHaveLength(2);
+    expect(FakeWs.all[0].close).toHaveBeenCalled();
+    FakeWs.all[1].onopen?.();
+    expect(statuses).toEqual(["connecting", "online", "online"]);
+  });
+
+  it("does not fire while messages keep arriving", () => {
+    setup();
+    for (let i = 0; i < 3; i++) {
+      vi.advanceTimersByTime(SILENCE_MS - 1);
+      FakeWs.all[0].onmessage?.({ data: "{}" });
+    }
+    expect(FakeWs.all).toHaveLength(1);
+  });
+
+  it("stop() cancels the watchdog", () => {
+    setup();
+    socket?.stop();
+    vi.advanceTimersByTime(SILENCE_MS * 2);
+    expect(FakeWs.all).toHaveLength(1);
+  });
 });
