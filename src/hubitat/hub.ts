@@ -252,20 +252,22 @@ export class Hub {
   /** Returns false when the refresh failed or was superseded. Sets status as a side effect. */
   async #refresh(generation: number): Promise<boolean> {
     if (generation !== this.#generation || !this.#client) return false;
+    // All three in parallel: one round trip on connect and every cloud poll,
+    // not two. Mode and HSM are read before going online, so a Hub Control
+    // key's first lit draw is already right. Neither failure fails the
+    // refresh: HSM may simply not be set up.
+    const client = this.#client;
+    const location = Promise.all([
+      client.listModes().catch((e: unknown) => (logFailure("mode list", e), undefined)),
+      client.getHsm().catch((e: unknown) => (logFailure("HSM state", e), undefined)),
+    ]);
     try {
-      const devices = await this.#client.listDevices();
+      const devices = await client.listDevices();
+      const [modes, hsm] = await location;
       if (generation !== this.#generation) return false; // superseded while awaiting
       // An older overlapping #refresh() can resolve after a newer one already
       // saw a 401 and set unauthorized; don't let its stale 200 clear that.
       if (this.#status === "unauthorized") return false;
-      // Before going online, so a Hub Control key's first lit draw is already
-      // right. Neither failure fails the refresh: HSM may simply not be set up.
-      const client = this.#client;
-      const [modes, hsm] = await Promise.all([
-        client.listModes().catch((e: unknown) => (logFailure("mode list", e), undefined)),
-        client.getHsm().catch((e: unknown) => (logFailure("HSM state", e), undefined)),
-      ]);
-      if (generation !== this.#generation) return false;
       if (modes?.length) this.#modes = { at: Date.now(), value: modes };
       this.#setLocation(
         modes?.find((m) => m.active)?.name ?? this.#mode,

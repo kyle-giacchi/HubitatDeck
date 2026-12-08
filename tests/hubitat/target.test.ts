@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { hub } from "../../src/hubitat/hub";
+import { hub, MODES_TTL_MS } from "../../src/hubitat/hub";
 import {
   activate,
   HSM_STATES,
@@ -81,6 +81,16 @@ it("accepts a value that belongs to its target and rejects one that doesn't", as
 
   expect(await validate("mode", "2")).toBe(true);
   expect(await validate("mode", "disarm")).toBe(false);
+});
+
+it("validates a known mode id without a request, even after the mode list expires", async () => {
+  const hub_ = await connect();
+  vi.spyOn(Date, "now").mockReturnValue(Date.now() + MODES_TTL_MS + 1);
+  const before = hub_.requests.length;
+
+  expect(await validate("mode", "2")).toBe(true);
+  expect(hub_.requests.length).toBe(before);
+  vi.restoreAllMocks();
 });
 
 // --- looksStale(): the same question, answered without a request. ---

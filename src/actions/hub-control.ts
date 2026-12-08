@@ -43,7 +43,8 @@ export class HubControl extends RenderedAction<HubControlSettings> {
    *  /hsm is a live request, and this runs on every settings change. */
   async #currentValue(target: HubTarget | undefined): Promise<string> {
     if (target === "hsm") return await hub.hsm();
-    return (await hub.modes()).find((m) => m.active)?.name ?? "";
+    // Tracked from the socket and every refresh, like hub.hsm().
+    return hub.currentMode ?? (await hub.modes()).find((m) => m.active)?.name ?? "";
   }
 
   protected override async sendOptions(

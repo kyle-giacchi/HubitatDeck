@@ -65,7 +65,10 @@ const TARGETS: Record<HubTarget, TargetRules> = {
     // The hub returns modes in creation order; sort so this dropdown reads
     // like the other one.
     options: async () => (await hub.modes()).map((m) => ({ value: m.id, label: m.name })).sort(byLabel),
-    validate: async (value) => (await hub.modes()).some((m) => m.id === value),
+    // A known id skips the hub: after MODES_TTL_MS hub.modes() is a request,
+    // and it would sit in series in front of every press's setMode.
+    validate: async (value) =>
+      hub.modeName(value) !== undefined || (await hub.modes()).some((m) => m.id === value),
     // Checking a mode id needs hub.modes(), a live request, which does not
     // belong on the render path. A mismatched mode renders "ok" and is caught
     // for real by validate() when the key is actually pressed.
