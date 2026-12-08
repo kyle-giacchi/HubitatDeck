@@ -2,6 +2,7 @@ import dns, { type LookupOptions } from "node:dns";
 import { afterEach, expect, it, vi } from "vitest";
 import streamDeck from "@elgato/streamdeck";
 import { SAMPLE_DEVICES, startFakeHub, type FakeHub } from "../fixtures/fake-hub";
+import { HubitatAuthError, HubitatClient } from "../../src/hubitat/client";
 import { CLOUD_POLL_MS, Hub, MODES_TTL_MS } from "../../src/hubitat/hub";
 
 // One refresh reads the device list, the mode list and HSM state.
@@ -676,4 +677,29 @@ it("forgets the old hub's devices when the credentials change", async () => {
   await hub.configure({ apiUrl: fake.apiUrl, accessToken: fake.token });
   await hub.configure({ apiUrl: fake2.apiUrl, accessToken: fake2.token });
   expect(hub.devices()).toEqual([]);
+});
+
+it("an older refresh failing late does not turn unauthorized into offline", async () => {
+  const list = vi.spyOn(HubitatClient.prototype, "listDevices").mockResolvedValue([]);
+  const spies = [
+    list,
+    vi.spyOn(HubitatClient.prototype, "listModes").mockResolvedValue([]),
+    vi.spyOn(HubitatClient.prototype, "getHsm").mockResolvedValue("disarmed"),
+  ];
+  try {
+    hub = new Hub();
+    await hub.configure({ apiUrl: "https://cloud.hubitat.com/api/x/apps/1", accessToken: "t" });
+    let fail!: (error: Error) => void;
+    list.mockReturnValueOnce(new Promise((_, reject) => (fail = reject)));
+    list.mockRejectedValueOnce(new HubitatAuthError());
+
+    const slow = hub.refresh();
+    await hub.refresh();
+    fail(new Error("timeout"));
+    await slow;
+
+    expect(hub.status).toBe("unauthorized");
+  } finally {
+    for (const spy of spies) spy.mockRestore();
+  }
 });

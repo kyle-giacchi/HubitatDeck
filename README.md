@@ -82,7 +82,7 @@ that draws the device's own on/off state. Configure:
   send a specific command with a value, or cycle through a list of values
   (e.g. brightness levels) each press.
 - **On Long Press** — an optional second command, sent on a long press
-  instead of a tap.
+  instead of a tap. With none set, holding the key does the same as a tap.
 - **Custom Icon** — an optional image shown on the key instead of the
   generated one.
 

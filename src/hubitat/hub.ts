@@ -260,6 +260,9 @@ export class Hub {
     } catch (error) {
       if (generation !== this.#generation) return false; // superseded while awaiting
       logFailure("device list refresh", error);
+      // Nor may an older failure turn unauthorized into offline: the poll is
+      // already stopped, so nothing would ever correct it.
+      if (this.#status === "unauthorized") return false;
       if (error instanceof HubitatAuthError) {
         // Auth failure is terminal: stop the cloud poll too, or it keeps
         // hammering the hub with a known-bad token every 30s forever.

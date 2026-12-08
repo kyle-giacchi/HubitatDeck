@@ -197,7 +197,8 @@ export class DeviceControl extends DeviceKey<DeviceControlSettings> {
     this.#timers.get(ev.action.id)?.cancel();
     const timer = createPressTimer({
       onTap: () => void this.#press(ev, settings, false),
-      onLongPress: () => void this.#press(ev, settings, true),
+      // With no long-press command, a slow press is still a tap.
+      onLongPress: () => void this.#press(ev, settings, Boolean(settings.longPressCommand)),
     });
     this.#timers.set(ev.action.id, timer);
     timer.down();

@@ -279,7 +279,11 @@ it("long press: shares resolvePress's guard (commandsFor, clamp, synthetic toggl
   expect(fake!.requests.some((r) => r.includes("/devices/1/toggle"))).toBe(false);
 });
 
-it("long press: no longPressCommand configured alerts instead of sending anything", async () => {
+it("long press: with no longPressCommand, holding the key taps", async () => {
+  fake = await startFakeHub();
+  await hub.configure({ apiUrl: fake.apiUrl, accessToken: fake.token });
+  await vi.waitFor(() => expect(hub.status).toBe("online"));
+
   const control = new DeviceControl();
   const action = fakeAction("ctx-4");
   const settings = { deviceId: "1", tapBehavior: "toggle" as const }; // no longPressCommand at all
@@ -288,7 +292,9 @@ it("long press: no longPressCommand configured alerts instead of sending anythin
   await new Promise((resolve) => setTimeout(resolve, 550));
   control.onKeyUp({ action, payload: { settings } } as never);
 
-  expect(action.showAlert).toHaveBeenCalledTimes(1);
+  await vi.waitFor(() => expect(fake!.requests.some((r) => r.includes("/devices/1/on"))).toBe(true));
+  expect(fake.requests.filter((r) => r.includes("/devices/1/")).length).toBe(1); // once, not again on release
+  expect(action.showAlert).not.toHaveBeenCalled();
 });
 
 it("clamps every ranged command, not just the percentage ones", () => {
