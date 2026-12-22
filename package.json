@@ -13,7 +13,7 @@
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
-    "@elgato/cli": "^1.7.4",
+    "@elgato/cli": "^1.10.7",
     "@rollup/plugin-commonjs": "^29.0.2",
     "@rollup/plugin-node-resolve": "^15.2.2",
     "@rollup/plugin-terser": "^1.0.0",
@@ -28,6 +28,6 @@
     "ws": "^8.18.0"
   },
   "dependencies": {
-    "@elgato/streamdeck": "^2.1.0"
+    "@elgato/streamdeck": "^3.0.8"
   }
 }

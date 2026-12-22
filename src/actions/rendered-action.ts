@@ -1,6 +1,7 @@
 import streamDeck, {
   SingletonAction,
   type DidReceiveSettingsEvent,
+  type KeyAction,
   type SendToPluginEvent,
   type TitleParametersDidChangeEvent,
   type WillAppearEvent,
@@ -73,11 +74,11 @@ export abstract class RenderedAction<S extends JsonObject> extends SingletonActi
   ): () => void;
 
   override onWillAppear(ev: WillAppearEvent<S>): void {
-    this.#rebind(ev.action.id, ev.payload.settings, (image) => void ev.action.setImage(image));
+    this.#rebind(ev.action, ev.payload.settings);
   }
 
   override onDidReceiveSettings(ev: DidReceiveSettingsEvent<S>): void {
-    this.#rebind(ev.action.id, ev.payload.settings, (image) => void ev.action.setImage(image));
+    this.#rebind(ev.action, ev.payload.settings);
     // The panel never sees its own setSettings, so a select whose contents
     // depend on another select can only be refreshed from here.
     void this.sendOptions?.(ev.action, ev.payload.settings);
@@ -89,7 +90,7 @@ export abstract class RenderedAction<S extends JsonObject> extends SingletonActi
     const title = ev.payload.title ?? "";
     if (this.#titles.get(ev.action.id) === title) return;
     this.#titles.set(ev.action.id, title);
-    this.#rebind(ev.action.id, ev.payload.settings, (image) => void ev.action.setImage(image));
+    this.#rebind(ev.action, ev.payload.settings);
     // The open panel's preview follows the title too.
     if (streamDeck.ui.action?.id === ev.action.id) void this.sendOptions?.(ev.action, ev.payload.settings);
   }
@@ -121,11 +122,12 @@ export abstract class RenderedAction<S extends JsonObject> extends SingletonActi
       // sdpi-file still displaying the file it just discarded.
       const settings = await ev.action.getSettings();
       // "" rather than undefined so the component receives an explicit empty
-      // value and falls back to its placeholder. The write comes back as
-      // didReceiveSettings, which re-pushes the options.
+      // value and falls back to its placeholder.
       // Every settings type this base class serves carries customIcon; the cast
       // is the price of not constraining S to spell that out.
-      await ev.action.setSettings({ ...settings, customIcon: "" } as S);
+      const cleared = { ...settings, customIcon: "" } as S;
+      await this.save(ev.action, cleared);
+      await this.sendOptions?.(ev.action, cleared);
       return;
     }
 
@@ -207,15 +209,25 @@ export abstract class RenderedAction<S extends JsonObject> extends SingletonActi
     this.#lastImage.delete(id);
   }
 
-  #rebind(id: string, settings: S, setImage: (image: string) => void): void {
+  /** The plugin's own setSettings is never sent back to it, so redraw here. */
+  protected async save(action: PanelAction<S>, settings: S): Promise<void> {
+    await action.setSettings(settings);
+    const key = action as PanelAction<S> & { id: string };
+    // Not a key that has left the deck: that would leak a subscription.
+    if (this.#subscriptions.has(key.id)) this.#rebind(key, settings);
+  }
+
+  #rebind(action: { id: string }, settings: S): void {
+    const { id } = action;
     this.release(id);
     const dedupe = (image: string) => {
       if (this.#lastImage.get(id) === image) return;
       this.#lastImage.set(id, image);
-      setImage(image);
+      // Every action here is Keypad-only; the check narrows out Neo Infobar.
+      if ("setImage" in action) void (action as KeyAction<S>).setImage(image);
     };
     const unbind = this.bind(settings, dedupe, this.#titles.get(id) ?? "");
-    const unwatch = onLook(() => this.#rebind(id, settings, setImage));
+    const unwatch = onLook(() => this.#rebind(action, settings));
     this.#subscriptions.set(id, () => {
       unbind();
       unwatch();
@@ -265,10 +277,11 @@ export abstract class DeviceKey<S extends KeySettings & JsonObject> extends Rend
     // is a key being configured for the first time — neither has anything to
     // clear, and clearing on the first pick would wipe a duplicated key.
     if (previous !== undefined && previous !== "" && previous !== current) {
-      // The write returns as another didReceiveSettings, which rebinds and
-      // re-pushes: drawing the half-reset settings first would flash the old
+      // Draw only the reset settings: the old ones would flash the old
       // device's icon on the new device's key.
-      void ev.action.setSettings({ deviceId: current } as S);
+      const settings = { deviceId: current } as S;
+      void ev.action.setSettings(settings);
+      super.onDidReceiveSettings({ action: ev.action, payload: { ...ev.payload, settings } } as typeof ev);
       return;
     }
 

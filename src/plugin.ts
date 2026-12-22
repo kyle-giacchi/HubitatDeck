@@ -37,10 +37,14 @@ hub.onStatus(
 );
 
 // Global settings changing means a new hub, a new token, or both: reconfigure.
+async function configure(settings: GlobalSettings): Promise<void> {
+  applyLook(settings);
+  await hub.configure(settings);
+}
+
 streamDeck.settings.onDidReceiveGlobalSettings<GlobalSettings>(async (ev) => {
   streamDeck.logger.info("Global settings changed, reconfiguring hub connection");
-  applyLook(ev.settings);
-  await hub.configure(ev.settings);
+  await configure(ev.settings);
 });
 
 // A sleeping PC can strand the event socket half-open (see hub.reconnect).
@@ -50,4 +54,5 @@ streamDeck.system.onSystemDidWakeUp(() => {
 });
 
 await streamDeck.connect();
-await streamDeck.settings.getGlobalSettings<GlobalSettings>();
+// Reading settings does not fire onDidReceiveGlobalSettings, so apply them here.
+await configure(await streamDeck.settings.getGlobalSettings<GlobalSettings>());

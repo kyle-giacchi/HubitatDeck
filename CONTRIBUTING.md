@@ -132,6 +132,9 @@ The panels under `ui/` have two traps that cost hours if you don't know them:
   write to the plugin only. A select whose contents depend on another select
   is refreshed by the *action* pushing `sendToPropertyInspector` from its
   `onDidReceiveSettings`, not by the panel itself.
+- **The plugin's own reads and writes fire no settings event** (SDK 3). After
+  its `setSettings`, redraw with `save()`; at startup, use what
+  `getGlobalSettings()` returns.
 - **Never call `getSettings()` from a `didReceiveSettings` handler** — the
   reply *is* a `didReceiveSettings` event, dispatched to every subscriber. It
   loops.

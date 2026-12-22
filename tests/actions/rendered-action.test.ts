@@ -161,6 +161,8 @@ it("clears a custom icon from the plugin side, preserving the rest of the settin
   // back to its placeholder, and the panel never sees its own writes — so this
   // has to be the plugin's write or the file name stays on screen.
   expect(action.setSettings).toHaveBeenCalledWith({ label: "a", customIcon: "" });
+  // The write is not echoed back, so the panel is re-sent from here.
+  expect(probe.pushed).toBe(1);
 });
 
 it("ignores panel events it does not own", async () => {
@@ -271,6 +273,8 @@ it("resets every other setting when the key is pointed at a different device", (
   // old one, so they go rather than half-apply to the new one.
   changeTo({ deviceId: "2", iconStyle: "lock" });
   expect(action.setSettings).toHaveBeenCalledWith({ deviceId: "2" });
+  // Nothing echoes the write back, so the reset settings are drawn now.
+  expect(probe.options?.iconStyle).toBeUndefined();
 
   // Two keys, one action instance: switching this one must not reset that one.
   const other = {

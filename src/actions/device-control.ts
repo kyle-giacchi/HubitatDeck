@@ -307,7 +307,7 @@ export class DeviceControl extends DeviceKey<DeviceControlSettings> {
 
     if (Object.keys(patch).length) {
       settings = { ...settings, ...patch };
-      await panel.setSettings(settings);
+      await this.save(panel, settings);
     }
 
     // The reading behind the chosen attribute, so the panel can confirm the
