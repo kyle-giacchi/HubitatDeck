@@ -76,7 +76,31 @@ export const SAMPLE_DEVICES = [
       { name: "colorMode", currentValue: "RGB" },
     ],
   },
+  {
+    id: "6",
+    name: "Generic Zigbee Button",
+    label: "Doorbell Button",
+    capabilities: ["PushableButton"],
+    commands: [{ command: "push" }],
+    attributes: [{ name: "numberOfButtons", currentValue: 1 }],
+  },
 ];
+
+/** Command Details arguments, in the hub's own notation: `*` marks a required one. */
+const ARG_TYPES: Record<string, string[]> = {
+  setLevel: ["NUMBER, Level*", "NUMBER, Duration"],
+  setThermostatMode: ["ENUM, Mode*"],
+  setHeatingSetpoint: ["NUMBER, Temperature*"],
+  push: ["NUMBER, Button number*"],
+};
+
+type RawDevice = { id: unknown; capabilities?: unknown[]; commands?: { command: string }[] };
+
+function argTypes(device: RawDevice | undefined, command: string): string[] | undefined {
+  // Momentary's push takes nothing; only PushableButton's takes a number.
+  if (command === "push" && device?.capabilities?.includes("Momentary")) return undefined;
+  return ARG_TYPES[command];
+}
 
 export type FakeHub = {
   apiUrl: string;
@@ -109,6 +133,7 @@ export async function startFakeHub(
     { id: 1, name: "Day", active: true },
     { id: 2, name: "Night", active: false },
   ];
+  const findDevice = (id: string) => (devices as RawDevice[]).find((d) => String(d.id) === id);
   const requests: string[] = [];
   const sockets = new Set<WebSocket>();
 
@@ -140,24 +165,24 @@ export async function startFakeHub(
     // metadata reading is the one Hubitat gives it too.
     const commandsMatch = /^\/devices\/([^/]+)\/commands$/.exec(path);
     if (commandsMatch) {
-      const device = devices.find((d) => String((d as { id: unknown }).id) === commandsMatch[1]);
-      const commands = (device as { commands?: { command: string }[] } | undefined)?.commands ?? [];
+      const device = findDevice(commandsMatch[1]);
       return json(
-        commands.map(({ command }) =>
-          command === "setLevel"
-            ? { command, type: ["NUMBER, Level*", "NUMBER, Duration"] }
-            : command === "setThermostatMode"
-              ? { command, type: ["ENUM, Mode*"] }
-              : command === "setHeatingSetpoint"
-                ? { command, type: ["NUMBER, Temperature*"] }
-                : { command },
-        ),
+        (device?.commands ?? []).map(({ command }) => {
+          const type = argTypes(device, command);
+          return type ? { command, type } : { command };
+        }),
       );
+    }
+
+    // Stricter than a real hub on purpose, so a forgotten argument fails a test.
+    const sendMatch = /^\/devices\/([^/]+)\/([^/]+)(\/.+)?$/.exec(path);
+    if (sendMatch && !sendMatch[3] && argTypes(findDevice(sendMatch[1]), sendMatch[2])?.[0].endsWith("*")) {
+      return res.writeHead(400).end("Missing required argument");
     }
 
     const deviceMatch = /^\/devices\/([^/]+)$/.exec(path);
     if (deviceMatch) {
-      const device = devices.find((d) => String((d as { id: unknown }).id) === deviceMatch[1]);
+      const device = findDevice(deviceMatch[1]);
       if (!device) return res.writeHead(404).end("Not found");
       return json(device);
     }

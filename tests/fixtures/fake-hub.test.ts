@@ -28,3 +28,11 @@ it("pushes events over the websocket", async () => {
   expect(JSON.parse(await message).value).toBe("on");
   ws.close();
 });
+
+it("rejects a command sent without its required argument", async () => {
+  hub = await startFakeHub();
+  const send = async (path: string) => (await fetch(`${hub.apiUrl}/devices/${path}?access_token=${hub.token}`)).status;
+  expect(await send("6/push")).toBe(400);
+  expect(await send("6/push/1")).toBe(200);
+  expect(await send("1/on")).toBe(200);
+});
