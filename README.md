@@ -56,7 +56,9 @@ pressed. Both halves are optional: leave the command unset for a read-only
 temperature or battery key, leave the attribute unset for a plain switch key
 that draws the device's own on/off state. Configure:
 
-- **Device** — picked from the devices your Maker API app exposes.
+- **Device** — picked from the devices your Maker API app exposes. Type in
+  **Search** above it to narrow the list by name or room; the selected device
+  stays listed. Simple Switch and Activate Scene have the same box.
 - **Attribute** — which reading to draw. Leave it on Automatic to show the
   device's own primary state — the reading its main capability names, so a
   bulb draws its level, a lock its locked/unlocked ring, a thermometer its

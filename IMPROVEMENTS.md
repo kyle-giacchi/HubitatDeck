@@ -10,10 +10,11 @@ until marked.
 
 ### Top tier
 
-1. **Device dropdown search/filter** (M)
-   A hub with 100+ devices means scrolling one huge native dropdown. A filter
-   textfield implemented once in `setOptions()` (`ui/setup.js`) fixes all five
-   panels at once.
+1. **Device dropdown search/filter** (M) — *done 2026-12-21*
+   A hub with 100+ devices meant scrolling one huge native dropdown. A
+   **Search** box, implemented once in `ui/setup.js`, filters by name and
+   room/group on every panel with a device picker. It is never saved, and the
+   selected device stays listed.
 
 2. **Human-readable command names** (S) — *done 2026-08-05*
    The On Press dropdown shows raw driver camelCase (`setColorTemperature`,
@@ -171,6 +172,5 @@ until marked.
 #12, #4, #2, #14 and #15 are done (2026-08-05). #13 (reload script) was left:
 the CLAUDE.md recipe works and nothing has been paged by it twice yet. #10
 (README drift) was already fixed by the docs pass in `bed0ed3`/`9ddc7ef`. #3
-(color picker) is done, and so is #5 (cloud-URL feedback, 2026-12-21). #1
-(device filter) is the remaining top-tier configuration win — deferred
-deliberately, not blocked.
+(color picker) is done, and so are #1 (device filter) and #5 (cloud-URL
+feedback), both 2026-12-21.
