@@ -9,4 +9,4 @@ sdpi-components v3 CDN URL also 404s today, so the obvious path is not
 available in any case.
 
 Both files are unmodified upstream builds. To update, replace the file and
-record the new version in `README.md` — do not re-point these at a CDN.
+record the new version in `docs/reference.md` — do not re-point these at a CDN.

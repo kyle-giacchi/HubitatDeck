@@ -23,7 +23,7 @@ every rule to every changed file. A finding names the rule.
   another key's panel, which saves it as its own.
 - **Both transports.** A change to how state reaches a key, device or
   hub-wide, works on the local socket *and* the 30s cloud poll. A cloud lag is
-  acceptable when an ADR and the README both state it. Otherwise add an
+  acceptable when an ADR and `docs/reference.md` both state it. Otherwise add an
   `OPTIMISTIC` entry (ADR-0010).
 - **Absent details.** Code that reads Command Details or HSM/mode state works
   when they are `undefined` (ADR-0009, ADR-0011).
@@ -52,10 +52,10 @@ with `<option>` children. Scripts load from `ui/lib/`, never a CDN (ADR-0004).
 
 ## Docs match code
 
-- Every behaviour claim the diff adds to or leaves in `README.md` is true of the
-  code after the diff. Look at the README sections for the touched actions, not
-  only the changed lines. A user-visible behaviour or limit the diff introduces
-  is in the README.
+- Every behaviour claim the diff adds to or leaves in `README.md` or
+  `docs/reference.md` is true of the code after the diff. Look at the sections
+  for the touched actions, not only the changed lines. A user-visible behaviour
+  or limit the diff introduces is in `docs/reference.md`.
 - A diff that contradicts an ADR either writes a new ADR or is a finding.
 - A new domain word is in `CONTEXT.md`, or the diff uses one already there. A
   domain word is one a setting, an exported name or an ADR title is built on.
