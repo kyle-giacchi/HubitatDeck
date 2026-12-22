@@ -129,6 +129,13 @@ function parseCycleValues(raw: string | undefined): number[] {
     .filter((n) => !Number.isNaN(n));
 }
 
+/** The list as the key will really walk it: clamped to the command's range,
+ *  de-duplicated, ascending. */
+function cycleList(command: string, raw: string | undefined): number[] {
+  const values = parseCycleValues(raw).map((v) => Number(clamp(command, v)));
+  return [...new Set(values)].sort((a, b) => a - b);
+}
+
 /** All press logic, kept pure so it is testable without Stream Deck. */
 export function resolvePress(
   device: Device | undefined,
@@ -160,11 +167,12 @@ export function resolvePress(
 
   if (behavior === "cycle") {
     const attribute = attributeForCommand(command);
-    const values = parseCycleValues(settings.cycleValues);
+    const values = cycleList(command, settings.cycleValues);
     // No list and no reading: nextCycleValue would invent a 0 and turn the light off.
     if (values.length === 0 && Number.isNaN(Number(device.attributes[attribute]))) return undefined;
     const current = Number(device.attributes[attribute]);
     const next = nextCycleValue(values, Number.isNaN(current) ? undefined : current);
+    // Still clamped: with no list, `next` is the reading itself.
     return { command, value: clamp(command, next) };
   }
 
@@ -334,9 +342,8 @@ export class DeviceControl extends DeviceKey<DeviceControlSettings> {
       colorSeed: selected ? currentColorHex(selected) : undefined,
       // What the typed-in list actually parses to, in press order. "25, 50 100"
       // silently becomes a single value; echoing the result is the only way the
-      // user finds out before the key misbehaves. Sorted because that is the
-      // order nextCycleValue walks, not the order they were typed.
-      cycle: parseCycleValues(settings.cycleValues).sort((a, b) => a - b),
+      // user finds out before the key misbehaves.
+      cycle: cycleList(kept.command ?? "", settings.cycleValues),
     });
 
     // The panel renders immediately from bulk data; the arg boxes narrow from

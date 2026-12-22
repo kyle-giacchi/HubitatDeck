@@ -313,6 +313,27 @@ it("clamps every ranged command, not just the percentage ones", () => {
   });
 });
 
+it("clamps the cycle list before picking, and echoes the clamped list to the panel", async () => {
+  const settings = {
+    tapBehavior: "cycle" as const,
+    command: "setColorTemperature",
+    cycleValues: "7000, 2700, 6500",
+  };
+  const bulb = device(["ColorTemperature"], ["setColorTemperature"], { colorTemperature: 6500 });
+  expect(resolvePress(bulb, settings)).toEqual({ command: "setColorTemperature", value: 2700 });
+
+  const spy = vi.spyOn(streamDeck.ui, "sendToPropertyInspector").mockImplementation(async () => {});
+  try {
+    await new DeviceControl().onSendToPlugin({
+      action: { id: "key-1", getSettings: async () => settings, setSettings: async () => {} },
+      payload: { event: "getDevices" },
+    } as never);
+    expect(spy.mock.calls[0][0]).toMatchObject({ cycle: [2700, 6500] });
+  } finally {
+    spy.mockRestore();
+  }
+});
+
 it("leaves an unranged command's value alone", () => {
   const stat = device(["ThermostatHeatingSetpoint"], ["setHeatingSetpoint"]);
   const press = resolvePress(stat, {

@@ -58,6 +58,15 @@ it("cycles forward through the configured values and wraps", () => {
   expect(nextCycleValue([], 10)).toBe(10);
 });
 
+it("treats a reading close to a listed value as that value", () => {
+  expect(nextCycleValue([2700, 6500], 6493)).toBe(2700);
+  expect(nextCycleValue([25, 50, 100], 49)).toBe(100);
+  // Nearest wins, so adjacent values still step.
+  expect(nextCycleValue([50, 51], 50)).toBe(51);
+  // Well between values: still the next one up.
+  expect(nextCycleValue([2700, 4000, 6500], 3500)).toBe(4000);
+});
+
 // Edge cases for nextCycleValue
 it("handles current value above all configured values", () => {
   expect(nextCycleValue([25, 50, 100], 150)).toBe(25);

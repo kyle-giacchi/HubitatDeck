@@ -81,6 +81,8 @@ that draws the device's own on/off state. Configure:
 - **On Press** — Nothing (a display-only key), Toggle (on/off or lock/unlock),
   send a specific command with a value, or cycle through a list of values
   (e.g. brightness levels) each press.
+  Listed values are held to the command's range, and a reading within 1% (or
+  1) of one counts as it.
 - **On Long Press** — an optional second command, sent on a long press
   instead of a tap. With none set, holding the key does the same as a tap.
 - **Custom Icon** — an optional image shown on the key instead of the

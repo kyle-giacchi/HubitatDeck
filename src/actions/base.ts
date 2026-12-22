@@ -193,10 +193,14 @@ export function attributeForCommand(command: string): string {
   return command[3].toLowerCase() + command.slice(4);
 }
 
-/** Next value above `current`, wrapping to the first. Used by tapBehavior "cycle". */
+/** Next value above `current`, wrapping to the first. A reading close to a
+ *  listed value counts as that value. Used by tapBehavior "cycle". */
 export function nextCycleValue(values: number[], current: number | undefined): number {
   if (values.length === 0) return current ?? 0;
   const sorted = [...values].sort((a, b) => a - b);
   if (current === undefined) return sorted[0];
-  return sorted.find((v) => v > current) ?? sorted[0];
+  const nearest = sorted.reduce((a, b) => (Math.abs(b - current) < Math.abs(a - current) ? b : a));
+  // Colour temperature bulbs round to whole mireds (about 42 K at 6500 K) and dimmers are off by one.
+  const snapped = Math.abs(nearest - current) <= Math.max(1, nearest * 0.01) ? nearest : current;
+  return sorted.find((v) => v > snapped) ?? sorted[0];
 }
