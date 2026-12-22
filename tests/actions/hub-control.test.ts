@@ -264,6 +264,27 @@ it("pushes the option lists and the new settings when the panel changes a settin
   sendToPI.mockRestore();
 });
 
+it("drops a slow reply once another key's panel is open", async () => {
+  fake = await startFakeHub();
+  await hub.configure({ apiUrl: fake.apiUrl, accessToken: fake.token });
+  await vi.waitFor(() => expect(hub.status).toBe("online"));
+
+  const open = vi.spyOn(streamDeck.ui, "action", "get").mockReturnValue({ id: "first" } as never);
+  const sendToPI = vi.spyOn(streamDeck.ui, "sendToPropertyInspector").mockResolvedValue(undefined);
+
+  const reply = new HubControl().onSendToPlugin({
+    action: { getSettings: async () => ({}) },
+    payload: { event: "getTargets" },
+  } as never);
+  await Promise.resolve(); // settings read, reply now waiting on the hub
+  open.mockReturnValue({ id: "second" } as never);
+  await reply;
+
+  expect(sendToPI).not.toHaveBeenCalled();
+  open.mockRestore();
+  sendToPI.mockRestore();
+});
+
 it("ignores a sendToPlugin message that isn't getTargets", async () => {
   const sendToPI = vi.spyOn(streamDeck.ui, "sendToPropertyInspector").mockResolvedValue(undefined);
   const control = new HubControl();

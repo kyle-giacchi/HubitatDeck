@@ -1,4 +1,4 @@
-import {
+import streamDeck, {
   action,
   type KeyDownEvent,
   type KeyUpEvent,
@@ -83,12 +83,14 @@ export class HubControl extends RenderedAction<HubControlSettings> {
     _panel: PanelAction<HubControlSettings>,
     settings: HubControlSettings,
   ): Promise<void> {
-    await this.push(settings, {
-      event: "targets",
-      targets: await targetList(),
-      // Only asked of the target in view: it can be a live request.
-      current: await current(settings.target ?? "mode"),
-    });
+    const open = streamDeck.ui.action?.id;
+    const targets = await targetList();
+    // Only asked of the target in view: it can be a live request.
+    const now = await current(settings.target ?? "mode");
+    // A slow hub: the user may be on another key's panel by now, and that panel
+    // would save these settings as its own.
+    if (streamDeck.ui.action?.id !== open) return;
+    await this.push(settings, { event: "targets", targets, current: now });
   }
 
   /** Unlike Device Control/Status there is no single device to watch here —
