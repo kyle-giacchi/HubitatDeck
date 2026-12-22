@@ -54,5 +54,7 @@ streamDeck.system.onSystemDidWakeUp(() => {
 });
 
 await streamDeck.connect();
+// scripts/reload.mjs waits for a log line to know the new bundle is up.
+streamDeck.logger.info("Plugin connected, configuring hub connection");
 // Reading settings does not fire onDidReceiveGlobalSettings, so apply them here.
 await configure(await streamDeck.settings.getGlobalSettings<GlobalSettings>());
