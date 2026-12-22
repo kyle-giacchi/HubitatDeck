@@ -392,8 +392,8 @@ it("hold to confirm is ignored in a multi-action: it sends at once", async () =>
   const { control, ev, sends } = await holdSetup("ctx-multi");
   (ev as { payload: { isInMultiAction?: boolean } }).payload.isInMultiAction = true;
   control.onKeyDown(ev);
+  vi.useRealTimers(); // nothing is timed here, and the send needs a real clock
   await control.onKeyUp(ev);
-  vi.advanceTimersByTime(5_000);
   await settle();
   expect(sends()).toBe(1);
 });
