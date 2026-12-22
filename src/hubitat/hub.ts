@@ -43,8 +43,7 @@ const setsColor: Optimistic = (value) => {
 const OPTIMISTIC: Record<string, Optimistic> = {
   on: sets("switch", "on"),
   off: sets("switch", "off"),
-  lock: sets("lock", "locked"),
-  unlock: sets("lock", "unlocked"),
+  // No lock/unlock: the hub accepting one doesn't mean the bolt moved, and a jam may never send a correction.
   setLevel: sets("level"),
   setColor: setsColor,
   setColorTemperature: (value) =>
