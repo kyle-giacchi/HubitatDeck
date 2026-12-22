@@ -28,7 +28,9 @@ API page lists verbatim (`…/apps/api/9/devices?access_token=…`); the plugin
 trims it back to the base URL for you.
 
 The **Hub** line in the property inspector reports what happened: how many
-devices were found, or which of the two values needs fixing. The device and
+devices your Maker API app exposes (all of them, not only the ones the open
+panel lists), or which of the two values needs fixing. On a cloud URL it also
+says updates come every 30 s. The device and
 command dropdowns fill in on their own once it reads *Connected* — there is
 no need to close and reopen the panel.
 
@@ -169,7 +171,7 @@ only* — it stands in for the global Default On Accent Color rather than
 painting over everything, so the key still greys when its device goes inactive
 and still goes amber when something is notable. **Border** decides only whether
 the ring is drawn — Active On (the
-default, same as before), Always On, or Off — and **Ring Gauge** turns the arc
+default, same as before), Always On, or Off — and **Gauge Ring** turns the arc
 off. Every one defaults to Automatic. How the *reading* prints — whether at
 all, how big, to how many decimals, on which scale and with which suffix —
 sits with the attribute it describes, up under **Device**.

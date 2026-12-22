@@ -123,6 +123,10 @@ export class Hub {
     return () => this.#locationListeners.delete(listener);
   }
 
+  get isCloud(): boolean {
+    return this.#client?.isCloud ?? false;
+  }
+
   get status(): ConnectionStatus {
     return this.#status;
   }

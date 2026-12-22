@@ -8,7 +8,7 @@ import streamDeck, {
 } from "@elgato/streamdeck";
 import type { JsonObject } from "@elgato/utils";
 
-import { hub } from "../hubitat/hub";
+import { CLOUD_POLL_MS, hub } from "../hubitat/hub";
 import type { Device } from "../hubitat/types";
 import { GLYPH_OPTIONS } from "../render/glyph";
 import { deviceIconState, keyControls, renderIcon, type IconOptions } from "../render/icon";
@@ -135,14 +135,15 @@ export abstract class RenderedAction<S extends JsonObject> extends SingletonActi
   }
 
   /**
-   * Send the panel its option lists, with the three keys every panel reads
-   * — status, the settings it can't see itself, and the key's own preview —
-   * filled in here rather than at each call site.
+   * Send the panel its option lists, with the keys every panel reads (see
+   * `PanelCommon`) filled in here rather than at each call site.
    */
   protected async push(settings: S, payload: PanelBody): Promise<void> {
     const open = streamDeck.ui.action?.id;
     await streamDeck.ui.sendToPropertyInspector({
       status: hub.status,
+      deviceCount: hub.devices().length,
+      cloud: hub.isCloud ? CLOUD_POLL_MS / 1000 : undefined,
       settings,
       preview: this.preview(settings, open ? this.#titles.get(open) : undefined),
       // The shared Appearance section is in every panel, so its data is too.

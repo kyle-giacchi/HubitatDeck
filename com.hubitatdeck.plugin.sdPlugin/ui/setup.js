@@ -5,7 +5,8 @@
 //
 // The host page must provide <div id="hubSetup"></div> and a global
 // requestData() that asks the plugin for its dropdown contents. In return it
-// gets setOptions() for filling a <sdpi-select>.
+// gets setOptions() for filling a <sdpi-select> and hubOnline() for wording
+// an empty one.
 (() => {
   const { streamDeckClient } = SDPIComponents;
 
@@ -297,16 +298,18 @@
   };
 
   let lastStatus;
+  window.hubOnline = () => lastStatus === "online";
 
-  function render(status, deviceCount) {
+  function render(status, deviceCount, cloud) {
     const online = status === "online";
     const devices =
       deviceCount === undefined ? "" : `${deviceCount} device${deviceCount === 1 ? "" : "s"}`;
     const [color, brief, detail] = online
       ? [
           "#3ba55d",
-          devices ? `connected, ${devices}` : "connected",
-          devices ? `Connected &mdash; ${devices} available.` : "Connected.",
+          (devices ? `connected, ${devices}` : "connected") + (cloud ? `, every ${cloud} s` : ""),
+          (devices ? `Connected &mdash; ${devices} available.` : "Connected.") +
+            (cloud ? ` Cloud URL: updates every ${cloud} s.` : ""),
         ]
       : (MESSAGES[status] ?? MESSAGES.unconfigured);
 
@@ -387,7 +390,7 @@
       if (clearIcon) clearIcon.hidden = !hasCustomIcon;
     }
     if (payload?.status) {
-      render(payload.status, payload.event === "devices" ? payload.devices?.length : undefined);
+      render(payload.status, payload.deviceCount, payload.cloud);
     }
   });
 

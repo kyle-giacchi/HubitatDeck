@@ -16,6 +16,10 @@ type PanelCommon = {
    *  tune, with our defaults — every panel injects that section, so it rides
    *  on both payload shapes. See `TUNABLE_LADDERS`. */
   ladders: typeof TUNABLE_LADDERS;
+  /** Every device Maker API exposes, not just the ones this panel lists. */
+  deviceCount: number;
+  /** Seconds between polls on a cloud URL; absent on a local one. */
+  cloud?: number;
 };
 
 export type DevicesPayload = PanelCommon & {
@@ -63,7 +67,6 @@ export type PanelBody = Omit<DevicesPayload, keyof PanelCommon> | Omit<TargetsPa
 /** The panel's own name for "send me my option lists". Two names for one
  *  request, because two generations of panel markup ask for it. */
 export const OPTION_REQUESTS = ["getDevices", "getTargets", "refresh"] as const;
-export type OptionRequest = (typeof OPTION_REQUESTS)[number];
 
 /** Discards the key's custom icon — the one panel request that isn't asking
  *  for option lists. */
