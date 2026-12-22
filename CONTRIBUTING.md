@@ -20,7 +20,7 @@ Node 24 (what `manifest.json` declares) and Stream Deck software 7.1+. There
 is no lint step; `tsc` and the tests are the gate. `.githooks/pre-commit` runs
 both against the *staged* commit (unstaged and untracked work is stashed for
 the run), and CI (`.github/workflows/ci.yml`) runs them again on every push and
-PR.
+PR, then builds the bundle and validates the plugin folder.
 
 You need a real Hubitat hub with the Maker API enabled to exercise anything
 end to end. See the setup steps in [README.md](README.md). Tests run without
@@ -120,21 +120,20 @@ for anything you need to see.
 The manifest ships without `Nodejs.Debug`. To attach an inspector locally, add
 `"Debug": "enabled"` to the `Nodejs` block — don't commit it.
 
-`streamdeck validate` may reject `manifest.json`'s `Nodejs.Version: "24"` —
-`@elgato/schemas` lags and only allows `"20"`. That specific error is schema
-lag, not a bug to fix.
+## Settings
+
+**The plugin's own reads and writes fire no settings event** (SDK 3).
+After its `setSettings`, redraw with `save()`; at startup, use what
+`getGlobalSettings()` returns.
 
 ## Property inspectors
 
-The panels under `ui/` have two traps that cost hours if you don't know them:
+The panels under `ui/` have traps that cost hours if you don't know them:
 
 - **A panel never sees its own `setSettings`** — Stream Deck delivers that
   write to the plugin only. A select whose contents depend on another select
   is refreshed by the *action* pushing `sendToPropertyInspector` from its
   `onDidReceiveSettings`, not by the panel itself.
-- **The plugin's own reads and writes fire no settings event** (SDK 3). After
-  its `setSettings`, redraw with `save()`; at startup, use what
-  `getGlobalSettings()` returns.
 - **Never call `getSettings()` from a `didReceiveSettings` handler** — the
   reply *is* a `didReceiveSettings` event, dispatched to every subscriber. It
   loops.

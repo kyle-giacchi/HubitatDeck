@@ -18,6 +18,9 @@ every rule to every changed file. A finding names the rule.
 - **Generation guard.** In `hub.ts`, every new `await` followed by a state
   write re-checks the generation (ADR-0012). Socket callbacks need no check:
   `configure()` stops the old socket before it can deliver.
+- **Panel guard.** An action that awaits before pushing to a panel re-checks
+  that the same key's panel is still open. A late reply would otherwise land on
+  another key's panel, which saves it as its own.
 - **Both transports.** A change to how state reaches a key, device or
   hub-wide, works on the local socket *and* the 30s cloud poll. A cloud lag is
   acceptable when an ADR and the README both state it. Otherwise add an
