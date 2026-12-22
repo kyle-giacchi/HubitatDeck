@@ -320,3 +320,81 @@ it("rings an active target in the Default Accent, and redraws a visible key when
   applyLook({});
   expect(action.setImage).not.toHaveBeenCalled();
 });
+
+// --- Hold to Confirm. ---
+
+async function holdSetup(id: string, extra: object = { holdToConfirm: true }) {
+  fake = await startFakeHub();
+  await hub.configure({ apiUrl: fake.apiUrl, accessToken: fake.token });
+  await vi.waitFor(() => expect(hub.status).toBe("online"));
+
+  const control = new HubControl();
+  const action = fakeAction(id);
+  const ev = { action, payload: { settings: { target: "hsm", value: "disarm", ...extra } } } as never;
+  const sends = () => fake!.requests.filter((r) => r.includes("/hsm/disarm")).length;
+  // Only the press timer is faked; the fetch to the fake hub runs for real.
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  return { control, action, ev, sends };
+}
+
+/** Lets anything wrongly sent reach the fake hub before asserting it did not. */
+async function settle() {
+  vi.useRealTimers();
+  await new Promise((resolve) => setTimeout(resolve, 50));
+}
+
+it("hold to confirm off: acts on key up, as before", async () => {
+  const { control, action, ev, sends } = await holdSetup("ctx-off", {});
+  control.onKeyDown(ev);
+  vi.advanceTimersByTime(5_000);
+  await settle();
+  expect(sends()).toBe(0);
+
+  await control.onKeyUp(ev);
+  expect(sends()).toBe(1);
+  expect(action.showOk).toHaveBeenCalledTimes(1);
+});
+
+it("hold to confirm: a tap sends nothing and alerts", async () => {
+  const { control, action, ev, sends } = await holdSetup("ctx-tap");
+  control.onKeyDown(ev);
+  await control.onKeyUp(ev);
+  vi.advanceTimersByTime(5_000);
+  await settle();
+
+  expect(sends()).toBe(0);
+  expect(action.showAlert).toHaveBeenCalledTimes(1);
+});
+
+it("hold to confirm: a hold sends while held, and key up does not send again", async () => {
+  const { control, action, ev, sends } = await holdSetup("ctx-hold");
+  control.onKeyDown(ev);
+  vi.advanceTimersByTime(500);
+  vi.useRealTimers();
+  await vi.waitFor(() => expect(action.showOk).toHaveBeenCalledTimes(1));
+
+  await control.onKeyUp(ev);
+  await settle();
+  expect(sends()).toBe(1);
+  expect(action.showAlert).not.toHaveBeenCalled();
+});
+
+it("hold to confirm: disappearing mid-hold sends nothing", async () => {
+  const { control, action, ev, sends } = await holdSetup("ctx-gone");
+  control.onKeyDown(ev);
+  control.onWillDisappear({ action } as never);
+  vi.advanceTimersByTime(5_000);
+  await settle();
+  expect(sends()).toBe(0);
+});
+
+it("hold to confirm is ignored in a multi-action: it sends at once", async () => {
+  const { control, ev, sends } = await holdSetup("ctx-multi");
+  (ev as { payload: { isInMultiAction?: boolean } }).payload.isInMultiAction = true;
+  control.onKeyDown(ev);
+  await control.onKeyUp(ev);
+  vi.advanceTimersByTime(5_000);
+  await settle();
+  expect(sends()).toBe(1);
+});
+

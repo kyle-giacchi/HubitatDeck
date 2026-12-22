@@ -629,3 +629,26 @@ it("never turns a blank value or an empty cycle list into 0", () => {
   expect(resolvePress(dimmer, { tapBehavior: "set", command: "setLevel", value: "" })?.value).toBe("");
   expect(resolvePress(dimmer, { tapBehavior: "cycle", command: "setLevel", cycleValues: "" })).toBeUndefined();
 });
+
+it("hold-only key (On Press: Nothing): a tap sends nothing, a hold sends the long-press command", async () => {
+  fake = await startFakeHub();
+  await hub.configure({ apiUrl: fake.apiUrl, accessToken: fake.token });
+  await vi.waitFor(() => expect(hub.status).toBe("online"));
+
+  const control = new DeviceControl();
+  const action = fakeAction("ctx-hold-only");
+  const settings = { deviceId: "2", tapBehavior: "none" as const, longPressCommand: "unlock" };
+  const sends = () => fake!.requests.filter((r) => r.includes("/devices/2/unlock")).length;
+
+  control.onKeyDown({ action, payload: { settings } } as never);
+  control.onKeyUp({ action, payload: { settings } } as never);
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(sends()).toBe(0);
+
+  control.onKeyDown({ action, payload: { settings } } as never);
+  await new Promise((resolve) => setTimeout(resolve, 550));
+  control.onKeyUp({ action, payload: { settings } } as never);
+  await vi.waitFor(() => expect(sends()).toBe(1));
+  expect(action.showAlert).not.toHaveBeenCalled();
+});
+

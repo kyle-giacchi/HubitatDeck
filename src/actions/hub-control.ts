@@ -1,10 +1,16 @@
-import { action, type KeyUpEvent } from "@elgato/streamdeck";
+import {
+  action,
+  type KeyDownEvent,
+  type KeyUpEvent,
+  type WillDisappearEvent,
+} from "@elgato/streamdeck";
 
 import { hub } from "../hubitat/hub";
 import { activate, current, keyState, targetList, validate, type HubTarget } from "../hubitat/target";
 import type { ConnectionStatus } from "../hubitat/types";
 import { renderIcon, statusIconState, type IconState } from "../render/icon";
 import { look } from "../render/look";
+import { createPressTimer } from "../render/press-timer";
 import { RenderedAction, type PanelAction } from "./rendered-action";
 
 export type HubControlSettings = {
@@ -12,6 +18,8 @@ export type HubControlSettings = {
   /** Mode id or HSM state, depending on target. */
   value?: string;
   customIcon?: string;
+  /** Act only on a long press; ignored in a multi-action, where nobody can hold. */
+  holdToConfirm?: boolean;
 };
 
 function iconState(status: ConnectionStatus, settings: HubControlSettings): IconState {
@@ -29,14 +37,46 @@ function iconState(status: ConnectionStatus, settings: HubControlSettings): Icon
 
 @action({ UUID: "com.hubitatdeck.plugin.hub-control" })
 export class HubControl extends RenderedAction<HubControlSettings> {
+  readonly #timers = new Map<string, ReturnType<typeof createPressTimer>>();
+
+  override onWillDisappear(ev: WillDisappearEvent<HubControlSettings>): void {
+    super.onWillDisappear(ev);
+    this.#timers.get(ev.action.id)?.cancel();
+    this.#timers.delete(ev.action.id);
+  }
+
+  override onKeyDown(ev: KeyDownEvent<HubControlSettings>): void {
+    // A keyUp that never arrived must not leave its timer to fire later.
+    this.#timers.get(ev.action.id)?.cancel();
+    const { settings, isInMultiAction } = ev.payload;
+    if (!settings.holdToConfirm || isInMultiAction) return;
+    const timer = createPressTimer({
+      onTap: () => void ev.action.showAlert(),
+      onLongPress: () => void this.#activate(ev.action, settings),
+    });
+    this.#timers.set(ev.action.id, timer);
+    timer.down();
+  }
+
   override async onKeyUp(ev: KeyUpEvent<HubControlSettings>): Promise<void> {
-    const { target, value } = ev.payload.settings;
+    const { settings, isInMultiAction } = ev.payload;
+    if (settings.holdToConfirm && !isInMultiAction) {
+      this.#timers.get(ev.action.id)?.up();
+      return;
+    }
+    await this.#activate(ev.action, settings);
+  }
+
+  async #activate(
+    key: KeyUpEvent<HubControlSettings>["action"],
+    { target, value }: HubControlSettings,
+  ): Promise<void> {
     if (!target || !value || !(await validate(target, value))) {
-      await ev.action.showAlert();
+      await key.showAlert();
       return;
     }
 
-    await this.feedback(ev.action, await activate(target, value));
+    await this.feedback(key, await activate(target, value));
   }
 
   protected override async sendOptions(
