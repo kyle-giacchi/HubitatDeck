@@ -128,6 +128,42 @@ it("applies a command optimistically so the key does not lag the hub", async () 
   expect(hub.device("1")?.attributes.level).toBe(55);
 });
 
+it.each([
+  ["lock", "unlocked"],
+  ["unlock", "locked"],
+])("leaves the lock attribute alone when the hub accepts %s but never confirms it", async (command, before) => {
+  fake = await startFakeHub();
+  fake.setDevices([{ ...SAMPLE_DEVICES[1], attributes: [{ name: "lock", currentValue: before }] }]);
+  hub = new Hub();
+  await hub.configure({ apiUrl: fake.apiUrl, accessToken: fake.token });
+
+  expect(await hub.send("2", command)).toBe(true);
+  expect(hub.device("2")?.attributes.lock).toBe(before);
+});
+
+it("trims a pasted access token, and treats a blank one as not set up", async () => {
+  fake = await startFakeHub();
+  hub = new Hub();
+  await hub.configure({ apiUrl: fake.apiUrl, accessToken: "   " });
+  expect(hub.status).toBe("unconfigured");
+
+  await hub.configure({ apiUrl: fake.apiUrl, accessToken: ` ${fake.token}\n` });
+  await vi.waitFor(() => expect(hub.status).toBe("online"));
+});
+
+it("refresh() recovers from unauthorized once the hub accepts the token again", async () => {
+  fake = await startFakeHub();
+  fake.setErrorStatus(401);
+  hub = new Hub();
+  await hub.configure({ apiUrl: fake.apiUrl, accessToken: fake.token });
+  expect(hub.status).toBe("unauthorized");
+
+  fake.setErrorStatus(undefined);
+  await hub.refresh();
+  await vi.waitFor(() => expect(hub.status).toBe("online"));
+  await vi.waitFor(() => expect(fake.connectionCount).toBe(1));
+});
+
 it("applies setColor and setColorTemperature optimistically, mode included", async () => {
   fake = await startFakeHub();
   hub = new Hub();

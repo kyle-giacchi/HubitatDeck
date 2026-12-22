@@ -43,8 +43,7 @@ const setsColor: Optimistic = (value) => {
 const OPTIMISTIC: Record<string, Optimistic> = {
   on: sets("switch", "on"),
   off: sets("switch", "off"),
-  lock: sets("lock", "locked"),
-  unlock: sets("lock", "unlocked"),
+  // No lock/unlock: the hub accepting one doesn't mean the bolt moved, and a jam may never send a correction.
   setLevel: sets("level"),
   setColor: setsColor,
   setColorTemperature: (value) =>
@@ -129,7 +128,8 @@ export class Hub {
 
   async configure(settings: GlobalSettings): Promise<void> {
     this.#settings = settings;
-    const { apiUrl, accessToken } = settings;
+    const { apiUrl } = settings;
+    const accessToken = settings.accessToken?.trim(); // a pasted stray space reads as a bad token
 
     // Stream Deck broadcasts didReceiveGlobalSettings on every write, and the
     // property inspector writes as the user types. Reconfiguring drops the
@@ -281,6 +281,8 @@ export class Hub {
    *  this is what the property inspector's refresh button calls. */
   async refresh(): Promise<void> {
     this.#details.clear();
+    // #refresh() ignores a success here, and the transport is stopped or was never started.
+    if (this.#status === "unauthorized") return await this.reconnect();
     if (this.#socketOpen) await this.#resync(this.#generation);
     else await this.#refresh(this.#generation);
   }

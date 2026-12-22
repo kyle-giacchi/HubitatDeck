@@ -12,6 +12,9 @@ must keep working; a change tested on one is half-tested.
   cloud key doesn't wait for the next poll. A command missing from the table
   lags by up to 30s on cloud. On local, the socket's echo makes the table
   mostly redundant.
+  `lock` and `unlock` are left out on purpose: the hub accepting one doesn't
+  mean the bolt moved, and a jammed lock may never send a correction. A lock
+  key waits for the hub's report, up to 30s on cloud.
 - **Every refresh re-reads hub-wide state.** `#refresh()` also reads the mode
   list and HSM status (ADR-0011). It runs on connect, on every reconnect and on
   every cloud poll, so a cloud poll is three requests.
