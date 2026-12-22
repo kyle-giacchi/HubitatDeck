@@ -83,7 +83,7 @@ it("pressing the key pushes a pure button device", async () => {
 
   await simple.onKeyUp({ action, payload: { settings: { deviceId: "5" } } } as never);
 
-  expect(fake.requests.some((r) => r.includes("/devices/5/push"))).toBe(true);
+  expect(fake.requests.some((r) => r.includes("/devices/5/push/1?"))).toBe(true);
   expect(action.showAlert).not.toHaveBeenCalled();
 });
 

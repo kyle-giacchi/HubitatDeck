@@ -355,7 +355,12 @@ export class Hub {
     const device = this.#store.get(id);
     if (!device || !commandsFor(device).includes(command)) return false;
 
-    const argument = value === "" ? undefined : value; // a blank box is no argument
+    let argument = value === "" ? undefined : value; // a blank box is no argument
+    // PushableButton's push takes a button number; Momentary's push takes nothing.
+    const { capabilities } = device;
+    if (command === "push" && capabilities.includes("PushableButton") && !capabilities.includes("Momentary")) {
+      argument ??= 1;
+    }
     const sent = await this.#write(`command ${command} on device ${id}`, (client) =>
       client.sendCommand(id, command, argument),
     );
