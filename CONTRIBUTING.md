@@ -211,9 +211,8 @@ constraints that bite people:
 
 ## Submitting
 
-Branch off `active-development` — that is where work lands; `master` is the
-release branch, cut from it. Keep the branch focused, and open a PR (targeting
-`active-development`) describing:
+Branch off `master` — that is where work lands and where releases are cut.
+Keep the branch focused, and open a PR (targeting `master`) describing:
 
 1. What changed and why.
 2. How you tested it — including whether you ran it against a real hub, and
