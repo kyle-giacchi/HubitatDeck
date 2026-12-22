@@ -112,5 +112,8 @@ bound when it appears, replaced when its settings change, released when it
 disappears. `RenderedAction` (`src/actions/rendered-action.ts`) enforces it;
 subclasses only implement `bind`, which draws and returns the unsubscribe.
 
+**Hold to Confirm** — a Hub Control option: the key acts only on a long press,
+while still held, and a tap is refused with the alert.
+
 **Global settings** — the API URL and access token. These live in Stream Deck
 *global* settings, never per-action, because there is one hub.

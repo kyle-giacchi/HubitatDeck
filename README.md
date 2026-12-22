@@ -87,6 +87,8 @@ that draws the device's own on/off state. Configure:
   1) of one counts as it.
 - **On Long Press** — an optional second command, sent on a long press
   instead of a tap. With none set, holding the key does the same as a tap.
+  Tip: for a key that is risky to hit by accident, set **On Press** to Nothing
+  and **On Long Press** to Unlock, Open or Toggle, so only a hold sends.
 - **Custom Icon** — an optional image shown on the key instead of the
   generated one.
 
@@ -121,6 +123,10 @@ minute (30 seconds on a cloud URL).
 - **Function** — Hub Mode or Safety Monitor.
 - **Set To** — the specific mode or HSM state, populated from your hub once
   Function is chosen.
+- **Hold to Confirm** — off by default. When on, the key acts only once you
+  have held it for half a second; a tap sends nothing and shows the alert.
+  Useful for disarming. Inside a multi-action there is nobody to hold the key,
+  so it acts at once.
 - **Custom Icon** — an optional image shown on the key instead of the
   generated one.
 
