@@ -151,6 +151,19 @@ it("trims a pasted access token, and treats a blank one as not set up", async ()
   await vi.waitFor(() => expect(hub.status).toBe("online"));
 });
 
+it("refresh() recovers from unauthorized once the hub accepts the token again", async () => {
+  fake = await startFakeHub();
+  fake.setErrorStatus(401);
+  hub = new Hub();
+  await hub.configure({ apiUrl: fake.apiUrl, accessToken: fake.token });
+  expect(hub.status).toBe("unauthorized");
+
+  fake.setErrorStatus(undefined);
+  await hub.refresh();
+  await vi.waitFor(() => expect(hub.status).toBe("online"));
+  await vi.waitFor(() => expect(fake.connectionCount).toBe(1));
+});
+
 it("applies setColor and setColorTemperature optimistically, mode included", async () => {
   fake = await startFakeHub();
   hub = new Hub();

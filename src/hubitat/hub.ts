@@ -281,6 +281,8 @@ export class Hub {
    *  this is what the property inspector's refresh button calls. */
   async refresh(): Promise<void> {
     this.#details.clear();
+    // #refresh() ignores a success here, and the transport is stopped or was never started.
+    if (this.#status === "unauthorized") return await this.reconnect();
     if (this.#socketOpen) await this.#resync(this.#generation);
     else await this.#refresh(this.#generation);
   }
