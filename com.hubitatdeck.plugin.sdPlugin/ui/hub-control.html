@@ -61,7 +61,7 @@
         previousTarget = target;
 
         // Why the list is empty is the Hub status line's job to explain.
-        setOptions("value", targets.find((t) => t.value === target)?.options ?? [], "Nothing available — see Hub above");
+        setOptions("value", targets.find((t) => t.value === target)?.options ?? [], hubOnline() ? "No modes in Maker API" : "Nothing available — see Hub above");
       }
 
       streamDeckClient.didReceiveGlobalSettings.subscribe(() => requestData());

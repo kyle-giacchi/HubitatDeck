@@ -28,7 +28,9 @@ API page lists verbatim (`…/apps/api/9/devices?access_token=…`); the plugin
 trims it back to the base URL for you.
 
 The **Hub** line in the property inspector reports what happened: how many
-devices were found, or which of the two values needs fixing. The device and
+devices your Maker API app exposes (all of them, not only the ones the open
+panel lists), or which of the two values needs fixing. On a cloud URL it also
+says updates come every 30 s. The device and
 command dropdowns fill in on their own once it reads *Connected* — there is
 no need to close and reopen the panel.
 
@@ -56,7 +58,9 @@ pressed. Both halves are optional: leave the command unset for a read-only
 temperature or battery key, leave the attribute unset for a plain switch key
 that draws the device's own on/off state. Configure:
 
-- **Device** — picked from the devices your Maker API app exposes.
+- **Device** — picked from the devices your Maker API app exposes. Type in
+  **Search** above it to narrow the list by name or room; the selected device
+  stays listed. Simple Switch and Activate Scene have the same box.
 - **Attribute** — which reading to draw. Leave it on Automatic to show the
   device's own primary state — the reading its main capability names, so a
   bulb draws its level, a lock its locked/unlocked ring, a thermometer its
@@ -179,7 +183,7 @@ only* — it stands in for the global Default On Accent Color rather than
 painting over everything, so the key still greys when its device goes inactive
 and still goes amber when something is notable. **Border** decides only whether
 the ring is drawn — Active On (the
-default, same as before), Always On, or Off — and **Ring Gauge** turns the arc
+default, same as before), Always On, or Off — and **Gauge Ring** turns the arc
 off. Every one defaults to Automatic. How the *reading* prints — whether at
 all, how big, to how many decimals, on which scale and with which suffix —
 sits with the attribute it describes, up under **Device**.

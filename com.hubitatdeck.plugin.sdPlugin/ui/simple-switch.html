@@ -53,7 +53,7 @@
       streamDeckClient.sendToPropertyInspector.subscribe(({ payload }) => {
         if (payload?.event !== "devices") return;
         // Why the list is empty is the Hub status line's job to explain.
-        setOptions("deviceId", payload.devices, "No buttons or switches — see Hub above", DEVICE_GROUPS);
+        setOptions("deviceId", payload.devices, hubOnline() ? "No buttons or switches in Maker API" : "No buttons or switches — see Hub above", DEVICE_GROUPS);
 
         // Only meaningful once "Override On Color" is chosen; a colour well the key
         // ignores reads as a broken setting.

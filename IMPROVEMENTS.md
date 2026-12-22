@@ -10,10 +10,11 @@ until marked.
 
 ### Top tier
 
-1. **Device dropdown search/filter** (M)
-   A hub with 100+ devices means scrolling one huge native dropdown. A filter
-   textfield implemented once in `setOptions()` (`ui/setup.js`) fixes all five
-   panels at once.
+1. **Device dropdown search/filter** (M) — *done 2026-12-21*
+   A hub with 100+ devices meant scrolling one huge native dropdown. A
+   **Search** box, implemented once in `ui/setup.js`, filters by name and
+   room/group on every panel with a device picker. It is never saved, and the
+   selected device stays listed.
 
 2. **Human-readable command names** (S) — *done 2026-08-05*
    The On Press dropdown shows raw driver camelCase (`setColorTemperature`,
@@ -39,11 +40,9 @@ until marked.
 
 ### Second tier
 
-5. **Cloud-URL feedback** (S)
-   Pasting the cloud URL shows plain green "connected" with no hint updates
-   lag 30s. Status line (`ui/setup.js` MESSAGES/render) should say
-   "connected (cloud — updates every 30 s)"; the plugin already knows which
-   path it took.
+5. **Cloud-URL feedback** (S) — *done 2026-12-21*
+   Pasting the cloud URL showed plain green "connected" with no hint updates
+   lag 30s. The Hub line now says "Cloud URL: updates every 30 s".
 
 6. **Group the attribute dropdown** (S)
    Device Status sorts styled attributes first but a weather driver's ~90
@@ -135,7 +134,8 @@ until marked.
       Return `DeviceDetails | null | undefined`; delete `refine`.
     - Dead code: `HubitatClient.isCloud` (`client.ts:155-157`),
       `OptionRequest` export (`panel.ts:51`). (`store.listenerCount` /
-      `hasSubscribers` look dead but are test hooks — leave.)
+      `hasSubscribers` look dead but are test hooks — leave.) *Resolved
+      2026-12-21: `Hub.isCloud` uses the first, the second is removed.*
     - `rendered-action.ts:120-123,150-154`: two `as S` casts deleted by
       tightening the generic bound to `JsonObject & { customIcon?: string }`.
 
@@ -172,5 +172,5 @@ until marked.
 #12, #4, #2, #14 and #15 are done (2026-08-05). #13 (reload script) was left:
 the CLAUDE.md recipe works and nothing has been paged by it twice yet. #10
 (README drift) was already fixed by the docs pass in `bed0ed3`/`9ddc7ef`. #3
-(color picker) is done. #1 (device filter) is the remaining top-tier
-configuration win — deferred deliberately, not blocked.
+(color picker) is done, and so are #1 (device filter) and #5 (cloud-URL
+feedback), both 2026-12-21.

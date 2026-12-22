@@ -351,7 +351,7 @@
         accentByValue = payload.accentByValue;
         colorSeed = payload.colorSeed;
         // Why the list is empty is the Hub status line's job to explain.
-        setOptions("deviceId", payload.devices, "No devices — see Hub above");
+        setOptions("deviceId", payload.devices, hubOnline() ? "No devices in Maker API" : "No devices — see Hub above");
         setGlyphOptions("iconStyle", payload.glyphs, "Automatic (by device type)");
         // "" is a real entry, not the placeholder: unset means "draw whatever
         // the device's own state is", which is the right default for a key

@@ -1,6 +1,7 @@
 import streamDeck from "@elgato/streamdeck";
 import { expect, it, vi } from "vitest";
 import { DeviceKey, RenderedAction } from "../../src/actions/rendered-action";
+import { CLOUD_POLL_MS, hub } from "../../src/hubitat/hub";
 import type { IconOptions } from "../../src/render/icon";
 
 type Settings = { label?: string };
@@ -333,4 +334,27 @@ it("previews with the title of the key whose panel is open", async () => {
   expect(sent.mock.lastCall![0]).toMatchObject({ preview: "titled:Porch" });
   open.mockRestore();
   sent.mockRestore();
+});
+
+it("pushes the whole hub's device count, and the poll interval only on a cloud URL", async () => {
+  class Listing extends RenderedAction<{ label?: string }> {
+    protected override bind(): () => void {
+      return () => {};
+    }
+    send = () => this.push({}, { event: "devices", devices: [] });
+  }
+  const sent = vi.spyOn(streamDeck.ui, "sendToPropertyInspector").mockResolvedValue(undefined);
+  const devices = vi.spyOn(hub, "devices").mockReturnValue([{}, {}] as never);
+  const cloud = vi.spyOn(hub, "isCloud", "get").mockReturnValue(false);
+  const key = new Listing();
+
+  await key.send();
+  // The panel lists nothing; the hub still has two.
+  expect(sent.mock.lastCall![0]).toMatchObject({ deviceCount: 2, cloud: undefined });
+
+  cloud.mockReturnValue(true);
+  await key.send();
+  expect(sent.mock.lastCall![0]).toMatchObject({ cloud: CLOUD_POLL_MS / 1000 });
+
+  vi.restoreAllMocks();
 });

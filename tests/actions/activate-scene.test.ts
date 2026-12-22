@@ -145,6 +145,8 @@ it("getDevices replies with only scene devices, not the whole store", async () =
   };
   expect(payload.event).toBe("devices");
   expect(payload.devices).toEqual([{ value: "9", label: "Movie Night", group: "" }]);
+  // The Hub line counts the hub, not this panel's list; a local URL has no poll.
+  expect(payload).toMatchObject({ deviceCount: 2, cloud: undefined });
 
   sendToPI.mockRestore();
 });

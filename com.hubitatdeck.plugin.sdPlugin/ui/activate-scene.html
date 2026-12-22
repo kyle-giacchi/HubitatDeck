@@ -56,7 +56,7 @@
       streamDeckClient.sendToPropertyInspector.subscribe(({ payload }) => {
         if (payload?.event !== "devices") return;
         // Why the list is empty is the Hub status line's job to explain.
-        setOptions("deviceId", payload.devices, "No scenes — see Hub above");
+        setOptions("deviceId", payload.devices, hubOnline() ? "No scene activators in Maker API" : "No scenes — see Hub above");
         setGlyphOptions("iconStyle", payload.glyphs, "Automatic (scene icon)");
 
         // Only meaningful once "Override On Color" is chosen; a colour well the key

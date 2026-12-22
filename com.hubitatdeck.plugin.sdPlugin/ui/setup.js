@@ -5,7 +5,8 @@
 //
 // The host page must provide <div id="hubSetup"></div> and a global
 // requestData() that asks the plugin for its dropdown contents. In return it
-// gets setOptions() for filling a <sdpi-select>.
+// gets setOptions() for filling a <sdpi-select>, hubOnline() for wording an
+// empty one, and a search box above any select with id "deviceId".
 (() => {
   const { streamDeckClient } = SDPIComponents;
 
@@ -81,18 +82,46 @@
     }
     const items = options.length ? options : [{ value: "", label: placeholder, disabled: true }];
 
-    // Every settings change re-requests the lists, and rebuilding an
-    // unchanged select would close it under the user mid-click.
-    const signature = JSON.stringify(items);
-    if (el.dataset.options === signature) return;
-    el.dataset.options = signature;
+    if (id === "deviceId") deviceList = [el, items, groupOrder];
+    fill(el, items, groupOrder);
+  };
 
+  // Device search. A plain input, so typing is never written to settings.
+  const search = document.createElement("input");
+  search.type = "search";
+  search.placeholder = "Filter by name or room";
+  search.setAttribute("aria-label", "Filter devices");
+  search.style.cssText =
+    "width:100%;box-sizing:border-box;height:30px;padding:0 8px;border:0;" +
+    "background:#3d3d3d;color:#d8d8d8;color-scheme:dark;font:9pt 'Segoe UI',Arial,Roboto,Helvetica,sans-serif";
+  let deviceList;
+  search.addEventListener("input", () => deviceList && fill(...deviceList));
+
+  function fill(el, items, groupOrder) {
     // Rooms are optional in Hubitat and often unset on older hubs. Grouping
     // when nobody has one would file every device under a single "No Room"
     // heading, which is strictly worse than the flat list.
     const grouped = items.some((item) => item.group);
-    el.replaceChildren(...(grouped ? toOptgroups(items, groupOrder) : items.map(toOption)));
-  };
+    let shown = items;
+    let noMatch = false;
+    const query = el.id === "deviceId" ? search.value.trim().toLowerCase() : "";
+    if (query && !items[0].disabled) {
+      const matches = (item) => [item.label, item.group].some((t) => t?.toLowerCase().includes(query));
+      noMatch = !items.some(matches);
+      // The selected device stays, or filtering would blank the saved choice.
+      shown = items.filter((item) => matches(item) || item.value === el.value);
+    }
+
+    // Every settings change re-requests the lists, and rebuilding an
+    // unchanged select would close it under the user mid-click.
+    const signature = JSON.stringify([grouped, noMatch, shown]);
+    if (el.dataset.options === signature) return;
+    el.dataset.options = signature;
+
+    const children = grouped ? toOptgroups(shown, groupOrder) : shown.map(toOption);
+    if (noMatch) children.push(toOption({ value: "", label: "No matches", disabled: true }));
+    el.replaceChildren(...children);
+  }
 
   // The credentials are global — set once, then in the way on every key's
   // panel forever. <details> keeps them one click from reach without letting
@@ -297,16 +326,18 @@
   };
 
   let lastStatus;
+  window.hubOnline = () => lastStatus === "online";
 
-  function render(status, deviceCount) {
+  function render(status, deviceCount, cloud) {
     const online = status === "online";
     const devices =
       deviceCount === undefined ? "" : `${deviceCount} device${deviceCount === 1 ? "" : "s"}`;
     const [color, brief, detail] = online
       ? [
           "#3ba55d",
-          devices ? `connected, ${devices}` : "connected",
-          devices ? `Connected &mdash; ${devices} available.` : "Connected.",
+          (devices ? `connected, ${devices}` : "connected") + (cloud ? `, every ${cloud} s` : ""),
+          (devices ? `Connected &mdash; ${devices} available.` : "Connected.") +
+            (cloud ? ` Cloud URL: updates every ${cloud} s.` : ""),
         ]
       : (MESSAGES[status] ?? MESSAGES.unconfigured);
 
@@ -332,6 +363,14 @@
   let hasCustomIcon = false;
 
   window.addEventListener("DOMContentLoaded", () => {
+    const deviceRow = document.getElementById("deviceId")?.closest("sdpi-item");
+    if (deviceRow) {
+      const row = document.createElement("sdpi-item");
+      row.setAttribute("label", "Search");
+      row.append(search);
+      deviceRow.before(row);
+    }
+
     const item = document.createElement("sdpi-item");
     item.setAttribute("label", "Preview");
     item.innerHTML = `
@@ -387,7 +426,7 @@
       if (clearIcon) clearIcon.hidden = !hasCustomIcon;
     }
     if (payload?.status) {
-      render(payload.status, payload.event === "devices" ? payload.devices?.length : undefined);
+      render(payload.status, payload.deviceCount, payload.cloud);
     }
   });
 
