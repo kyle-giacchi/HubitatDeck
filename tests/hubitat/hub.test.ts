@@ -141,6 +141,16 @@ it.each([
   expect(hub.device("2")?.attributes.lock).toBe(before);
 });
 
+it("trims a pasted access token, and treats a blank one as not set up", async () => {
+  fake = await startFakeHub();
+  hub = new Hub();
+  await hub.configure({ apiUrl: fake.apiUrl, accessToken: "   " });
+  expect(hub.status).toBe("unconfigured");
+
+  await hub.configure({ apiUrl: fake.apiUrl, accessToken: ` ${fake.token}\n` });
+  await vi.waitFor(() => expect(hub.status).toBe("online"));
+});
+
 it("applies setColor and setColorTemperature optimistically, mode included", async () => {
   fake = await startFakeHub();
   hub = new Hub();

@@ -128,7 +128,8 @@ export class Hub {
 
   async configure(settings: GlobalSettings): Promise<void> {
     this.#settings = settings;
-    const { apiUrl, accessToken } = settings;
+    const { apiUrl } = settings;
+    const accessToken = settings.accessToken?.trim(); // a pasted stray space reads as a bad token
 
     // Stream Deck broadcasts didReceiveGlobalSettings on every write, and the
     // property inspector writes as the user types. Reconfiguring drops the
